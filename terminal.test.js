@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -650,3 +650,15 @@ assert.strictEqual(lineParts('echo "oavslutat citat').join(''), 'echo "oavslutat
 { const p = shell(true), b = shell(false);
   assert.strictEqual(p.out('echo 12,5'), '12\n5'); assert.strictEqual(p.out('echo "12,5"'), '12,5'); assert.strictEqual(p.out('echo hej, du'), 'hej\ndu');
   assert.strictEqual(p.out(`Write-Output 'a,b',c`), 'a,b\nc'); assert.strictEqual(b.out('echo 12,5'), '12,5'); }
+// git stash pop på en stagad fil slår ihop tre vägar (avläst i git 2.55): ändringar med minst en orörd rad emellan går ihop,
+// samma eller angränsande rader ger konflikt med gits markörer, och det som är lika på båda sidor står utanför markörerna
+{ assert.deepStrictEqual(merge3('a\nb\nc', 'staged\na\nb\nc', 'a\nb\nc\nstash'), {text: 'staged\na\nb\nc\nstash', conflict: false});
+  assert.deepStrictEqual(merge3('a\nb\nc\nd', 'a\nb\nC\nd', 'A\nb\nc\nd'), {text: 'A\nb\nC\nd', conflict: false});
+  assert.deepStrictEqual(merge3('a\nb\nc', 'a\nb\nc\nstaged', 'a\nb\nc\nstash'),
+    {text: 'a\nb\nc\n<<<<<<< Updated upstream\nstaged\n=======\nstash\n>>>>>>> Stashed changes', conflict: true});
+  assert.deepStrictEqual(merge3('a\nb\nc\nd', 'a\nb\nC\nd', 'a\nB\nc\nd'),
+    {text: 'a\n<<<<<<< Updated upstream\nb\nC\n=======\nB\nc\n>>>>>>> Stashed changes\nd', conflict: true});
+  assert.deepStrictEqual(merge3('a\nb', 'a\nb', 'x'), {text: 'x', conflict: false});
+  assert.deepStrictEqual(merge3('a\nb', 'x', 'a\nb'), {text: 'x', conflict: false});
+  assert.deepStrictEqual(merge3('a\nb', 'a\nX', 'a\nX'), {text: 'a\nX', conflict: false});
+  assert.deepStrictEqual(merge3('a\nb\nc', 'a\nc', 'a\nb\nc\nd'), {text: 'a\nc\nd', conflict: false}); }

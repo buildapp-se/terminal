@@ -809,6 +809,27 @@ const binStr = n => { const b = n.toString(2); return b.padStart(Math.ceil(b.len
 const binParts = n => n.toString(2).split('').map((d, i, a) => (d === '1' ? 2 ** (a.length - 1 - i) : 0)).filter(Boolean).map(v => v.toLocaleString('sv-SE')).join(' + ') || '0';
 // Lekytans fyra lampor 8 4 2 1: summan, och de tre lägsta bitarna som en chmod-siffra (4 = r, 2 = w, 1 = x)
 const lampSum = n => { const d = n.toString(2).padStart(4, '0').split('').join(' '), p = binParts(n); return p.includes('+') ? `${d} = ${p} = ${n}` : `${d} = ${n}`; };
+// Trevägs sammanslagning av en fil rad för rad, som git stash pop gör med en stagad fil (avläst i git 2.55): ändringar med minst en
+// orörd rad emellan går ihop, annars konflikt med gits markörer, och det som är lika på båda sidor hamnar utanför dem.
+// ponytail: en ändring per sida (allt mellan gemensam början och gemensamt slut mot basen), två skilda ändringar på samma sida
+// räknas som en stor. Riktig diff3 först om någon märker det.
+/** @param {string} base @param {string} ours @param {string} theirs @returns {{text: string, conflict: boolean}} */
+function merge3(base, ours, theirs) {
+  if (ours === base || ours === theirs) return {text: theirs, conflict: false};
+  if (theirs === base) return {text: ours, conflict: false};
+  const rows = /** @param {string} s */ s => (s === '' ? [] : s.split('\n')), B = rows(base), O = rows(ours), T = rows(theirs);
+  // ändringen mot basen som [från, till) i basens rader
+  const hunk = /** @param {string[]} X */ X => { let p = 0, s = 0; while (p < B.length && p < X.length && B[p] === X[p]) p++; while (s < B.length - p && s < X.length - p && B.at(-1 - s) === X.at(-1 - s)) s++; return [p, B.length - s]; };
+  const side = /** @param {string[]} X @param {number} lo @param {number} hi */ (X, lo, hi) => X.slice(lo, X.length - (B.length - hi));
+  const [o0, o1] = hunk(O), [t0, t1] = hunk(T);
+  if (o1 < t0) return {text: [...B.slice(0, o0), ...side(O, o0, o1), ...B.slice(o1, t0), ...side(T, t0, t1), ...B.slice(t1)].join('\n'), conflict: false};
+  if (t1 < o0) return {text: [...B.slice(0, t0), ...side(T, t0, t1), ...B.slice(t1, o0), ...side(O, o0, o1), ...B.slice(o1)].join('\n'), conflict: false};
+  const lo = Math.min(o0, t0), hi = Math.max(o1, t1), a = side(O, lo, hi), b = side(T, lo, hi);
+  let p = 0, s = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  while (s < a.length - p && s < b.length - p && a.at(-1 - s) === b.at(-1 - s)) s++;
+  return {text: [...B.slice(0, lo), ...a.slice(0, p), '<<<<<<< Updated upstream', ...a.slice(p, a.length - s), '=======', ...b.slice(p, b.length - s), '>>>>>>> Stashed changes', ...a.slice(a.length - s), ...B.slice(hi)].join('\n'), conflict: true};
+}
 // git diff för en fil: a och b är texten före och efter (undefined: filen finns inte). Raderna paras ihop med längsta
 // gemensamma delföljd, borttaget före tillagt, tre rader sammanhang runt varje ändring, som git. ponytail: O(n·m), filerna är små.
 // Gits "\ No newline at end of file" skippas, spelets filer har ingen avslutande radbrytning.
@@ -2250,7 +2271,7 @@ function fresh() {
   if (editing) stopEdit(); // osparad text hör till förra världen: Ctrl+S skrev annars in den i den nya
   well.querySelectorAll('.blk').forEach(e => e.remove());
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
-    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], pushed: SEEDLOG.length, commits: SEEDLOG.map(([id, msg]) => ({id, msg})), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), lanes: laneCount(), H: well.clientHeight};
+    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), pushed: SEEDLOG.length, commits: SEEDLOG.map(([id, msg]) => ({id, msg})), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), lanes: laneCount(), H: well.clientHeight};
   log.replaceChildren();
   applyShell();
 }
@@ -2736,14 +2757,16 @@ const OUT = {
   // git status, log och branch läser världen, så att terminalen och källkontrollen säger samma sak
   'git status': () => {
     if (!S) return 'On branch main\nnothing to commit, working tree clean';
-    const {root, staged, work} = repoChanges(), mod = work.filter(c => c[1] !== 'U'), neu = work.filter(c => c[1] === 'U');
+    const all = repoChanges(), {root} = all, um = c => S.unmerged.has([...root, ...c[0]].join('/')), both = [...new Set([...all.staged, ...all.work].filter(um).map(c => c[0].join('/')))].map(k => k.split('/'));
+    const staged = all.staged.filter(c => !um(c)), work = all.work.filter(c => !um(c)), mod = work.filter(c => c[1] !== 'U'), neu = work.filter(c => c[1] === 'U');
     const rel = p => relTo(S.cwd, [...root, ...p]) + (typeof look(S.fs, [...root, ...p], S.ps).node === 'object' ? '/' : ''); // otrackad mapp: budget/
     const kind = {U: 'new file:', M: 'modified:', D: 'deleted: '};
     return [`On branch ${S.branch}`,
       ...(staged.length ? ['Changes to be committed:', '  (use "git restore --staged <file>..." to unstage)', ...staged.map(([p, st]) => `        ${kind[st]}   ${rel(p)}`), ''] : []),
+      ...(both.length ? ['Unmerged paths:', '  (use "git restore --staged <file>..." to unstage)', '  (use "git add <file>..." to mark resolution)', ...both.map(p => `        both modified:   ${rel(p)}`), ''] : []),
       ...(mod.length ? ['Changes not staged for commit:', '  (use "git add <file>..." to update what will be committed)', '  (use "git restore <file>..." to discard changes in working directory)', ...mod.map(([p, st]) => `        ${kind[st]}   ${rel(p)}`), ''] : []),
       ...(neu.length ? ['Untracked files:', '  (use "git add <file>..." to include in what will be committed)', ...neu.map(([p]) => `        ${rel(p)}`), ''] : []),
-      staged.length ? '' : mod.length ? 'no changes added to commit (use "git add" and/or "git commit -a")' : neu.length ? 'nothing added to commit but untracked files present (use "git add" to track)' : 'nothing to commit, working tree clean'].join('\n').trimEnd();
+      staged.length ? '' : mod.length || both.length ? 'no changes added to commit (use "git add" and/or "git commit -a")' : neu.length ? 'nothing added to commit but untracked files present (use "git add" to track)' : 'nothing to commit, working tree clean'].join('\n').trimEnd();
   },
   'git add': '', 'git restore': '', 'git init': (a, ps) => `Initialized empty Git repository in ${ps ? 'C:/Users/du' : '/home/du'}/projekt/.git/`,
   'git commit': a => `[${S?.branch ?? 'main'} ${S?.commits?.[0]?.id ?? '3f9c2a1'}] ${a[a.findIndex(t => /^-[a-z]*m$/.test(t)) + 1] ?? 'ändringar'}\n 1 file changed, 4 insertions(+), 1 deletion(-)`,
@@ -3526,6 +3549,8 @@ function changes(a, b, path = []) {
 // Commits i rundan: källkontrollens historik. En commit tar bara det stagade (index), -a stagar först det git redan känner till.
 // Varje commit sparar sitt träd, så att reset kan gå tillbaka. ponytail: de tre från början har WORLD som träd.
 function commit(u, R) {
+  // Olöst konflikt: git vägrar tills filerna är tillagda med git add (avläst i git 2.55)
+  if (S.unmerged.size) throw new Error([...[...S.unmerged].map(k => 'U\t' + k.split('/').slice(R.length).join('/')), 'error: Committing is not possible because you have unmerged files.', "hint: Fix them up in the work tree, and then use 'git add/rm <file>'", 'hint: as appropriate to mark resolution and make a commit.', 'fatal: Exiting because of an unresolved conflict.'].join('\n'));
   const i = u.findIndex(t => /^-[a-z]*m$/.test(t) || t === '--message'), msg = (i < 0 ? undefined : u[i + 1]) ?? 'ändringar';
   if (u.some(t => /^-[a-z]*a[a-z]*$/.test(t) || t === '--all')) for (const [p, st] of changes(treeAt(S.index, R), treeAt(S.fs, R))) if (st !== 'U') place(S.index, [...R, ...p], look(S.fs, [...R, ...p], S.ps).node);
   const {staged} = repoChanges(R), amend = u.includes('--amend') && S.commits.length;
@@ -3544,7 +3569,7 @@ function clean(R) {
   const {staged, work} = repoChanges(R), fresh = structuredClone(treeAt(S.base, R)), dotgit = treeAt(S.fs, R)['.git'];
   for (const [p] of changes(treeAt(S.index, R), treeAt(S.fs, R)).filter(c => c[1] === 'U')) place(fresh, p, look(S.fs, [...R, ...p], S.ps).node); // även tomma mappar
   if (dotgit) own(fresh, '.git', dotgit);
-  place(S.fs, R, fresh); place(S.index, R, treeAt(S.base, R));
+  place(S.fs, R, fresh); place(S.index, R, treeAt(S.base, R)); S.unmerged.clear();
   if (typeof look(S.fs, S.cwd, S.ps).node !== 'object') S.cwd = [...R];
   return [...new Set([...staged, ...work.filter(c => c[1] !== 'U')].map(([p]) => p.join('/')))];
 }
@@ -3607,6 +3632,7 @@ function gitWorld(u) {
     const bad = pathspec('add', args, cwd, S.fs, S.index, S.ps);
     if (bad) throw new Error(bad);
     for (const p of paths) place(S.index, p, look(S.fs, p, S.ps).node);
+    for (const k of [...S.unmerged]) if (paths.some(p => (k + '/').startsWith(p.join('/') + '/'))) S.unmerged.delete(k); // git add säger att konflikten är löst
     return '';
   }
   // restore och checkout -- f: filen som den står i index. restore --staged: tillbaka i index som i HEAD, filen rörs inte.
@@ -3614,17 +3640,20 @@ function gitWorld(u) {
   if (files) { const bad = pathspec(u[1], args, cwd, S.fs, S.index, S.ps); if (bad) throw new Error(bad); }
   if (files) for (const f of args) {
     const p = resolve(cwd, f), dir = look(S.fs, p.slice(0, -1), S.ps).node;
-    if (u.includes('--staged') || u.includes('-S')) place(S.index, p, look(S.base, p, S.ps).node);
+    if (u.includes('--staged') || u.includes('-S')) { place(S.index, p, look(S.base, p, S.ps).node); S.unmerged.delete(p.join('/')); }
     else { const was = look(S.index, p, S.ps).node; if (typeof was === 'string' && typeof dir === 'object') own(dir, p.at(-1), was); }
   }
   // stash: lägg undan det stagade och det ändrade (inte otrackat), filerna blir som i HEAD. pop lägger tillbaka det, ostagat.
+  // Varje fil sparas med hur den såg ut i HEAD (was), så att pop kan slå ihop den med det som stagats under tiden.
   if (u[1] === 'stash') {
     const sub = args[0] ?? 'push';
+    // Olöst konflikt: varken stash eller pop går förrän filen är tillagd med git add (avläst i git 2.55)
+    if (S.unmerged.size && sub !== 'list') throw new Error([...[...S.unmerged].map(k => k.split('/').slice(R.length).join('/') + ': needs merge'), 'error: could not write index', ...(sub === 'pop' || sub === 'apply' ? ['The stash entry is kept in case you need it again.'] : [])].join('\n'));
     if (sub === 'push' || sub === 'save') {
       const {staged, work} = repoChanges(R), ch = [...staged, ...work.filter(c => c[1] !== 'U')];
       if (!ch.length) return 'No local changes to save';
       const on = `WIP on ${S.branch}: ${top?.id} ${top?.msg}`;
-      S.stash.unshift({on, files: [...new Set(ch.map(([p]) => p.join('/')))].map(k => { const p = [...R, ...k.split('/')]; return [p, look(S.fs, p, S.ps).node]; })});
+      S.stash.unshift({on, files: [...new Set(ch.map(([p]) => p.join('/')))].map(k => { const p = [...R, ...k.split('/')]; return [p, look(S.fs, p, S.ps).node, look(S.base, p, S.ps).node]; })});
       clean(R);
       return `Saved working directory and index state ${on}`;
     }
@@ -3636,9 +3665,20 @@ function gitWorld(u) {
       const hit = S.stash[0].files.map(([p]) => p).filter(p => dirty.has(p.join('/')));
       if (hit.length) throw new Error(['error: Your local changes to the following files would be overwritten by merge:', ...hit.map(p => '        ' + p.slice(R.length).join('/')),
         'Please commit your changes or stash them before you merge.', 'Aborting', OUT['git status'](), 'The stash entry is kept in case you need it again.'].join('\n'));
-      for (const [p, v] of S.stash[0].files) place(S.fs, p, v); // ponytail: skriver över; riktig git slår ihop en stagad fil och kan ge konflikt
+      // En fil som stagats sedan stashen slås ihop med den (merge3), rad för rad. Går det inte ihop får filen gits markörer,
+      // stashen ligger kvar och filen är olöst tills git add (avläst i git 2.55). ponytail: en fil som tagits bort eller skapats på ena sidan skrivs över.
+      const auto = [], bad = [];
+      for (const [p, v, was] of S.stash[0].files) {
+        const now = look(S.fs, p, S.ps).node;
+        if (typeof now !== 'string' || typeof v !== 'string' || typeof was !== 'string' || now === was) { place(S.fs, p, v); continue; }
+        const m = merge3(was, now, v), name = p.slice(R.length).join('/');
+        place(S.fs, p, m.text); auto.push('Auto-merging ' + name);
+        if (m.conflict) { S.unmerged.add(p.join('/')); bad.push(name); auto.push('CONFLICT (content): Merge conflict in ' + name); }
+      }
+      const pre = auto.length ? auto.join('\n') + '\n' : '';
+      if (bad.length) return pre + OUT['git status']() + '\nThe stash entry is kept in case you need it again.\n# Konflikt: samma rader är ändrade på två håll. Öppna ' + bad.join(', ') + ', välj vad som ska stå kvar, ta bort raderna med <<<<<<<, ======= och >>>>>>> och kör git add.';
       if (sub === 'pop') S.stash.shift();
-      return OUT['git status']() + (sub === 'pop' ? `\nDropped refs/stash@{0} (${Math.random().toString(16).slice(2, 12)})` : '');
+      return pre + OUT['git status']() + (sub === 'pop' ? `\nDropped refs/stash@{0} (${Math.random().toString(16).slice(2, 12)})` : '');
     }
   }
   // reset: HEAD~1 tar bort senaste commiten. --soft behåller index, vanlig reset tömmer index, --hard gör också filerna som i commiten.
