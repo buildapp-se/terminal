@@ -68,7 +68,8 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   `gitWorld` gör clone (ny mapp), init, commit, grenar och restore, som riktig git (agent B 2026-10-17):
   bara `main` finns lokalt från start, `POOLS.b` ligger under `remotes/origin/` tills man byter till dem;
   omöjligheter ger gits egna fel (`gitRefs`, ren och testad) och räknas som fel även när blocket matchar.
-  `S.index` är staging: commit tar bara det stagade (`-a` stagar kända filer), `git stash`/`pop`/`list`,
+  `S.index` är staging: commit tar bara det stagade (`-a` stagar kända filer), `git stash`/`pop`/`list`
+  (pop slår ihop med en fil som stagats under tiden, `merge3`; en konflikt ligger i `S.unmerged` tills `git add`),
   `git reset` (`--soft`, `--hard`, `HEAD~n` via `back`, `origin/main`). Varje commit sparar sitt träd.
   `gitOk(b)` provkör ett blocks git-kommandon innan det dras. Commit utan något stagat löser ändå blocket
   (rundan börjar rent) men skriver gits text och tipset om `git add`. `S.commits` börjar med `SEEDLOG`.

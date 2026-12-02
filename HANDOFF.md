@@ -4,7 +4,7 @@ status: active
 currentGoal: Spelet ./terminal som eget projekt på buildapp.se/terminal/
 nextAction: Patrik granskar utkast-PR #1 (PS-tabellerna samlade; typsnittsraderna krockar sedan 2026-11-25, main har typsnittet från egen server: ta main:s version); sedan OUT/sample/gitWorld/changes/petTip in i pure och testade, sedan restlistan i BACKLOG
 blockers: []
-reviewedAt: 2026-11-25
+reviewedAt: 2026-12-02
 ---
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.3.
 
@@ -105,3 +105,7 @@ Omfång: spelets flöden i WebKit (Playwright 1.64.1, iPhone 13-profilen) och Fi
 Omfång: svensk text i sidorna (stavning, särskrivning, decimalkomma, tusentalsavgränsare, tankstreck), sedan mörkt läge, reducerad rörelse, 200 % textzoom på 1280 och 390 px och forced colors med headless Playwright. Skripten i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\prefs-terminal\`.
 
 Gjort: integritetstexten 1.4 (Google Fonts-raden var fel sedan typsnittet flyttade till egen server), statusraden och integritetssidan utan sidledsscroll vid 200 % text på 390 px, draglistens fokus syns i forced colors, Bits nya loggrader glider inte in med reducerad rörelse. Den svenska texten hade inga fel att rätta. Verifierat: `terminal.test.js`, `tools/typecheck.mjs`, `prefs.cjs` (9 FAIL före, 26 PASS efter), `status.cjs` (statusraden oförändrad mot live vid vanlig storlek). Detaljer i BACKLOG under "Preferens- och språkpass 2026-11-25". Pushat till `main` (`55a5460`), men Pages-deployen gav HTTP 500 hos GitHub (githubstatus: Pages och Actions degraderade 2026-11-25 kl 16.55) och omkörningen gav 500 tre gånger: inte verifierat live. Nästa push eller `gh run rerun 45649192327 --failed` deployar.
+
+## Session: funktionspass 2026-12-02 (gren `feat/2026-12-02`, worktree `C:\dev\_wt\terminal-1202a`), klar
+
+Omfång: godkända förslag i `elwyn-dash/docs/proposals.json` (tio för terminal, inget besvarat, så inget byggt ur dem), sedan öppna BACKLOG-rader som spelaren märker och som går att bygga utan Patriks val. Gjort: `git stash pop`/`apply` slår ihop stashen med en fil som stagats under tiden, och ger konflikt med gits markörer när det inte går ihop (förut skrevs det stagade över); detaljer i BACKLOG under "Mer git i världen". Verifierat: `terminal.test.js` (nytt test rött före), `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `stallcheck.js` (fs, git, stop i båda skalen), `stashmerge.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\feat-terminal\` (rött mot `911dea1`, grönt efter) och förra passets `stash.cjs`. Inte gjort: övriga öppna rader kräver Patriks val (Bits bubbla på telefon, 13 px-fälten, analysen, ljudmotorn), en ny git-modell (diff mot gren) eller är underhåll som utkast-PR #1 äger.
