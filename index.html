@@ -2187,7 +2187,11 @@ for (const t of TASKS) if (t[5]) for (const s of fill(t, a => a[0], true).steps)
   for (const n of a.raw.match(/[A-Z][a-z]+-[A-Z][A-Za-z]+/g) || []) PSNAME[n.toLowerCase()] = n;
 }
 const psCmd = c => (PSALIAS[c.toLowerCase()] || c.toLowerCase()).split(' ')[0];
-const GIT = new Set(['init', 'status', 'add', 'commit', 'push', 'pull', 'log', 'branch', 'switch', 'checkout', 'diff', 'clone', 'merge', 'restore', 'stash', 'remote', 'fetch', 'reset', 'rebase', 'tag', 'show', 'config', 'blame', 'rm', 'mv']);
+// Gits egna kommandon: git --list-cmds=list-mainporcelain i git 2.55 plus vanliga hjälpkommandon. Ett riktigt kommando som spelet inte kör
+// får aldrig "is not a git command" (git revert gav det förut och lärde ut att revert inte finns).
+const GIT = new Set(('add am archive backfill bisect branch bundle checkout cherry-pick citool clean clone commit describe diff fetch format-patch gc grep gui history init log ' +
+  'maintenance merge mv notes pull push range-diff rebase reset restore revert rm shortlog show sparse-checkout stash status submodule survey switch tag worktree ' +
+  'remote config blame help version reflog ls-files rev-parse cat-file apply').split(' '));
 const MISSING = {
   mkdir: "mkdir: missing operand\nTry 'mkdir --help' for more information.",
   touch: "touch: missing file operand\nTry 'touch --help' for more information.",
