@@ -2817,8 +2817,12 @@ const OUT = {
     const staged = all.staged.filter(c => !um(c)), work = all.work.filter(c => !um(c)), mod = work.filter(c => c[1] !== 'U'), neu = work.filter(c => c[1] === 'U');
     const rel = p => relTo(S.cwd, [...root, ...p]) + (typeof look(S.fs, [...root, ...p], S.ps).node === 'object' ? '/' : ''); // otrackad mapp: budget/
     const kind = {U: 'new file:', M: 'modified:', D: 'deleted: '};
+    // Borttagen och ny fil med samma innehåll är en flytt (git mv): renamed: gammal -> ny. ponytail: bara exakt lika filer, git räknar likhet från 50 %
+    const twin = ([p]) => { const v = look(S.base, [...root, ...p], S.ps).node; return typeof v === 'string' ? staged.find(([q, st]) => st === 'U' && look(S.index, [...root, ...q], S.ps).node === v) : undefined; };
+    const moved = new Map(staged.filter(c => c[1] === 'D').map(c => [c, twin(c)]).filter(x => x[1])), taken = [...moved.values()];
+    const row = c => (moved.has(c) ? `        renamed:    ${rel(c[0])} -> ${rel(moved.get(c)[0])}` : `        ${kind[c[1]]}   ${rel(c[0])}`);
     return [`On branch ${S.branch}`,
-      ...(staged.length ? ['Changes to be committed:', '  (use "git restore --staged <file>..." to unstage)', ...staged.map(([p, st]) => `        ${kind[st]}   ${rel(p)}`), ''] : []),
+      ...(staged.length ? ['Changes to be committed:', '  (use "git restore --staged <file>..." to unstage)', ...staged.filter(c => !taken.includes(c)).map(row), ''] : []),
       ...(both.length ? ['Unmerged paths:', '  (use "git restore --staged <file>..." to unstage)', '  (use "git add <file>..." to mark resolution)', ...both.map(p => `        both modified:   ${rel(p)}`), ''] : []),
       ...(mod.length ? ['Changes not staged for commit:', '  (use "git add <file>..." to update what will be committed)', '  (use "git restore <file>..." to discard changes in working directory)', ...mod.map(([p, st]) => `        ${kind[st]}   ${rel(p)}`), ''] : []),
       ...(neu.length ? ['Untracked files:', '  (use "git add <file>..." to include in what will be committed)', ...neu.map(([p]) => `        ${rel(p)}`), ''] : []),
@@ -3689,6 +3693,39 @@ function gitWorld(u) {
     if (bad) throw new Error(bad);
     for (const p of paths) place(S.index, p, look(S.fs, p, S.ps).node);
     for (const k of [...S.unmerged]) if (paths.some(p => (k + '/').startsWith(p.join('/') + '/'))) S.unmerged.delete(k); // git add säger att konflikten är löst
+    return '';
+  }
+  // rm: filen bort ur index och ur mappen (--cached: bara ur index). mv: flyttar filen och index-raden. Texterna avlästa i git 2.55, sökvägarna från repots rot.
+  const rel = (/** @type {string[]} */ p) => p.slice(R.length).join('/');
+  if (u[1] === 'rm') {
+    if (!args.length) throw new Error('fatal: No pathspec was given. Which files should I remove?');
+    const short = (/** @type {string} */ ch) => u.some(t => /^-[a-zA-Z]+$/.test(t) && t.includes(ch)); // -rf är -r och -f
+    const cached = u.includes('--cached'), force = short('f') || u.includes('--force'), gone = [];
+    for (const f of args) {
+      const p = resolve(cwd, f), n = look(S.index, p, S.ps).node;
+      if (n === undefined) throw new Error(`fatal: pathspec '${f}' did not match any files`);
+      if (typeof n === 'object' && !short('r')) throw new Error(`fatal: not removing '${f}' recursively without -r`);
+      const walk = (/** @type {any} */ x, /** @type {string[]} */ at) => (typeof x === 'string' ? [at] : Object.entries(x).sort(([a], [b]) => a.localeCompare(b)).flatMap(([k, v]) => walk(v, [...at, k])));
+      gone.push(...walk(n, p));
+    }
+    if (!cached && !force) for (const [what, hit] of /** @type {[string, (p: string[]) => boolean][]} */ ([
+      ['local modifications', p => { const w = look(S.fs, p, S.ps).node; return w !== undefined && w !== look(S.index, p, S.ps).node; }],
+      ['changes staged in the index', p => look(S.index, p, S.ps).node !== look(S.base, p, S.ps).node]])) {
+      const bad = gone.filter(hit);
+      if (bad.length) throw new Error([`error: the following file${bad.length > 1 ? 's have' : ' has'} ${what}:`, ...bad.map(p => '    ' + rel(p)), '(use --cached to keep the file, or -f to force removal)'].join('\n'));
+    }
+    for (const p of gone) for (const t of cached ? [S.index] : [S.index, S.fs]) {
+      place(t, p, undefined);
+      for (let d = p.slice(0, -1); d.length > R.length; d = d.slice(0, -1)) { const x = look(t, d, S.ps).node; if (x && typeof x === 'object' && !Object.keys(x).length) place(t, d, undefined); else break; } // git tar bort mappar som blir tomma
+    }
+    return gone.map(p => `rm '${rel(p)}'`).join('\n');
+  }
+  if (u[1] === 'mv' && args.length === 2) { // ponytail: flera källor in i en mapp körs inte, OUT svarar
+    const src = resolve(cwd, args[0]), dir = look(S.fs, resolve(cwd, args[1]), S.ps).node, dst = typeof dir === 'object' ? [...resolve(cwd, args[1]), src.at(-1)] : resolve(cwd, args[1]);
+    const why = look(S.fs, src, S.ps).node === undefined ? 'bad source' : look(S.index, src, S.ps).node === undefined ? 'not under version control' : look(S.fs, dst, S.ps).node !== undefined ? 'destination exists' : '';
+    if (why) throw new Error(`fatal: ${why}, source=${rel(src)}, destination=${rel(dst)}`);
+    if (typeof look(S.fs, dst.slice(0, -1), S.ps).node !== 'object') throw new Error(`fatal: renaming '${rel(src)}' failed: No such file or directory`);
+    for (const t of [S.fs, S.index]) { const v = look(t, src, S.ps).node; place(t, src, undefined); place(t, dst, v); }
     return '';
   }
   // restore och checkout -- f: filen som den står i index. restore --staged: tillbaka i index som i HEAD, filen rörs inte.
