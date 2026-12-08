@@ -3718,8 +3718,15 @@ function gitWorld(u) {
     const [from, to] = cached ? [S.base, S.index] : head ? [S.base, S.fs] : [S.index, S.fs], tracked = work.filter(c => c[1] !== 'U'), key = c => c[0].join('/');
     const only = args.filter(t => !REFRE.test(t) && !REMOTE.includes(t) && !S.branches.has(t)).map(f => resolve(cwd, f)), txt = n => (typeof n === 'string' ? n : undefined);
     const picked = !head ? (cached ? staged : tracked) : [...staged, ...tracked.filter(c => !staged.some(s => key(s) === key(c)))].sort((x, y) => (key(x) < key(y) ? -1 : 1));
-    const files = picked.map(([p]) => [...R, ...p]).filter(p => !only.length || only.some(o => o.every((k, i) => k === p[i])))
-      .flatMap(p => { const a = txt(look(from, p, S.ps).node), b = txt(look(to, p, S.ps).node), n = p.slice(R.length).join('/'); return a === b ? [] : [[n, udiff(n, a, b)]]; });
+    // --staged visar en flytt som git: similarity index, rename from/to och bara de ändrade raderna (avläst i git 2.55)
+    const moved = cached ? renames(staged, R) : new Map(), from2 = new Map([...moved].map(([d, c]) => [key(c), d[0]])), gone = new Set([...moved.keys()].map(key));
+    const files = picked.filter(c => !gone.has(key(c))).map(([p]) => [...R, ...p]).filter(p => !only.length || only.some(o => o.every((k, i) => k === p[i])))
+      .flatMap(p => {
+        const n = p.slice(R.length).join('/'), o = from2.get(n)?.join('/'), a = txt(look(from, o ? [...R, ...from2.get(n)] : p, S.ps).node), b = txt(look(to, p, S.ps).node);
+        if (o === undefined) return a === b ? [] : [[n, udiff(n, a, b)]];
+        const d = udiff(n, a, b), at = d.findIndex(l => l.startsWith('@@'));
+        return [[renameName(o, n), [`diff --git a/${o} b/${n}`, `similarity index ${a === b ? 100 : similar(a ?? '', b ?? '')}%`, `rename from ${o}`, `rename to ${n}`, ...(a === b ? [] : [d[1], `--- a/${o}`, `+++ b/${n}`, ...d.slice(at)])]]];
+      });
     const lines = !files.length ? [] : u.includes('--stat') ? diffStat(files) : files.flatMap(f => f[1]);
     return lines.length ? lines.join('\n') : !cached && !head && staged.length ? '# (inget svar: allt du ändrat är stagat. git diff --staged visar det.)' : '';
   }
