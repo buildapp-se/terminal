@@ -53,7 +53,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   Sedan 2026-10-17 (testagenternas fynd) kan `fake` det vanligaste i båda skalen: globbar och PowerShells
   kommalistor (ett kommando per mål via `each`), `>`/`>>` för alla kommandon, variabler (`ENV0` plus `S.env`:
   `export`, `X=v`, `$env:X = v`, `$?` sätts per kommando i `run`), find, grep, tree, less, test-path, get-item.
-  Resultatet kan bära `note`, som visas i stället för tystnad (inga träffar). Det `fake` svarar vinner över `OUT`.
+  Resultatet kan bära `note`, som visas i stället för tystnad (inga träffar). Det `fake` svarar vinner över `OUT`. Sedan 2026-12-08 kör `fake` också `sort`/`uniq` på filer och `piped` sort (-n, -u, -r), uniq (-c, -d), wc med flaggor, Sort-Object, Get-Unique, Group-Object (med Sort-Object Count och Select-Object -First efter) och Measure-Object -Word/-Character; `gitWorld` kör `git rm` och `git mv`, och `git status` visar renamed. `COLS` mäts med ett absolut spann (i loggens flex sträcktes det, och COLS blev 20).
   PowerShell-tabeller tappar kolumner när `COLS` (mäts i `resized()`) är under 64. `syntax()` ger bash- och
   PowerShell-felen för `;;` och tom pipe. `toy` svarar på which/type/Get-Command, `editorCmd` öppnar nano/code/notepad
   i redigeraren. Test i `terminal.test.js`.

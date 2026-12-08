@@ -4,7 +4,7 @@ status: active
 currentGoal: Spelet ./terminal som eget projekt på buildapp.se/terminal/
 nextAction: Patrik granskar utkast-PR #1 (PS-tabellerna samlade; typsnittsraderna krockar sedan 2026-11-25, main har typsnittet från egen server: ta main:s version); sedan OUT/sample/gitWorld/changes/petTip in i pure och testade, sedan restlistan i BACKLOG
 blockers: []
-reviewedAt: 2026-12-02
+reviewedAt: 2026-12-08
 ---
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.3.
 
@@ -111,3 +111,7 @@ Gjort: integritetstexten 1.4 (Google Fonts-raden var fel sedan typsnittet flytta
 Omfång: godkända förslag i `elwyn-dash/docs/proposals.json` (tio för terminal, inget besvarat, så inget byggt ur dem), sedan öppna BACKLOG-rader som spelaren märker och som går att bygga utan Patriks val. Gjort: `git stash pop`/`apply` slår ihop stashen med en fil som stagats under tiden, och ger konflikt med gits markörer när det inte går ihop (förut skrevs det stagade över); detaljer i BACKLOG under "Mer git i världen". Verifierat: `terminal.test.js` (nytt test rött före), `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `stallcheck.js` (fs, git, stop i båda skalen), `stashmerge.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\feat-terminal\` (rött mot `911dea1`, grönt efter) och förra passets `stash.cjs`. Inte gjort: övriga öppna rader kräver Patriks val (Bits bubbla på telefon, 13 px-fälten, analysen, ljudmotorn), en ny git-modell (diff mot gren) eller är underhåll som utkast-PR #1 äger.
 
 Pushat till `main` (`c971b61`, `30efea7`) och live 2026-12-02: Pages-deployen gick igenom (körning 46846731974), `stashmerge.cjs` grön mot buildapp.se/terminal/. Samma deploy tog med preferenspasset från 2026-11-25 som fastnade på GitHubs 500: integritetssidan visar nu version 1.4 live (1.3 före pushen).
+
+## Session: nattpass 2026-12-08 (gren `natt2/2026-12-08`, worktree `C:\dev\_wt\terminal-1208m`), klar
+
+Omfång: BACKLOG hade inga öppna rader som går att bygga utan Patrik (resten är hans val, PR #1:s underhåll eller en ny git-modell), så spelet kördes headless som en elev i båda skalen och fynden rättades. Gjort: PowerShell-tabellerna var smala även på dator (`COLS` mättes till 20), `sort`/`uniq`/`wc -w` och Sort-Object/Group-Object/Measure-Object -Word visade en påhittad logg i stället för filens rader, `git revert` och andra riktiga git-kommandon gav "is not a git command", `git rm` och `git mv` gjorde ingenting. Detaljer och kvarvarande förenklingar i BACKLOG under "Nattpass 2026-12-08". Verifierat: `terminal.test.js` (nytt test rött före), `tools/typecheck.mjs`, `stallcheck.js`, skripten `sortcheck.cjs`, `gitcmd.cjs` och `gitrmmv.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\natt2-terminal\` (röda mot `6813560`, gröna efter), förra passens `stashmerge.cjs` och `stash.cjs` gröna.
