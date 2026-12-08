@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -682,3 +682,10 @@ assert.strictEqual(lineParts('echo "oavslutat citat').join(''), 'echo "oavslutat
   const m = 'Lines Words Characters Property\n----- ----- ---------- --------\n';
   assert.strictEqual(t('Get-Content y.txt | Measure-Object -Word'), `\n${m}          5\n`); assert.strictEqual(t('gc y.txt | measure -l -w -c'), `\n${m}    4     5          9\n`);
   assert.strictEqual(t('Get-Content y.txt | Measure-Object -Character'), `\n${m}                     9\n`); assert.strictEqual(t('gc y.txt | measure -Line'), `\n${m}    4\n`); }
+
+// Flyttar i commit-sammanfattningen namnges som git 2.55 (pprint_rename): gemensam början och slut utanför {}
+assert.strictEqual(renameName('lib/b.txt', 'b2.txt'), 'lib/b.txt => b2.txt');
+assert.strictEqual(renameName('web/j.css', 'deep/x/j.css'), '{web => deep/x}/j.css');
+assert.strictEqual(renameName('lib/a.txt', 'lib/c.txt'), 'lib/{a.txt => c.txt}');
+assert.strictEqual(renameName('web/i.html', 'site/i.html'), '{web => site}/i.html');
+assert.strictEqual(renameName('a.txt', 'lib/a.txt'), 'a.txt => lib/a.txt');
