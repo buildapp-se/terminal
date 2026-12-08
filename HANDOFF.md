@@ -121,3 +121,5 @@ Pushat till `main` (`e146b19`) och live 2026-12-08: Pages-körningen 48176153293
 ## Session: femte nattpasset 2026-12-08 (gren `natt5/2026-12-08`, worktree `C:\dev\_wt\terminal-1208q`), klar
 
 Omfång: den öppna P3-raden om git rm/mv från `natt2`, sedan en headless runda i git-paketet. Gjort: `git mv` med flera källor in i en mapp, en mapp som rad per fil i status, diff och commit, flyttar som `rename {a => b}/fil (100%)` i commit-sammanfattningen, `git restore --staged` efter `git rm --cached` (förut pathspec-fel) och `git log -1`/`-n`/`--max-count` (förut alla commits). Detaljer i BACKLOG under "Nattpass 2026-12-08". Verifierat: `terminal.test.js` (nya tester röda före), `tools/typecheck.mjs`, `stallcheck.js`, `gitmulti.cjs` och `restorelog.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\natt5-terminal\` (röda före, gröna efter, båda skalen, 1440 och 390 px), `natt2`-passets `gitrmmv.cjs` och `gitcmd.cjs` och `stash.cjs` gröna.
+
+Pushat till `main` (`771e789`) och live 2026-12-08: Pages-körningen 48180562346 gick igenom, `gitmulti.cjs` och `restorelog.cjs` gröna mot buildapp.se/terminal/.
