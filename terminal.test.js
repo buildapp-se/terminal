@@ -662,3 +662,23 @@ assert.strictEqual(lineParts('echo "oavslutat citat').join(''), 'echo "oavslutat
   assert.deepStrictEqual(merge3('a\nb', 'x', 'a\nb'), {text: 'x', conflict: false});
   assert.deepStrictEqual(merge3('a\nb', 'a\nX', 'a\nX'), {text: 'a\nX', conflict: false});
   assert.deepStrictEqual(merge3('a\nb\nc', 'a\nc', 'a\nb\nc\nd'), {text: 'a\nc\nd', conflict: false}); }
+// sort, uniq, wc och PowerShells Sort-Object, Group-Object, Measure-Object -Word läser raderna (avläst i GNU coreutils 8.32 och
+// Windows PowerShell 5.1); förut gav de en påhittad loggutskrift som inte hörde till filen, och wc -w räknade rader
+{ const b = shell(false), p = shell(true);
+  b.fs.projekt['y.txt'] = 'b\na\na\nhej du\n10\n9'; p.fs.projekt['y.txt'] = 'b\na\na\nhej du';
+  assert.strictEqual(b.out('sort y.txt'), '10\n9\na\na\nb\nhej du'); assert.strictEqual(b.out('sort -n y.txt'), 'a\na\nb\nhej du\n9\n10');
+  assert.strictEqual(b.out('sort -u y.txt'), '10\n9\na\nb\nhej du'); assert.strictEqual(b.out('sort -r y.txt'), 'hej du\nb\na\na\n9\n10');
+  assert.strictEqual(b.out('uniq y.txt'), 'b\na\nhej du\n10\n9'); assert.strictEqual(b.out('cat y.txt | uniq -c'), '      1 b\n      2 a\n      1 hej du\n      1 10\n      1 9');
+  assert.strictEqual(b.out('uniq -d y.txt'), 'a'); assert.strictEqual(b.out('sort y.txt | uniq -c | sort -rn | head -n 1'), '      2 a');
+  b.bad('sort nope', /: sort: cannot read: nope: No such file or directory$/); b.bad('sort spel', /: sort: read failed: spel: Is a directory$/);
+  b.bad('uniq nope', /: uniq: nope: No such file or directory$/);
+  assert.strictEqual(b.out('echo "a b" | wc'), '      1       2       4'); assert.strictEqual(b.out('echo "a b" | wc -w'), '2');
+  assert.strictEqual(b.out('cat y.txt | wc -lw'), '      6       7'); assert.strictEqual(b.out('cat y.txt | wc -l'), '6');
+  assert.strictEqual(p.out('Get-Content y.txt | Sort-Object'), 'a\na\nb\nhej du'); assert.strictEqual(p.out('gc y.txt | sort -Desc'), 'hej du\nb\na\na');
+  assert.strictEqual(p.out('Get-Content y.txt | Sort-Object -Unique'), 'a\nb\nhej du'); assert.strictEqual(p.out('Get-Content y.txt | Get-Unique'), 'b\na\nhej du');
+  const t = s => p.out(s).split('\n').map(l => l.trimEnd()).join('\n');
+  assert.strictEqual(t('Get-Content y.txt | Group-Object'), '\nCount Name                      Group\n----- ----                      -----\n    1 b                         {b}\n    2 a                         {a, a}\n    1 hej du                    {hej du}\n');
+  assert.strictEqual(t('gc y.txt | group | Sort-Object Count -Descending | Select-Object -First 1'), '\nCount Name                      Group\n----- ----                      -----\n    2 a                         {a, a}\n');
+  const m = 'Lines Words Characters Property\n----- ----- ---------- --------\n';
+  assert.strictEqual(t('Get-Content y.txt | Measure-Object -Word'), `\n${m}          5\n`); assert.strictEqual(t('gc y.txt | measure -l -w -c'), `\n${m}    4     5          9\n`);
+  assert.strictEqual(t('Get-Content y.txt | Measure-Object -Character'), `\n${m}                     9\n`); assert.strictEqual(t('gc y.txt | measure -Line'), `\n${m}    4\n`); }

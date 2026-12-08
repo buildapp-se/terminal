@@ -1647,6 +1647,16 @@ function fake(fs, cwd, key, ps, env = {}) {
       for (const [a, g] of dirs) { if (out.length) out.push(''); if (got.length > 1 || has('-R')) out.push(`${a}:`); out.push(...deep(g.node, a)); }
       return ok(out, dirs.length === 1 && !files.length ? {seen: dirs[0][1].real.join('/')} : {});
     }
+    case 'sort': case 'uniq': { // bash: läser filerna och sorterar som i en pipe (uniq läser bara den första, den andra är utfilen)
+      if (ps || a0 === undefined) return null;
+      const from = op === 'uniq' ? [a0] : args;
+      for (const a of from) {
+        const {node} = get(a);
+        if (node === undefined) fail(op === 'sort' ? `sort: cannot read: ${a}: No such file or directory` : `uniq: ${a}: No such file or directory`);
+        if (typeof node !== 'string') fail(op === 'sort' ? `sort: read failed: ${a}: Is a directory` : `uniq: error reading '${a}'`);
+      }
+      return piped(fs, cwd, ['cat', ...from, '|', op, ...flags], ps, env);
+    }
     case 'cat': case 'head': case 'tail': case 'wc': case 'less': case 'more': {
       if (a0 === undefined) return ok([ps ? 'cmdlet Get-Content at command pipeline position 1\nSupply values for the following parameters:\nPath[0]:' : `# ${op} utan fil väntar på att du skriver. Ctrl+C avbryter.`]);
       const pager = op === 'less' || op === 'more', plain = op === 'cat' || op === 'wc';
@@ -1943,22 +1953,60 @@ function piped(fs, cwd, key, ps, env = {}) {
   if (!r) return null;
   let lines = !ps && c === 'ls' ? r.out.flatMap(l => l.split(/ {2,}/)) : c === 'sls' ? r.out.filter(Boolean) : r.out; // ls i en pipe skriver ett namn per rad
   const hs = l => parseFloat(l) * ({K: 1, M: 1024, G: 1048576}[l.match(/^[\d.]+([KMG])/)?.[1]] ?? 1);
+  const num0 = (/** @type {string} */ l) => parseFloat(l) || 0; // sort -n: rader utan tal räknas som 0
+  const words = (/** @type {string[]} */ ls) => ls.join(' ').split(/\s+/).filter(Boolean).length;
+  // uniq slår ihop likadana rader som står efter varandra, Get-Unique likaså
+  const runs = (/** @type {string[]} */ ls) => ls.reduce((a, l) => { if (a.length && a[a.length - 1][0] === l) a[a.length - 1][1]++; else a.push([l, 1]); return a; }, /** @type {[string, number][]} */ ([]));
+  /** @type {[string, string[]][] | null} */
+  let groups = null; // Group-Object ger objekt: Sort-Object Count och Select-Object -First verkar på grupperna, tabellen skrivs sist
   for (const [f, ...fl] of rest) {
     const word = fl.find(t => !isFlag(t));
     // Select-Object: -Skip före -First, med -Last räknas -Skip från slutet (avläst i PowerShell 5.1 med 1..10)
     const sel = (/** @type {string} */ k) => { const x = fl.find(t => t.startsWith(`-${k}=`)); return x === undefined ? undefined : +x.split('=')[1]; };
+    const ph = (/** @type {string} */ k) => fl.some(t => t.length > 1 && k.startsWith(t.slice(1).split('=')[0])); // -Desc, -w: PowerShell förkortar parametrar
+    if (groups) {
+      if (f === 'sort-object' && word?.toLowerCase() === 'count') { groups.sort((a, b) => a[1].length - b[1].length); if (ph('descending')) groups.reverse(); }
+      else if (f === 'select-object' && (sel('first') ?? sel('last')) !== undefined) groups = sel('first') !== undefined ? groups.slice(0, sel('first')) : groups.slice(-(sel('last') ?? 0));
+      else return null;
+      continue;
+    }
     if (f === 'select-object' && ['first', 'last', 'skip', 'skiplast'].some(k => sel(k) !== undefined)) {
       const skip = sel('skip') ?? 0, last = sel('last'), end = lines.length - (last === undefined ? sel('skiplast') ?? 0 : skip);
       lines = last === undefined ? lines.slice(skip, Math.max(skip, end)).slice(0, sel('first') ?? Infinity) : lines.slice(Math.max(0, end - last), Math.max(0, end));
     }
     else if (f === 'head') lines = lines.slice(0, n(fl));
     else if (f === 'tail') lines = lines.slice(-n(fl));
-    else if (f === 'sort') { lines = [...lines].sort((a, b) => fl.includes('-h') ? hs(a) - hs(b) : a.localeCompare(b)); if (fl.includes('-r')) lines.reverse(); }
-    else if (f === 'wc') lines = [String(lines.length)];
+    else if (f === 'sort') {
+      lines = [...lines].sort((a, b) => (fl.includes('-h') ? hs(a) - hs(b) : fl.includes('-n') ? num0(a) - num0(b) : 0) || a.localeCompare(b));
+      if (fl.includes('-u')) lines = lines.filter((l, i) => l !== lines[i - 1]);
+      if (fl.includes('-r')) lines.reverse();
+    }
+    else if (f === 'sort-object' && !word) { // Sort-Object utan egenskap sorterar raderna, skiftlägesokänsligt som PowerShell
+      lines = [...lines].sort((a, b) => a.localeCompare(b));
+      if (ph('unique')) lines = lines.filter((l, i) => l.toLowerCase() !== lines[i - 1]?.toLowerCase());
+      if (ph('descending')) lines.reverse();
+    }
+    else if (f === 'uniq' || f === 'get-unique') {
+      const r = runs(lines).filter(([, k]) => !fl.includes('-d') || k > 1);
+      lines = r.map(([l, k]) => (fl.includes('-c') ? String(k).padStart(7) + ' ' : '') + l);
+    }
+    else if (f === 'group-object' && !word) { // Name-kolumnen är 25 tecken, grupperna i den ordning de dök upp (avläst i PowerShell 5.1)
+      const by = new Map();
+      for (const l of lines) { const k = l.toLowerCase(); by.has(k) ? by.get(k)[1].push(l) : by.set(k, [l, [l]]); }
+      groups = [...by.values()];
+    }
+    else if (f === 'wc') { // en flagga ger bara talet, annars kolumner sju tecken breda (avläst i GNU wc 8.32 med indata från en pipe)
+      const count = {l: lines.length, w: words(lines), c: new TextEncoder().encode(lines.join('\n')).length + lines.length};
+      const cols = [fl.includes('-l') && 'l', fl.includes('-w') && 'w', (fl.includes('-c') || fl.includes('-m')) && 'c'].filter(Boolean);
+      lines = [cols.length === 1 ? String(count[cols[0]]) : (cols.length ? cols : ['l', 'w', 'c']).map(k => String(count[k]).padStart(7)).join(' ')];
+    }
     else if (f === 'grep' && word) { const re = mkre(word, fl.includes('-i')); lines = lines.filter(l => re.test(l) !== fl.includes('-v')); if (fl.includes('-c')) lines = [String(lines.length)]; }
     else if (f === 'select-string' && word) { const re = mkre(word, !fl.includes('-casesensitive')); lines = lines.filter(l => re.test(l)); }
     else if (ps && f === 'findstr' && findstrArgs(fl).re) { const {hit, n: nr} = findstrArgs(fl); lines = lines.map((l, i) => [l, i + 1]).filter(([l]) => hit(l)).map(([l, i]) => (nr ? i + ':' : '') + l); } // netstat -ano | findstr :3000
-    else if (f === 'measure-object' && fl.includes('-line')) lines = ['', 'Lines Words Characters Property', '----- ----- ---------- --------', String(lines.filter(Boolean).length).padStart(5), ''];
+    else if (f === 'measure-object' && ['line', 'word', 'character'].some(ph)) { // bara de valda kolumnerna får värden (avläst i PowerShell 5.1)
+      const v = [ph('line') ? lines.filter(Boolean).length : '', ph('word') ? words(lines) : '', ph('character') ? lines.join('').length : ''];
+      lines = ['', 'Lines Words Characters Property', '----- ----- ---------- --------', [5, 5, 10].map((w, i) => String(v[i]).padStart(w)).join(' ').trimEnd(), ''];
+    }
     else if (f === 'measure-object') lines = table([['Count', lines.length], ['Average', ''], ['Sum', ''], ['Maximum', ''], ['Minimum', ''], ['Property', '']]);
     else if ((f === 'out-file' || f === 'set-content' || f === 'add-content' || f === 'tee') && word) {
       // | Out-File fil och | tee fil skriver raderna i filen. tee skickar dem också vidare till skärmen.
@@ -1969,6 +2017,10 @@ function piped(fs, cwd, key, ps, env = {}) {
       if (f !== 'tee') lines = [];
     }
     else return null;
+  }
+  if (groups) {
+    const cut = (/** @type {string} */ t, /** @type {number} */ w) => (t.length > w ? t.slice(0, w - 3) + '...' : t);
+    lines = ['', 'Count Name                      Group', '----- ----                      -----', ...groups.map(([k, g]) => `${String(g.length).padStart(5)} ${cut(k, 25).padEnd(25)} ${cut(`{${g.join(', ')}}`, Math.max(10, COLS - 33))}`), ''];
   }
   return {cwd, out: lines};
 }
