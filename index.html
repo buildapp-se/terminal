@@ -3923,7 +3923,7 @@ sash.addEventListener('keydown', e => {
 // Spelet mäter brunnen: när panelen ändrar storlek följer fallhöjden med
 function resized() {
   const ch = document.createElement('span');
-  ch.textContent = 'x'.repeat(20); log.append(ch);
+  ch.textContent = 'x'.repeat(20); ch.style.cssText = 'position:absolute;visibility:hidden'; log.append(ch); // loggen är flex: utan absolute sträcks spannet över hela bredden och COLS blev 20
   COLS = Math.floor(log.clientWidth / (ch.getBoundingClientRect().width / 20 || 8.4)) || 120; // tecken per rad, för PowerShell-tabellen
   ch.remove();
   sash.setAttribute('aria-valuenow', editor.offsetHeight);
