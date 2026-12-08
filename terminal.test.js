@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -693,3 +693,8 @@ assert.strictEqual(renameName('web/j.css', 'deep/x/j.css'), '{web => deep/x}/j.c
 assert.strictEqual(renameName('lib/a.txt', 'lib/c.txt'), 'lib/{a.txt => c.txt}');
 assert.strictEqual(renameName('web/i.html', 'site/i.html'), '{web => site}/i.html');
 assert.strictEqual(renameName('a.txt', 'lib/a.txt'), 'a.txt => lib/a.txt');
+// Gits rename-poäng (avläst i git 2.55): en rad av fyra utbytt i en fil med å ger 73 %, en ny fil med en rad av två lika är under 50 %
+assert.strictEqual(similar('rad ett\nrad två\nrad tre\nrad fyra\n', 'rad ett\nrad två\nrad tre\nny rad\n'), 73);
+assert.strictEqual(similar('rad ett\nrad två', 'rad ett\nrad två\n'), 100);
+assert.strictEqual(similar('print(1)\n', 'print(2)\n'), 0);
+assert.strictEqual(similar('', ''), 0);

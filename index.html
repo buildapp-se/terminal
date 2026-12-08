@@ -809,6 +809,15 @@ const binStr = n => { const b = n.toString(2); return b.padStart(Math.ceil(b.len
 const binParts = n => n.toString(2).split('').map((d, i, a) => (d === '1' ? 2 ** (a.length - 1 - i) : 0)).filter(Boolean).map(v => v.toLocaleString('sv-SE')).join(' + ') || '0';
 // Lekytans fyra lampor 8 4 2 1: summan, och de tre lägsta bitarna som en chmod-siffra (4 = r, 2 = w, 1 = x)
 const lampSum = n => { const d = n.toString(2).padStart(4, '0').split('').join(' '), p = binParts(n); return p.includes('+') ? `${d} = ${p} = ${n}` : `${d} = ${n}`; };
+// Likheten mellan två filer i procent, som gits rename-poäng: byte i rader som finns i båda (som multimängd) delat med den största filen,
+// avrundat nedåt. Varje rad räknas med sin radbrytning. ponytail: git delar också rader över 64 byte, långa rader räknas här hela.
+function similar(/** @type {string} */ a, /** @type {string} */ b) {
+  const size = (/** @type {string} */ l) => new TextEncoder().encode(l).length + 1, rows = (/** @type {string} */ s) => (s ? s.replace(/\n$/, '').split('\n') : []);
+  const left = new Map(); for (const l of rows(a)) left.set(l, (left.get(l) || 0) + 1);
+  let same = 0; for (const l of rows(b)) if (left.get(l)) { left.set(l, left.get(l) - 1); same += size(l); }
+  const max = Math.max(...[a, b].map(s => rows(s).reduce((n, l) => n + size(l), 0)));
+  return max ? Math.floor(same * 100 / max) : 0;
+}
 // Namnet på en flytt i commit-sammanfattningen, som gits pprint_rename: gemensam början och slut utanför {}, utan dem a.txt => lib/a.txt
 function renameName(/** @type {string} */ a, /** @type {string} */ b) {
   let pfx = 0, sfx = 0;
@@ -3626,19 +3635,29 @@ function commit(u, R) {
   if (!all.length && !amend) return OUT['git status']() + '\n# Inget var stagat, så git sparade ingenting. git add först, sedan commit.';
   const moved = renames(all, R), taken = [...moved.values()], staged = all.filter(c => !moved.has(c) && !taken.includes(c)); // en flytt utan ändring är en fil utan rader
   const lines = v => (typeof v === 'string' && v ? v.split('\n') : []), file = p => look(S.index, [...R, ...p], S.ps).node, was = p => look(S.base, [...R, ...p], S.ps).node;
-  const ins = staged.reduce((s, [p]) => s + lines(file(p)).filter(l => !lines(was(p)).includes(l)).length, 0), del = staged.reduce((s, [p]) => s + lines(was(p)).filter(l => !lines(file(p)).includes(l)).length, 0);
+  const pairs = [...staged.map(([p]) => [p, p]), ...[...moved].map(([d, c]) => [d[0], c[0]])]; // en flytt med ändring räknar raderna mellan gamla och nya namnet
+  const ins = pairs.reduce((s, [o, p]) => s + lines(file(p)).filter(l => !lines(was(o)).includes(l)).length, 0), del = pairs.reduce((s, [o, p]) => s + lines(was(o)).filter(l => !lines(file(p)).includes(l)).length, 0);
+  const pct = new Map([...moved].map(([d, c]) => [d, was(d[0]) === file(c[0]) ? 100 : similar(was(d[0]), file(c[0]))]));
   S.base = structuredClone(S.index);
   if (amend) Object.assign(S.commits[0], {msg, tree: structuredClone(S.base)});
   else S.commits.unshift({msg, tree: structuredClone(S.base), id: Math.random().toString(16).slice(2, 9).padEnd(7, '0')});
   const n = staged.length + moved.size, pl = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
-  const modes = [...[...moved].map(([d, c]) => [c[0].join('/'), ` rename ${renameName(d[0].join('/'), c[0].join('/'))} (100%)`]),
+  const modes = [...[...moved].map(([d, c]) => [c[0].join('/'), ` rename ${renameName(d[0].join('/'), c[0].join('/'))} (${pct.get(d)}%)`]),
     ...staged.filter(c => c[1] !== 'M').map(([p, st]) => [p.join('/'), ` ${st === 'U' ? 'create' : 'delete'} mode 100644 ${p.join('/')}`])].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(m => m[1]);
   return [`[${S.branch} ${S.commits[0].id}] ${msg}`, ` ${pl(n, 'file')} changed` + (ins || !del ? `, ${pl(ins, 'insertion')}(+)` : '') + (del || !ins ? `, ${pl(del, 'deletion')}(-)` : ''), ...modes].join('\n');
 }
-// Borttagen och ny fil med samma innehåll är en flytt (git mv): borttagen rad -> ny rad. ponytail: bara exakt lika filer, git räknar likhet från 50 %
+// Borttagen och ny fil som är minst 50 % lika är en flytt (git mv), som gits rename-detektering: först exakt lika, sedan den mest lika
+// av de nya som är kvar (similar). Ger borttagen rad -> ny rad. ponytail: girigt per borttagen fil, git jämför alla par och tar de bästa först.
 function renames(/** @type {any[]} */ staged, /** @type {string[]} */ R) {
-  const twin = ([p]) => { const v = look(S.base, [...R, ...p], S.ps).node; return typeof v === 'string' ? staged.find(([q, st]) => st === 'U' && look(S.index, [...R, ...q], S.ps).node === v) : undefined; };
-  return new Map(/** @type {[any, any][]} */ (staged.filter(c => c[1] === 'D').map(c => [c, twin(c)]).filter(x => x[1])));
+  const old = ([p]) => look(S.base, [...R, ...p], S.ps).node, neu = ([q]) => look(S.index, [...R, ...q], S.ps).node;
+  const gone = staged.filter(c => c[1] === 'D' && typeof old(c) === 'string'), born = staged.filter(c => c[1] === 'U' && typeof neu(c) === 'string');
+  const out = new Map(), free = c => ![...out.values()].includes(c);
+  for (const d of gone) { const c = born.find(c => free(c) && neu(c) === old(d)); if (c) out.set(d, c); }
+  for (const d of gone.filter(d => !out.has(d))) {
+    const best = born.filter(free).map(c => [c, similar(old(d), neu(c))]).filter(x => x[1] >= 50).sort((x, y) => y[1] - x[1])[0];
+    if (best) out.set(d, best[0]);
+  }
+  return out;
 }
 // Filerna i repot R som i HEAD, men otrackade filer får vara kvar (som git stash och reset --hard). Ger det som försvann.
 function clean(R) {
@@ -3746,7 +3765,8 @@ function gitWorld(u) {
     if (args.length > 2 && !into) throw new Error(`fatal: destination '${args.at(-1)}' is not a directory`);
     const moves = args.slice(0, -1).map(f => { const src = resolve(cwd, f); return [src, into ? [...to, src.at(-1)] : to]; });
     for (const [src, dst] of moves) {
-      const why = look(S.fs, src, S.ps).node === undefined ? 'bad source' : look(S.index, src, S.ps).node === undefined ? 'not under version control' : look(S.fs, dst, S.ps).node !== undefined ? 'destination exists' : '';
+      const tracked = (/** @type {any} */ n) => typeof n === 'string' || (!!n && Object.values(n).some(tracked)), have = look(S.fs, src, S.ps).node;
+      const why = have === undefined ? 'bad source' : typeof have === 'object' && !tracked(look(S.index, src, S.ps).node) ? 'source directory is empty' : look(S.index, src, S.ps).node === undefined ? 'not under version control' : look(S.fs, dst, S.ps).node !== undefined ? 'destination exists' : '';
       if (why) throw new Error(`fatal: ${why}, source=${rel(src)}, destination=${rel(dst)}`);
       if (typeof look(S.fs, dst.slice(0, -1), S.ps).node !== 'object') throw new Error(`fatal: renaming '${rel(src)}' failed: No such file or directory`);
     }
