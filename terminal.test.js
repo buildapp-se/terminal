@@ -541,6 +541,10 @@ assert.ok(canon(tokenize('Stop-Process -Id 4821 -Force', true), true, true).incl
   assert.strictEqual(ps_('restore', 'ny.txt'), "error: pathspec 'ny.txt' did not match any file(s) known to git", 'otrackad fil');
   assert.strictEqual(ps_('restore', 'notes.txt'), '', 'borttagen fil går att hämta tillbaka');
   assert.strictEqual(pathspec('add', ['NOTES.TXT'], ['projekt'], idx, idx, true), '', 'PowerShell bryr sig inte om skiftläge');
+  // git rm --cached tog mappen ur index: restore --staged hämtar den ur HEAD (avläst i git 2.55), checkout -- gör det inte
+  const noServer = structuredClone(WORLD); delete noServer.projekt.server;
+  assert.strictEqual(pathspec('restore', ['server'], ['projekt'], fsw, noServer, false, WORLD), '');
+  assert.strictEqual(pathspec('checkout', ['server'], ['projekt'], fsw, noServer, false), "error: pathspec 'server' did not match any file(s) known to git");
 }
 // Låtsasskalet, speltestarens fynd 2026-10-17. Texterna avlästa i Windows PowerShell 5.1 på Windows 11 och i Git Bash.
 sh = shell(true);

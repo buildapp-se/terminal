@@ -2159,10 +2159,11 @@ function gitRefs(u, g, inRepo = true) {
   return (u.includes('-a') ? [...local, ...remote] : u.includes('-r') ? remote.map(l => l.replace('remotes/', '')) : local).join('\n');
 }
 // git add, restore och checkout på filer: gits fel för en sökväg git inte känner till, annars ''. add tar det som finns i mappen
-// eller redan i index (en borttagen fil stagas som borttagen); restore och checkout bara det som finns i index.
-/** @param {string} sub @param {string[]} files @param {string[]} cwd @param {object} fs @param {object} index @param {boolean} ps */
-function pathspec(sub, files, cwd, fs, index, ps) {
-  const bad = files.find(f => { const p = resolve(cwd, f); return look(index, p, ps).node === undefined && (sub !== 'add' || look(fs, p, ps).node === undefined); });
+// eller redan i index (en borttagen fil stagas som borttagen); restore och checkout bara det som finns i index, restore --staged också det i HEAD
+// (head: efter git rm --cached tar git tillbaka filen i index, avläst i git 2.55).
+/** @param {string} sub @param {string[]} files @param {string[]} cwd @param {object} fs @param {object} index @param {boolean} ps @param {object} [head] */
+function pathspec(sub, files, cwd, fs, index, ps, head) {
+  const bad = files.find(f => { const p = resolve(cwd, f); return look(index, p, ps).node === undefined && (!head || look(head, p, ps).node === undefined) && (sub !== 'add' || look(fs, p, ps).node === undefined); });
   return bad === undefined ? '' : sub === 'add' ? `fatal: pathspec '${bad}' did not match any files` : `error: pathspec '${bad}' did not match any file(s) known to git`;
 }
 // Dagens datum som ÅÅÅÅ-MM-DD i spelarens tid. toISOString ger UTC: i Sverige blev en runda strax efter midnatt gårdagens.
@@ -2837,7 +2838,9 @@ const OUT = {
   'git add': '', 'git restore': '', 'git init': (a, ps) => `Initialized empty Git repository in ${ps ? 'C:/Users/du' : '/home/du'}/projekt/.git/`,
   'git commit': a => `[${S?.branch ?? 'main'} ${S?.commits?.[0]?.id ?? '3f9c2a1'}] ${a[a.findIndex(t => /^-[a-z]*m$/.test(t)) + 1] ?? 'ändringar'}\n 1 file changed, 4 insertions(+), 1 deletion(-)`,
   'git log': a => {
-    const log = S?.commits ?? SEEDLOG.map(([id, msg]) => ({id, msg})), head = i => (i ? '' : ` (HEAD -> ${S?.branch ?? 'main'})`);
+    // -1, -n 1, -n1 och --max-count=1 visar bara så många commits
+    const max = a.map(t => /^-(?:n|-max-count=)?(\d+)$/.exec(t)?.[1]).find(Boolean) ?? (a.includes('-n') ? a.find(t => /^\d+$/.test(t)) : undefined);
+    const log = (S?.commits ?? SEEDLOG.map(([id, msg]) => ({id, msg}))).slice(0, max === undefined ? Infinity : +max), head = i => (i ? '' : ` (HEAD -> ${S?.branch ?? 'main'})`);
     return a.includes('--oneline') ? log.map((c, i) => `${c.id}${head(i)} ${c.msg}`).join('\n')
       : log.slice(0, 3).map((c, i) => `commit ${c.id}${'e7d4b0c9f1a2b3c4d5e6f708192a3b4c5'.slice(0, 33)}${head(i)}\nAuthor: Du <du@buildapp.se>\nDate:   Sat Oct 17 14:0${2 - i}:11 2026 +0200\n\n    ${c.msg}`).join('\n\n');
   },
@@ -3677,6 +3680,8 @@ function gitCwd(u) {
   const at = resolve(S.cwd, u[2] ?? '.');
   return typeof look(S.fs, at, S.ps).node === 'object' ? at : S.cwd;
 }
+// git restore --staged (-S) tar filen ur HEAD, inte ur mappen
+const stagedOnly = (/** @type {string[]} */ u) => u[1] === 'restore' && (u.includes('--staged') || u.includes('-S'));
 const cloneName = args => args[1] ?? args[0].split('/').at(-1).replace(/\.git$/, '');
 // git ändrar också världen: clone ger en mapp, init ett repo, commit en rad i källkontrollen, grenarna i gitRefs.
 // Ger utskriften när den beror på hur världen såg ut före kommandot (undefined: OUT svarar) och kastar gits riktiga fel.
@@ -3750,7 +3755,7 @@ function gitWorld(u) {
   }
   // restore och checkout -- f: filen som den står i index. restore --staged: tillbaka i index som i HEAD, filen rörs inte.
   const files = u[1] === 'restore' || (u[1] === 'checkout' && (u.includes('--') || !REMOTE.includes(args[0]) && !S.branches.has(args[0])));
-  if (files) { const bad = pathspec(u[1], args, cwd, S.fs, S.index, S.ps); if (bad) throw new Error(bad); }
+  if (files) { const bad = pathspec(u[1], args, cwd, S.fs, S.index, S.ps, stagedOnly(u) ? S.base : undefined); if (bad) throw new Error(bad); }
   if (files) for (const f of args) {
     const p = resolve(cwd, f), dir = look(S.fs, p.slice(0, -1), S.ps).node;
     if (u.includes('--staged') || u.includes('-S')) { place(S.index, p, look(S.base, p, S.ps).node); S.unmerged.delete(p.join('/')); }
@@ -3831,7 +3836,7 @@ function gitOk(b) {
       const u = tokenize(st[0].raw, S.ps), args = u.slice(2).filter(t => !t.startsWith('-'));
       gitRefs(u, g, !!repoOf(gitCwd(u)));
       if (u[0] === 'git' && u[1] === 'clone' && args[0] && here && Object.hasOwn(here, cloneName(args))) return false;
-      if (u[0] === 'git' && (['add', 'restore'].includes(u[1]) || (u[1] === 'checkout' && u.includes('--'))) && pathspec(u[1], args, gitCwd(u), S.fs, S.index, S.ps)) return false; // filen måste finnas, som i riktig git
+      if (u[0] === 'git' && (['add', 'restore'].includes(u[1]) || (u[1] === 'checkout' && u.includes('--'))) && pathspec(u[1], args, gitCwd(u), S.fs, S.index, S.ps, stagedOnly(u) ? S.base : undefined)) return false; // filen måste finnas, som i riktig git
     }
     return true;
   } catch { return false; }
