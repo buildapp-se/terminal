@@ -1594,6 +1594,22 @@ function fake(fs, cwd, key, ps, env = {}) {
     return ok([`# PowerShell kör inte .${ext ?? ''}-filer själv. Windows öppnar ${name} med programmet som hör till ändelsen, som när du dubbelklickar.${how ? ` Kör den med ${how}.` : ''}`]);
   }
   const prog = op.startsWith('./') ? op.slice(2) : ['python', 'python3', 'node', 'bash', 'sh'].includes(op) || op === 'py' ? a0 : null;
+  // node -e/-p och python -c kör koden i argumentet, ingen fil. ponytail: bara console.log/print med text eller ett räknestycke, annat är tyst.
+  // bash -c "cd spel && ls": kör raden i ett nytt bash, mappen följer inte med ut. ponytail: && och ; kör i tur och ordning, || och if kan den inte.
+  if (prog && (op === 'bash' || op === 'sh') && has('-c')) {
+    let here = cwd; const out = [];
+    for (const part of a0.split(/&&|;/).filter(p => p.trim())) {
+      const r = fake(fs, here, canon(tokenize(part, false), false), false, env);
+      if (!r) throw new Error(`bash: line 1: ${part.trim().split(/\s+/)[0]}: command not found`);
+      here = r.cwd; out.push(...r.out);
+    }
+    return ok(out);
+  }
+  if (prog && (op === 'node' ? has('-e', '--eval', '-p', '--print') : op !== 'bash' && op !== 'sh' && has('-c'))) {
+    const calc = (/** @type {string} */ s) => (/^[\d\s+\-*/%().]+$/.test(s) && !s.includes('//') ? String(Function(`return (${s})`)()) : null);
+    if (has('-p', '--print')) return ok([calc(a0) ?? a0.match(/^(["'`])(.*)\1$/)?.[2]].filter(x => x != null));
+    return ok(a0.split(/;\s*|\n/).flatMap(l => { const m = l.match(/^\s*(?:console\.log|print)\s*\(\s*(["'`]?)(.*?)\1\s*\)\s*$/); return !m ? [] : m[1] ? [m[2]] : [calc(m[2]) ?? []].flat(); }));
+  }
   if (prog) {
     const {node} = get(prog);
     if (op.startsWith('./') && typeof node === 'object') fail(`bash: ${op}: Is a directory`);

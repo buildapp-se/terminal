@@ -225,6 +225,8 @@ assert.strictEqual(o('ls -d spel'), 'spel');
 assert.strictEqual(o('cat < notes.txt').split('\n')[0], 'köp mjölk'); assert.strictEqual(o('wc -l < notes.txt'), '3', 'wc -l < fil skriver inget filnamn');
 assert.strictEqual(o('echo $HOME'), '/home/du'); assert.strictEqual(o('echo ~'), '/home/du');
 assert.strictEqual(o('echo $PATH'), '/usr/local/bin:/usr/bin:/bin:/home/du/.local/bin', 'echo $PATH skriver sökvägen, inte texten $PATH');
+assert.strictEqual(o('node -e "console.log(1+1)"'), '2', 'node -e kör koden'); assert.strictEqual(o("python -c 'print(\"hej\"); print(6*7)'"), 'hej\n42', 'python -c');
+assert.strictEqual(o('bash -c "cd spel && ls"'), 'highscore.txt  spel.py', 'bash -c'); assert.deepStrictEqual(sh.cwd, ['projekt'], 'bash -c tar inte med mappen ut'); sh.bad('bash -c hejsan', /line 1: hejsan: command not found/);
 sh.bad('cd spel musik', /too many arguments/);
 sh('mkdir ut'); sh('mv notes.txt todo.md ut'); assert.strictEqual(o('ls ut'), 'notes.txt  todo.md', 'mv med flera källor');
 sh.bad('mv README.md app.js deploy.sh', /target 'deploy.sh' is not a directory/);
