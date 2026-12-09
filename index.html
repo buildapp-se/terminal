@@ -2553,12 +2553,12 @@ function target(key) {
 // Fel kommando: skriv det bash hade skrivit, eller rödmarkera det som skiljer mot närmaste block
 // Vanliga kommandon som spelet inte har block för svarar ändå, utan att räknas som fel
 // Versionen: första felsökningen, och aldrig fel. Flaggan skiljer sig: python -v betyder verbose, -V är versionen.
-const VERS = {git: ['--version', '-v', 'version'], node: ['--version', '-v'], npm: ['--version', '-v'], python: ['--version', '-V'], python3: ['--version', '-V'], py: ['--version', '-V'], gh: ['--version', 'version'], uv: ['--version', '-V', 'version']};
-function toy(u, notes) {
-  const v0 = u[0].toLowerCase().replace(/.exe$/, '');
+const VERS = {git: ['--version', '-v', 'version'], node: ['--version', '-v'], npm: ['--version', '-v'], python: ['--version', '-V'], python3: ['--version', '-V'], py: ['--version', '-V'], gh: ['--version', 'version'], uv: ['--version', '-V', 'version'], npx: ['--version', '-v'], wrangler: ['--version', '-v'], firebase: ['--version', '-V']};
+function toy(u0, notes) {
+  const u = u0.length === 3 && u0[0].toLowerCase() === 'npx' ? u0.slice(1) : u0, v0 = u[0].toLowerCase().replace(/.exe$/, ''); // npx wrangler --version
   if (u.length === 2 && VERS[v0]?.includes(u[1]) && !(S.ps && v0 === 'python3') && !(!S.ps && v0 === 'py')) {
     notes.push({git: S.ps ? 'git version 2.47.1.windows.1' : 'git version 2.47.1', node: 'v24.14.0', npm: '10.9.2', python: 'Python 3.13.1', python3: 'Python 3.13.1', py: 'Python 3.13.1',
-      gh: 'gh version 2.63.0 (2024-11-27)\nhttps://github.com/cli/cli/releases/tag/v2.63.0', uv: 'uv 0.5.11'}[v0]);
+      gh: 'gh version 2.63.0 (2024-11-27)\nhttps://github.com/cli/cli/releases/tag/v2.63.0', uv: 'uv 0.5.11', npx: '10.9.2', wrangler: '4.153.0', firebase: '14.20.0'}[v0]);
     return true;
   }
   const [c] = u, names = u.slice(c === 'command' ? 2 : 1).filter(t => !t.startsWith('-'));
