@@ -3717,17 +3717,17 @@ function commit(u, R) {
   return [`[${S.branch} ${S.commits[0].id}] ${msg}`, ` ${pl(n, 'file')} changed` + (ins || !del ? `, ${pl(ins, 'insertion')}(+)` : '') + (del || !ins ? `, ${pl(del, 'deletion')}(-)` : ''), ...modes].join('\n');
 }
 // Borttagen och ny fil som är minst 50 % lika är en flytt (git mv), som gits rename-detektering: först exakt lika, sedan den mest lika
-// av de nya som är kvar (similar). Ger borttagen rad -> ny rad. ponytail: girigt per borttagen fil, git jämför alla par och tar de bästa först.
+// av de nya som är kvar (similar), bästa paret först. Ger borttagen rad -> ny rad. ponytail: lika poäng tar den borttagna filen som kommer
+// först i bokstavsordning; git föredrar då samma filnamn (name_score).
 // to: trädet de nya filerna läses ur, index för status och --staged, arbetskatalogen för git diff HEAD (git 2.55 ser flytten där också).
 function renames(/** @type {any[]} */ staged, /** @type {string[]} */ R, to = S.index) {
   const old = ([p]) => look(S.base, [...R, ...p], S.ps).node, neu = ([q]) => look(to, [...R, ...q], S.ps).node;
   const gone = staged.filter(c => c[1] === 'D' && typeof old(c) === 'string'), born = staged.filter(c => c[1] === 'U' && typeof neu(c) === 'string');
   const out = new Map(), free = c => ![...out.values()].includes(c);
   for (const d of gone) { const c = born.find(c => free(c) && neu(c) === old(d)); if (c) out.set(d, c); }
-  for (const d of gone.filter(d => !out.has(d))) {
-    const best = born.filter(free).map(c => [c, similar(old(d), neu(c))]).filter(x => x[1] >= 50).sort((x, y) => y[1] - x[1])[0];
-    if (best) out.set(d, best[0]);
-  }
+  // alla par från 50 %, det mest lika först, och varje fil i högst ett par (git 2.55: a -> p 60 % när b -> q 80 % tar q, fast a ligger närmast q)
+  const pairs = gone.filter(d => !out.has(d)).flatMap(d => born.filter(free).map(c => /** @type {[any, any, number]} */ ([d, c, similar(old(d), neu(c))]))).filter(x => x[2] >= 50);
+  for (const [d, c] of pairs.sort((x, y) => y[2] - x[2])) if (!out.has(d) && free(c)) out.set(d, c);
   return out;
 }
 // Filerna i repot R som i HEAD, men otrackade filer får vara kvar (som git stash och reset --hard). Ger det som försvann.
