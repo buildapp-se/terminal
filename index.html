@@ -3777,6 +3777,8 @@ function gitCwd(u) {
 // git restore --staged (-S) tar filen ur HEAD, inte ur mappen
 const stagedOnly = (/** @type {string[]} */ u) => u[1] === 'restore' && (u.includes('--staged') || u.includes('-S'));
 const cloneName = args => args[1] ?? args[0].split('/').at(-1).replace(/\.git$/, '');
+// Ett påhittat objekt-id i gits längd (40 hexsiffror), som Dropped refs/stash@{0} (…) skriver
+const hex40 = () => Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
 // git ändrar också världen: clone ger en mapp, init ett repo, commit en rad i källkontrollen, grenarna i gitRefs.
 // Ger utskriften när den beror på hur världen såg ut före kommandot (undefined: OUT svarar) och kastar gits riktiga fel.
 function gitWorld(u) {
@@ -3922,8 +3924,18 @@ function gitWorld(u) {
       return `Saved working directory and index state ${on}`;
     }
     if (sub === 'list') return S.stash.map((e, i) => `stash@{${i}}: ${e.on}`).join('\n');
+    // show (--stat som standard, -p diffen), drop och clear, texterna avlästa i git 2.55
+    if (sub === 'clear') { S.stash.length = 0; return ''; }
+    if (sub === 'show' || sub === 'drop') {
+      const ref = args[1], m = ref === undefined ? ['', '0'] : /^(?:stash@\{(\d+)\}|(\d+))$/.exec(ref), n = m ? +(m[1] ?? m[2]) : NaN;
+      if (ref === undefined && !S.stash.length) return 'No stash entries found.';
+      if (!(n < S.stash.length)) throw new Error(m && S.stash.length ? `fatal: log for 'stash' only has ${S.stash.length} entries` : `error: ${ref} is not a valid reference`);
+      if (sub === 'drop') { S.stash.splice(n, 1); return `Dropped refs/stash@{${n}} (${hex40()})`; }
+      const files = S.stash[n].files.filter(([, v, was]) => v !== was).map(([p, v, was]) => { const k = p.slice(R.length).join('/'); return /** @type {[string, string[]]} */ ([k, udiff(k, was, v)]); }).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+      return !files.length ? '' : u.includes('-p') || u.includes('--patch') ? files.flatMap(f => f[1]).join('\n') : diffStat(files).join('\n');
+    }
     if (sub === 'pop' || sub === 'apply') {
-      if (!S.stash.length) return 'error: No stash entries found.';
+      if (!S.stash.length) return 'No stash entries found.';
       // Ostagad ändring i en fil som stashen också har: git vägrar och stashen ligger kvar (avläst i git 2.55, sökvägen från repots rot). Andra ändringar får vara kvar.
       const dirty = new Set(repoChanges(R).work.filter(c => c[1] !== 'U').map(([p]) => [...R, ...p].join('/')));
       const hit = S.stash[0].files.map(([p]) => p).filter(p => dirty.has(p.join('/')));
@@ -3942,7 +3954,7 @@ function gitWorld(u) {
       const pre = auto.length ? auto.join('\n') + '\n' : '';
       if (bad.length) return pre + OUT['git status']() + '\nThe stash entry is kept in case you need it again.\n# Konflikt: samma rader är ändrade på två håll. Öppna ' + bad.join(', ') + ', välj vad som ska stå kvar, ta bort raderna med <<<<<<<, ======= och >>>>>>> och kör git add.';
       if (sub === 'pop') S.stash.shift();
-      return pre + OUT['git status']() + (sub === 'pop' ? `\nDropped refs/stash@{0} (${Math.random().toString(16).slice(2, 12)})` : '');
+      return pre + OUT['git status']() + (sub === 'pop' ? `\nDropped refs/stash@{0} (${hex40()})` : '');
     }
   }
   // reset: HEAD~1 tar bort senaste commiten. --soft behåller index, vanlig reset tömmer index, --hard gör också filerna som i commiten.
