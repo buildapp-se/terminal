@@ -3669,8 +3669,9 @@ function commit(u, R) {
 }
 // Borttagen och ny fil som är minst 50 % lika är en flytt (git mv), som gits rename-detektering: först exakt lika, sedan den mest lika
 // av de nya som är kvar (similar). Ger borttagen rad -> ny rad. ponytail: girigt per borttagen fil, git jämför alla par och tar de bästa först.
-function renames(/** @type {any[]} */ staged, /** @type {string[]} */ R) {
-  const old = ([p]) => look(S.base, [...R, ...p], S.ps).node, neu = ([q]) => look(S.index, [...R, ...q], S.ps).node;
+// to: trädet de nya filerna läses ur, index för status och --staged, arbetskatalogen för git diff HEAD (git 2.55 ser flytten där också).
+function renames(/** @type {any[]} */ staged, /** @type {string[]} */ R, to = S.index) {
+  const old = ([p]) => look(S.base, [...R, ...p], S.ps).node, neu = ([q]) => look(to, [...R, ...q], S.ps).node;
   const gone = staged.filter(c => c[1] === 'D' && typeof old(c) === 'string'), born = staged.filter(c => c[1] === 'U' && typeof neu(c) === 'string');
   const out = new Map(), free = c => ![...out.values()].includes(c);
   for (const d of gone) { const c = born.find(c => free(c) && neu(c) === old(d)); if (c) out.set(d, c); }
@@ -3740,8 +3741,8 @@ function gitWorld(u) {
     const [from, to] = cached ? [S.base, S.index] : head ? [S.base, S.fs] : [S.index, S.fs], tracked = work.filter(c => c[1] !== 'U'), key = c => c[0].join('/');
     const only = args.filter(t => !REFRE.test(t) && !REMOTE.includes(t) && !S.branches.has(t)).map(f => resolve(cwd, f)), txt = n => (typeof n === 'string' ? n : undefined);
     const picked = !head ? (cached ? staged : tracked) : [...staged, ...tracked.filter(c => !staged.some(s => key(s) === key(c)))].sort((x, y) => (key(x) < key(y) ? -1 : 1));
-    // --staged visar en flytt som git: similarity index, rename from/to och bara de ändrade raderna (avläst i git 2.55)
-    const moved = cached ? renames(staged, R) : new Map(), from2 = new Map([...moved].map(([d, c]) => [key(c), d[0]])), gone = new Set([...moved.keys()].map(key));
+    // --staged och HEAD visar en flytt som git: similarity index, rename from/to och bara de ändrade raderna (avläst i git 2.55)
+    const moved = cached || head ? renames(staged, R, to) : new Map(), from2 = new Map([...moved].map(([d, c]) => [key(c), d[0]])), gone = new Set([...moved.keys()].map(key));
     const files = picked.filter(c => !gone.has(key(c))).map(([p]) => [...R, ...p]).filter(p => !only.length || only.some(o => o.every((k, i) => k === p[i])))
       .flatMap(p => {
         const n = p.slice(R.length).join('/'), o = from2.get(n)?.join('/'), a = txt(look(from, o ? [...R, ...from2.get(n)] : p, S.ps).node), b = txt(look(to, p, S.ps).node);
