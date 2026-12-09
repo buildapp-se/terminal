@@ -63,6 +63,9 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   tystnad betyder att det gick bra, även i Filer & mappar. Nytt kommando i `TASKS`: lägg en rad i `OUT`,
   annars visas inget (`altcheck.js` i scratchpad hittar sådana). Rör i Filer & mappar körs av `piped`:
   första kommandot mot filsystemet, sedan head/tail/sort/wc eller Select-Object/Measure-Object på raderna.
+  Nätverkskommandona (ping, nslookup, dig, host, nc, traceroute, Test-Connection, Resolve-DnsName, Test-NetConnection, wget) svarar för
+  värden man skrev (`netHost`, `ipOf`, fasta påhittade adresser). Efter `kill 4821` misslyckas curl, wget och Invoke-WebRequest mot port 3000.
+  `node -e`/`-p`, `python -c` och `bash -c` kör koden i argumentet i `fake` (utskrifter och räknestycken), sedan 2026-12-09.
 - **Världen (`S`) ändras av allt man skriver**, block eller inte, i spelet och i quizet (2026-10-17, Patriks krav):
   `fake` kör filsystemet för varje kommando (fel räknas bara för fria kommandon och Filer & mappar),
   `gitWorld` gör clone (ny mapp), init, commit, grenar och restore, som riktig git (agent B 2026-10-17):
@@ -102,7 +105,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   Smalare: Bit i terminalens hörn med pratbubblor (`placePet`).
   Sparas i `term-pet` (integritetstexten 1.1). Test: `terminal.test.js` för de rena delarna.
 - **Tab** (`complete`): bash fyller i det entydiga och listar vid andra Tab, PowerShell bläddrar. Dolda namn bara efter punkt.
-- **Versionsfrågor** (`VERS` i `toy`): `git --version`, `node -v`, `python -V` med flera är aldrig fel. `python -v` är verbose, inte version.
+- **Versionsfrågor** (`VERS` i `toy`): `git --version`, `node -v`, `python -V`, `wrangler --version`, `firebase --version`, `npx --version` (även `npx wrangler --version`) med flera är aldrig fel. `python -v` är verbose, inte version. `true`, `false` och `:` i bash är tysta och sätter `$?` (sedan 2026-12-09).
 - **Små paket:** `draw` släpper inga dubbletter av block som redan ligger i brunnen, utom som sista
   utväg i `spawn` när alla uppgifter redan ligger där (annars frös rundan i paket med 15 uppgifter).
   Svårighetsspärren är halva nivån men höjs tills minst 8 uppgifter passar (`maxLvFor`): Terminalvett har tre
