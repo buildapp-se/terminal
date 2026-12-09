@@ -809,6 +809,19 @@ const binStr = n => { const b = n.toString(2); return b.padStart(Math.ceil(b.len
 const binParts = n => n.toString(2).split('').map((d, i, a) => (d === '1' ? 2 ** (a.length - 1 - i) : 0)).filter(Boolean).map(v => v.toLocaleString('sv-SE')).join(' + ') || '0';
 // Lekytans fyra lampor 8 4 2 1: summan, och de tre lägsta bitarna som en chmod-siffra (4 = r, 2 = w, 1 = x)
 const lampSum = n => { const d = n.toString(2).padStart(4, '0').split('').join(' '), p = binParts(n); return p.includes('+') ? `${d} = ${p} = ${n}` : `${d} = ${n}`; };
+// Regeln i .gitignore-texten som ignorerar sökvägen p (från repots rot, a/b/.env), eller null. Som git: sista träffen vinner och ! tar
+// tillbaka, utan / matchar mönstret ett namn på alla nivåer, med / i början eller mitten från roten, / sist bara mappar, * ? och **.
+function ignoreRule(/** @type {string} */ text, /** @type {string} */ p) {
+  /** @type {{line: number, pat: string} | null} */
+  let hit = null;
+  for (const [i, raw] of text.split('\n').entries()) {
+    const pat = raw.trim(); if (!pat || pat.startsWith('#')) continue;
+    const neg = pat.startsWith('!'), body = neg ? pat.slice(1) : pat, dir = body.endsWith('/'), core = body.replace(/\/$/, ''), anchored = core.includes('/');
+    const re = core.replace(/^\//, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\0').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\0/g, '.*');
+    if (new RegExp(`${anchored ? '^' : '(^|/)'}${re}${dir ? '/' : '($|/)'}`).test(p)) hit = neg ? null : {line: i + 1, pat};
+  }
+  return hit;
+}
 // Likheten mellan två filer i procent, som gits rename-poäng: byte i rader som finns i båda (som multimängd) delat med den största filen,
 // avrundat nedåt. Varje rad räknas med sin radbrytning. ponytail: git delar också rader över 64 byte, långa rader räknas här hela.
 function similar(/** @type {string} */ a, /** @type {string} */ b) {
@@ -2104,7 +2117,7 @@ function makeQuiz(pack, ps) {
 }
 // Grenarna som riktig git: lokala i g.branches, GitHubs (POOLS.b) under remotes/origin/ tills man byter till dem.
 // Ändrar g, ger utskriften (undefined: OUT svarar) eller kastar gits riktiga fel. inRepo false: mappen är inte ett repo.
-const REMOTE = ['main', ...POOLS.b], NEEDREPO = new Set(['status', 'add', 'commit', 'log', 'branch', 'switch', 'checkout', 'merge', 'diff', 'restore', 'stash', 'reset', 'push', 'pull', 'fetch', 'remote', 'blame']);
+const REMOTE = ['main', ...POOLS.b], NEEDREPO = new Set(['status', 'add', 'commit', 'log', 'branch', 'switch', 'checkout', 'merge', 'diff', 'restore', 'stash', 'reset', 'push', 'pull', 'fetch', 'remote', 'blame', 'tag', 'ls-files', 'check-ignore']);
 const REFRE = /^(HEAD[~^\d]*|origin\/main|[0-9a-f]{7})$/;
 // Hur många commits bakåt ref pekar: HEAD~2, HEAD^, origin/main (det senast pushade) eller en hash. Kastar gits fel för det som inte finns.
 function back(ref, g) {
@@ -2205,11 +2218,19 @@ for (const t of TASKS) if (t[5]) for (const s of fill(t, a => a[0], true).steps)
   for (const n of a.raw.match(/[A-Z][a-z]+-[A-Z][A-Za-z]+/g) || []) PSNAME[n.toLowerCase()] = n;
 }
 const psCmd = c => (PSALIAS[c.toLowerCase()] || c.toLowerCase()).split(' ')[0];
-// Gits egna kommandon: git --list-cmds=list-mainporcelain i git 2.55 plus vanliga hjälpkommandon. Ett riktigt kommando som spelet inte kör
-// får aldrig "is not a git command" (git revert gav det förut och lärde ut att revert inte finns).
-const GIT = new Set(('add am archive backfill bisect branch bundle checkout cherry-pick citool clean clone commit describe diff fetch format-patch gc grep gui history init log ' +
-  'maintenance merge mv notes pull push range-diff rebase reset restore revert rm shortlog show sparse-checkout stash status submodule survey switch tag worktree ' +
-  'remote config blame help version reflog ls-files rev-parse cat-file apply').split(' '));
+// Gits egna kommandon: git --list-cmds=main i git 2.55 (Git for Windows), utan de interna med -- och gui.tcl. Ett riktigt kommando som spelet inte kör
+// får aldrig "is not a git command" (git revert och git check-ignore gav det förut och lärde ut att de inte finns).
+const GIT = new Set(('add am annotate apply archive backfill bisect blame branch bugreport bundle cat-file check-attr check-ignore check-mailmap check-ref-format checkout ' +
+  'checkout-index cherry cherry-pick citool clean clone column commit commit-graph commit-tree config count-objects credential credential-cache credential-store ' +
+  'credential-wincred daemon describe diagnose diff diff-files diff-index diff-pairs diff-tree difftool fast-export fast-import fetch fetch-pack filter-branch ' +
+  'fmt-merge-msg for-each-ref for-each-repo format-patch format-rev fsck fsck-objects gc get-tar-commit-id grep gui hash-object help history hook http-backend http-fetch ' +
+  'http-push imap-send index-pack init init-db interpret-trailers last-modified log ls-files ls-remote ls-tree mailinfo mailsplit maintenance merge merge-base ' +
+  'merge-file merge-index merge-octopus merge-one-file merge-ours merge-recursive merge-recursive-ours merge-recursive-theirs merge-resolve merge-subtree ' +
+  'merge-tree mergetool mktag mktree multi-pack-index mv name-rev notes pack-objects pack-redundant pack-refs patch-id pickaxe prune prune-packed pull push ' +
+  'quiltimport range-diff read-tree rebase receive-pack reflog refs remote remote-ext remote-fd remote-ftp remote-ftps remote-http remote-https repack replace ' +
+  'replay repo request-pull rerere reset restore rev-list rev-parse revert rm send-email send-pack shortlog show show-branch show-index show-ref ' +
+  'sparse-checkout stage stash status stripspace submodule subtree survey switch symbolic-ref tag unpack-file unpack-objects update update-index update-ref ' +
+  'update-server-info upload-archive upload-pack url-parse var verify-commit verify-pack verify-tag version whatchanged worktree write-tree').split(' '));
 const MISSING = {
   mkdir: "mkdir: missing operand\nTry 'mkdir --help' for more information.",
   touch: "touch: missing file operand\nTry 'touch --help' for more information.",
@@ -2345,7 +2366,7 @@ function fresh() {
   if (editing) stopEdit(); // osparad text hör till förra världen: Ctrl+S skrev annars in den i den nya
   well.querySelectorAll('.blk').forEach(e => e.remove());
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
-    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), pushed: SEEDLOG.length, commits: SEEDLOG.map(([id, msg]) => ({id, msg})), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), lanes: laneCount(), H: well.clientHeight};
+    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), pushed: SEEDLOG.length, commits: SEEDLOG.map(([id, msg]) => ({id, msg})), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), lanes: laneCount(), H: well.clientHeight};
   log.replaceChildren();
   applyShell();
 }
@@ -3640,7 +3661,7 @@ function commit(u, R) {
   const pct = new Map([...moved].map(([d, c]) => [d, was(d[0]) === file(c[0]) ? 100 : similar(was(d[0]), file(c[0]))]));
   S.base = structuredClone(S.index);
   if (amend) Object.assign(S.commits[0], {msg, tree: structuredClone(S.base)});
-  else S.commits.unshift({msg, tree: structuredClone(S.base), id: Math.random().toString(16).slice(2, 9).padEnd(7, '0')});
+  else S.commits.unshift({msg, tree: structuredClone(S.base), at: Date.now(), id: Math.random().toString(16).slice(2, 9).padEnd(7, '0')});
   const n = staged.length + moved.size, pl = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
   const modes = [...[...moved].map(([d, c]) => [c[0].join('/'), ` rename ${renameName(d[0].join('/'), c[0].join('/'))} (${pct.get(d)}%)`]),
     ...staged.filter(c => c[1] !== 'M').map(([p, st]) => [p.join('/'), ` ${st === 'U' ? 'create' : 'delete'} mode 100644 ${p.join('/')}`])].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(m => m[1]);
@@ -3710,6 +3731,7 @@ function gitWorld(u) {
   if (said !== undefined) return said;
   if (u[1] === '-C') u = ['git', ...u.slice(3)];
   const here = look(S.fs, cwd, S.ps).node, args = u.slice(2).filter(t => !t.startsWith('-')), R = repoOf(cwd) ?? cwd, top = S.commits[0];
+  const rel = (/** @type {string[]} */ p) => p.slice(R.length).join('/');
   if (u[1] === 'commit') return commit(u, R);
   // diff: ostagat (index mot filerna), --staged/--cached det stagade (HEAD mot index), HEAD allt (HEAD mot filerna, utom ospårat).
   // Filnamn begränsar. ponytail: grenar och HEAD~1 jämförs inte, grenarna har inga egna träd.
@@ -3730,6 +3752,50 @@ function gitWorld(u) {
     const lines = !files.length ? [] : u.includes('--stat') ? diffStat(files) : files.flatMap(f => f[1]);
     return lines.length ? lines.join('\n') : !cached && !head && staged.length ? '# (inget svar: allt du ändrat är stagat. git diff --staged visar det.)' : '';
   }
+  // ls-files, check-ignore, tag och blame läser världen (avläst i git 2.55). ponytail: index har .env från början fast .gitignore nämner den,
+  // så ls-files hoppar över det som .gitignore ignorerar i stället för att världen får en egen lista över spårade filer.
+  const ignores = () => { const t = look(S.fs, [...R, '.gitignore'], S.ps).node; return typeof t === 'string' ? t : ''; };
+  if (u[1] === 'ls-files') {
+    const walk = (/** @type {any} */ n, /** @type {string[]} */ p) => (typeof n === 'string' ? [p] : Object.keys(n).filter(k => p.length > R.length || k !== '.git').flatMap(k => walk(n[k], [...p, k])));
+    const only = args.map(f => resolve(cwd, f)), under = (/** @type {string[]} */ p, /** @type {string[]} */ d) => d.every((k, i) => k === p[i]);
+    return walk(treeAt(S.index, R), [...R]).filter(p => under(p, cwd) && (!only.length || only.some(o => under(p, o))) && !ignoreRule(ignores(), rel(p)))
+      .map(p => relTo(cwd, p)).sort((a, b) => (a < b ? -1 : 1)).join('\n');
+  }
+  if (u[1] === 'check-ignore') {
+    if (!args.length) throw new Error('fatal: no path specified');
+    const v = u.includes('-v') || u.includes('--verbose');
+    const hits = args.flatMap(a => { const r = ignoreRule(ignores(), rel(resolve(cwd, a))); return r ? [v ? `.gitignore:${r.line}:${r.pat}\t${a}` : a] : []; });
+    return hits.length ? hits.join('\n') : '# (inget svar: ingen regel i .gitignore träffar, så git spårar filen som vanligt)';
+  }
+  if (u[1] === 'tag') {
+    const mi = u.findIndex(t => /^-[a-z]*m$/.test(t) || t === '--message'), names = u.slice(2).filter((t, i) => !t.startsWith('-') && i + 2 !== mi + 1);
+    if (u.includes('-d') || u.includes('--delete')) {
+      const said = names.map(n => (S.tags.has(n) ? `Deleted tag '${n}' (was ${S.tags.get(n)})` : `error: tag '${n}' not found.`));
+      names.forEach(n => S.tags.delete(n));
+      if (said.some(l => l.startsWith('error'))) throw new Error(said.join('\n'));
+      return said.join('\n');
+    }
+    if (!names.length || u.includes('-l') || u.includes('--list')) return [...S.tags.keys()].sort().join('\n');
+    if (S.tags.has(names[0]) && !u.includes('-f') && !u.includes('--force')) throw new Error(`fatal: tag '${names[0]}' already exists`);
+    S.tags.set(names[0], S.commits[0]?.id ?? '0000000');
+    return '';
+  }
+  if (u[1] === 'blame') {
+    if (!args.length) throw new Error('usage: git blame [<options>] [<rev-opts>] [<rev>] [--] <file>');
+    const f = resolve(cwd, args.at(-1)), tree = c => c.tree ?? WORLD, has = (c, l) => { const v = look(tree(c), f, S.ps).node; return typeof v === 'string' && v.split('\n').includes(l); };
+    if (typeof look(S.base, f, S.ps).node !== 'string') throw new Error(`fatal: no such path '${args.at(-1)}' in HEAD`);
+    const now = look(S.fs, f, S.ps).node, text = typeof now === 'string' ? now : look(S.base, f, S.ps).node, C = S.commits, p2 = n => String(n).padStart(2, '0');
+    const stamp = d => { const z = -d.getTimezoneOffset(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} ${z < 0 ? '-' : '+'}${p2(Math.floor(Math.abs(z) / 60))}${p2(Math.abs(z) % 60)}`; };
+    const SEEDAT = {'3f9c2a1': '2026-10-17 14:02:11 +0200', '8b1d0e4': '2026-10-15 09:41:03 +0200', '1a2b3c4': '2026-10-13 18:20:45 +0200'};
+    // Raden hör till den äldsta commiten i en obruten följd bakåt från HEAD där filen har raden. ponytail: ser inte flyttade eller dubblerade rader.
+    const rows = text.split('\n').map(l => {
+      if (!C.length || !has(C[0], l)) return ['00000000', 'Not Committed Yet', stamp(new Date()), l];
+      let k = 0; while (k + 1 < C.length && has(C[k + 1], l)) k++;
+      return [k === C.length - 1 ? '^' + C[k].id.slice(0, 7) : (C[k].id + C[k].id).slice(0, 8), 'Du', SEEDAT[C[k].id] ?? stamp(new Date(C[k].at ?? Date.now())), l];
+    });
+    const w = Math.max(...rows.map(r => r[1].length)), nw = String(rows.length).length;
+    return rows.map((r, i) => `${r[0]} (${r[1].padEnd(w)} ${r[2]} ${String(i + 1).padStart(nw)}) ${r[3]}`).join('\n');
+  }
   if (u[1] === 'push') S.pushed = S.commits.length;
   if (typeof here !== 'object') return;
   // add: filerna som de är nu läggs i index. -A utan namn tar hela repot.
@@ -3743,7 +3809,6 @@ function gitWorld(u) {
     return '';
   }
   // rm: filen bort ur index och ur mappen (--cached: bara ur index). mv: flyttar filen och index-raden. Texterna avlästa i git 2.55, sökvägarna från repots rot.
-  const rel = (/** @type {string[]} */ p) => p.slice(R.length).join('/');
   if (u[1] === 'rm') {
     if (!args.length) throw new Error('fatal: No pathspec was given. Which files should I remove?');
     const short = (/** @type {string} */ ch) => u.some(t => /^-[a-zA-Z]+$/.test(t) && t.includes(ch)); // -rf är -r och -f

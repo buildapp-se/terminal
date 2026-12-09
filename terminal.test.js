@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -698,3 +698,15 @@ assert.strictEqual(similar('rad ett\nrad två\nrad tre\nrad fyra\n', 'rad ett\nr
 assert.strictEqual(similar('rad ett\nrad två', 'rad ett\nrad två\n'), 100);
 assert.strictEqual(similar('print(1)\n', 'print(2)\n'), 0);
 assert.strictEqual(similar('', ''), 0);
+// .gitignore som git 2.55: sista träffen vinner, ! tar tillbaka, utan / alla nivåer, / sist bara mappar
+{
+  const gi = '.env\nnode_modules/\n*.log\n!keep.log\n/rot.txt\n';
+  assert.deepStrictEqual(ignoreRule(gi, '.env'), {line: 1, pat: '.env'});
+  assert.deepStrictEqual(ignoreRule(gi, 'server/a.log'), {line: 3, pat: '*.log'});
+  assert.strictEqual(ignoreRule(gi, 'keep.log'), null);
+  assert.strictEqual(ignoreRule(gi, 'app.js'), null);
+  assert.deepStrictEqual(ignoreRule(gi, 'node_modules/x/y.js'), {line: 2, pat: 'node_modules/'});
+  assert.strictEqual(ignoreRule(gi, 'node_modules'), null);
+  assert.deepStrictEqual(ignoreRule(gi, 'rot.txt'), {line: 5, pat: '/rot.txt'});
+  assert.strictEqual(ignoreRule(gi, 'a/rot.txt'), null);
+}
