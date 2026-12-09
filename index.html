@@ -2148,7 +2148,7 @@ function makeQuiz(pack, ps) {
 }
 // Grenarna som riktig git: lokala i g.branches, GitHubs (POOLS.b) under remotes/origin/ tills man byter till dem.
 // Ändrar g, ger utskriften (undefined: OUT svarar) eller kastar gits riktiga fel. inRepo false: mappen är inte ett repo.
-const REMOTE = ['main', ...POOLS.b], NEEDREPO = new Set(['status', 'add', 'commit', 'log', 'branch', 'switch', 'checkout', 'merge', 'diff', 'restore', 'stash', 'reset', 'push', 'pull', 'fetch', 'remote', 'blame', 'tag', 'ls-files', 'check-ignore']);
+const REMOTE = ['main', ...POOLS.b], NEEDREPO = new Set(['status', 'add', 'commit', 'log', 'show', 'branch', 'switch', 'checkout', 'merge', 'diff', 'restore', 'stash', 'reset', 'push', 'pull', 'fetch', 'remote', 'blame', 'tag', 'ls-files', 'check-ignore']);
 const REFRE = /^(HEAD[~^\d]*|origin\/main|[0-9a-f]{7})$/;
 // Hur många commits bakåt ref pekar: HEAD~2, HEAD^, origin/main (det senast pushade) eller en hash. Kastar gits fel för det som inte finns.
 function back(ref, g) {
@@ -3734,6 +3734,21 @@ function renames(/** @type {any[]} */ staged, /** @type {string[]} */ R, to = S.
   for (const [d, c] of pairs.sort((x, y) => y[2] - x[2])) if (!out.has(d) && free(c)) out.set(d, c);
   return out;
 }
+// Huvudet git log och git show skriver för commit c på plats i (0 = HEAD). Rundans commits har sin riktiga tid, de tre från början fasta tider.
+function commitHead(/** @type {any} */ c, /** @type {number} */ i) {
+  const p = (/** @type {number} */ n) => String(n).padStart(2, '0'), d = new Date(c.at ?? 0), o = -d.getTimezoneOffset();
+  const date = c.at ? `${d.toLocaleDateString('en-US', {weekday: 'short'})} ${d.toLocaleDateString('en-US', {month: 'short'})} ${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} ${d.getFullYear()} ${o < 0 ? '-' : '+'}${p(Math.floor(Math.abs(o) / 60))}${p(Math.abs(o) % 60)}`
+    : `Sat Oct 17 14:0${Math.max(0, 2 - SEEDLOG.findIndex(s => s[0] === c.id))}:11 2026 +0200`;
+  return `commit ${c.id}${'e7d4b0c9f1a2b3c4d5e6f708192a3b4c5'.slice(0, 33)}${i ? '' : ` (HEAD -> ${S?.branch ?? 'main'})`}\nAuthor: Du <du@buildapp.se>\nDate:   ${date}\n\n    ${c.msg}`;
+}
+// Vad commit i ändrade i repot R: [[namn, udiff]] mot föräldern, som git show och git log -p. ponytail: de tre från början har båda
+// WORLD som träd, så de visar ingen diff (git visar hela projektet som nytt i första commiten); en flytt står som borttagen plus ny fil.
+function commitFiles(/** @type {number} */ i, /** @type {string[]} */ R) {
+  const T = S.commits[i].tree ?? WORLD, P = S.commits[i + 1]?.tree ?? WORLD, txt = (/** @type {any} */ t, /** @type {string} */ k) => { const n = look(t, [...R, ...k.split('/')], S.ps).node; return typeof n === 'string' ? n : undefined; };
+  return changes(treeAt(P, R), treeAt(T, R)).filter(([p]) => p[0] !== '.git')
+    .flatMap(([p, st]) => { const n = look(st === 'D' ? P : T, [...R, ...p], S.ps).node; return typeof n === 'object' ? leaves(n, p) : [p]; })
+    .map(p => p.join('/')).sort((a, b) => (a < b ? -1 : 1)).map(k => /** @type {[string, string[]]} */ ([k, udiff(k, txt(P, k), txt(T, k))]));
+}
 // Filerna i repot R som i HEAD, men otrackade filer får vara kvar (som git stash och reset --hard). Ger det som försvann.
 function clean(R) {
   const {staged, work} = repoChanges(R), fresh = structuredClone(treeAt(S.base, R)), dotgit = treeAt(S.fs, R)['.git'];
@@ -3807,6 +3822,20 @@ function gitWorld(u) {
       });
     const lines = !files.length ? [] : u.includes('--stat') ? diffStat(files) : files.flatMap(f => f[1]);
     return lines.length ? lines.join('\n') : !cached && !head && staged.length ? '# (inget svar: allt du ändrat är stagat. git diff --staged visar det.)' : '';
+  }
+  // git show [HEAD~n | HEAD^ | id] och git log -p/--stat: huvudet plus diffen mot föräldern (avläst i git 2.55).
+  // ponytail: grenar har inga egna träd, så show tar bara HEAD-former och id, inte grennamn.
+  const stat = u.includes('--stat');
+  if (u[1] === 'show' || u[1] === 'log' && (stat || u.includes('-p') || u.includes('--patch'))) {
+    const body = (/** @type {number} */ i) => { const f = commitFiles(i, R); return f.length ? '\n\n' + (stat ? diffStat(f) : f.flatMap(x => x[1])).join('\n') : ''; };
+    if (u[1] === 'log') {
+      const max = u.map(t => /^-(?:n|-max-count=)?(\d+)$/.exec(t)?.[1]).find(Boolean) ?? (u.includes('-n') ? args.find(t => /^\d+$/.test(t)) : undefined);
+      return S.commits.slice(0, max === undefined ? Infinity : +max).map((c, i) => commitHead(c, i) + body(i)).join('\n\n');
+    }
+    const ref = args[0] ?? 'HEAD', m = /^(?:HEAD|@)(?:~(\d*)|(\^+))?$/.exec(ref);
+    const i = m ? (m[1] !== undefined ? +(m[1] || 1) : m[2]?.length ?? 0) : ref.length >= 4 ? S.commits.findIndex(c => c.id.startsWith(ref)) : -1;
+    if (i < 0 || i >= S.commits.length) throw new Error(`fatal: ambiguous argument '${ref}': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'`);
+    return commitHead(S.commits[i], i) + body(i);
   }
   // ls-files, check-ignore, tag och blame läser världen (avläst i git 2.55). ponytail: index har .env från början fast .gitignore nämner den,
   // så ls-files hoppar över det som .gitignore ignorerar i stället för att världen får en egen lista över spårade filer.
