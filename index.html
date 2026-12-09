@@ -2838,6 +2838,11 @@ petEl.addEventListener('click', () => { petPat(); if (mode === 'play') cmd.focus
 const LOGLINES = ['2026-10-17 14:02:11 INFO  server started on port 3000', '2026-10-17 14:05:42 ERROR database timeout after 5000 ms', '2026-10-17 14:06:03 INFO  GET /api/items 200', '2026-10-17 14:09:17 ERROR database timeout after 5000 ms'];
 const NAMES = {octocat: 'The Octocat', torvalds: 'Linus Torvalds', sindresorhus: 'Sindre Sorhus'};
 const arg = (a, f) => a.includes(f) ? a[a.indexOf(f) + 1] : undefined;
+// Nätverkskommandona svarar för värden du skrev: första ordet som inte är en flagga eller ett tal. Adresserna är påhittade men fasta.
+const IPS = {'buildapp.se': '185.199.108.153', 'google.com': '142.250.74.46', 'github.com': '140.82.112.4', 'internetbeacon.msedge.net': '13.107.4.52', localhost: '127.0.0.1'};
+const netHost = (/** @type {string[]} */ a, def = 'buildapp.se') => a.slice(1).find(t => !/^[-+]/.test(t) && !/^\d+$/.test(t)) ?? def;
+const ipOf = (/** @type {string} */ h) => IPS[h.toLowerCase()] ?? (/^\d+(\.\d+){3}$/.test(h) ? h : '93.184.215.14');
+const count = (/** @type {string[]} */ a, /** @type {RegExp} */ re, def = 4) => { const i = a.findIndex(t => re.test(t)), n = i > 0 ? +a[i + 1] : def; return Math.min(n > 0 ? n : def, 10); };
 function grepOut(a, ps) {
   const files = a.filter(t => POOLOF[t] === 'f' || POOLOF[t] === 'log' || /\.\w+$/.test(t) && !t.startsWith('*')), file = files[0] ?? 'app.js';
   const word = a.find(t => POOLOF[t] === 'word') ?? (a.includes('ERROR') ? 'ERROR' : 'TODO');
@@ -2971,27 +2976,36 @@ const OUT = {
   'ifconfig': 'en0: flags=8863<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n        inet 192.168.1.42 netmask 0xffffff00 broadcast 192.168.1.255',
   'ipconfig': '\nWindows IP Configuration\n\nEthernet adapter Ethernet:\n\n   IPv4 Address. . . . . . . . . . . : 192.168.1.42\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : 192.168.1.1',
   'get-netipaddress': '\nIPAddress         : 192.168.1.42\nInterfaceAlias    : Ethernet\nAddressFamily     : IPv4\nPrefixLength      : 24\n',
-  'ping': (a, ps) => ps ? '\nPinging google.com [142.250.74.46] with 32 bytes of data:\nReply from 142.250.74.46: bytes=32 time=9ms TTL=117\nReply from 142.250.74.46: bytes=32 time=8ms TTL=117\n\nPing statistics for 142.250.74.46:\n    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),'
-    : 'PING google.com (142.250.74.46) 56(84) bytes of data.\n64 bytes from 142.250.74.46: icmp_seq=1 ttl=117 time=8.9 ms\n64 bytes from 142.250.74.46: icmp_seq=2 ttl=117 time=8.4 ms' + (a.includes('-c') ? '\n\n--- google.com ping statistics ---\n4 packets transmitted, 4 received, 0% packet loss' : '\n# (ping håller på tills du trycker Ctrl+C)'),
-  'test-connection': '\nSource   Destination  IPV4Address     Bytes  Time(ms)\n------   -----------  -----------     -----  --------\nBUILDAPP google.com   142.250.74.46   32     9\n',
-  'nslookup': 'Server:  192.168.1.1\nAddress: 192.168.1.1#53\n\nNon-authoritative answer:\nName:    buildapp.se\nAddress: 185.199.108.153',
-  'dig': ';; ANSWER SECTION:\nbuildapp.se.        3600    IN      A       185.199.108.153\n\n;; Query time: 14 msec',
-  'host': 'buildapp.se has address 185.199.108.153',
-  'resolve-dnsname': '\nName          Type   TTL   Section    IPAddress\n----          ----   ---   -------    ---------\nbuildapp.se   A      3600  Answer     185.199.108.153\n',
-  'nc': 'Connection to buildapp.se port 443 [tcp/https] succeeded!',
+  // Windows ping skickar fyra (-n ändrar), Linux håller på tills Ctrl+C (-c stannar). localhost svarar på under en millisekund.
+  'ping': (a, ps) => {
+    const h = netHost(a, 'google.com'), ip = ipOf(h), local = ip === '127.0.0.1', n = count(a, ps ? /^-n$/i : /^-c$/), ms = [9, 8, 10, 9];
+    if (ps) return (local ? `\nPinging buildapp [::1] with 32 bytes of data:\n${'Reply from ::1: time<1ms\n'.repeat(n)}\nPing statistics for ::1:\n    Packets: Sent = ${n}, Received = ${n}, Lost = 0 (0% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 0ms, Maximum = 0ms, Average = 0ms`
+      : `\nPinging ${h} [${ip}] with 32 bytes of data:\n${Array.from({length: n}, (_, i) => `Reply from ${ip}: bytes=32 time=${ms[i % 4]}ms TTL=117\n`).join('')}\nPing statistics for ${ip}:\n    Packets: Sent = ${n}, Received = ${n}, Lost = 0 (0% loss),\nApproximate round trip times in milli-seconds:\n    Minimum = 8ms, Maximum = ${n > 2 ? 10 : 9}ms, Average = 9ms`);
+    const c = a.some(t => t === '-c'), lines = Array.from({length: c ? n : 2}, (_, i) => `64 bytes from ${ip}: icmp_seq=${i + 1} ttl=${local ? 64 : 117} time=${local ? '0.040' : [8.9, 8.4, 9.2, 8.7][i % 4]} ms`);
+    return `PING ${h} (${ip}) 56(84) bytes of data.\n${lines.join('\n')}` + (c ? `\n\n--- ${h} ping statistics ---\n${n} packets transmitted, ${n} received, 0% packet loss, time ${(n - 1) * 1000 + 4}ms` : '\n# (ping håller på tills du trycker Ctrl+C)');
+  },
+  'test-connection': a => {
+    const h = netHost(a, 'google.com'), w = Math.max(13, h.length + 2), n = count(a, /^-c(o|ou|oun|ount)?$/i);
+    return `\nSource   ${'Destination'.padEnd(w)}IPV4Address     Bytes  Time(ms)\n------   ${'-----------'.padEnd(w)}-----------     -----  --------\n` + Array.from({length: n}, (_, i) => `BUILDAPP ${h.padEnd(w)}${ipOf(h).padEnd(16)}32     ${[9, 8, 10, 9][i % 4]}\n`).join('');
+  },
+  'nslookup': a => { const h = netHost(a); return `Server:  192.168.1.1\nAddress: 192.168.1.1#53\n\nNon-authoritative answer:\nName:    ${h}\nAddress: ${ipOf(h)}`; },
+  'dig': a => { const h = netHost(a); return a.includes('+short') ? ipOf(h) : `;; ANSWER SECTION:\n${(h + '.').padEnd(20)}3600    IN      A       ${ipOf(h)}\n\n;; Query time: 14 msec`; },
+  'host': a => { const h = netHost(a); return `${h} has address ${ipOf(h)}`; },
+  'resolve-dnsname': a => { const h = netHost(a), w = Math.max(14, h.length + 3); return `\n${'Name'.padEnd(w)}Type   TTL   Section    IPAddress\n${'----'.padEnd(w)}----   ---   -------    ---------\n${h.padEnd(w)}A      3600  Answer     ${ipOf(h)}\n`; },
+  'nc': a => { const p = a.find(t => /^\d+$/.test(t)) ?? '443'; return `Connection to ${netHost(a)} port ${p} [tcp/${{'443': 'https', '80': 'http', '22': 'ssh'}[p] ?? '*'}] succeeded!`; },
   // Test-NetConnection och tnc: utan -Port pingar den, med -Port provar den en anslutning. Bara node på 3000 lyssnar på din egen dator.
   'test-netconnection': a => {
-    if (a.some(t => /^-tr/i.test(t))) return OUT.tracert;
+    if (a.some(t => /^-tr/i.test(t))) return OUT.tracert(a);
     const i = a.findIndex(t => /^-p(o|or|ort)?$/i.test(t)), rest = a.slice(1).filter((t, k) => k + 1 !== i && k + 1 !== i + 1);
     const host = rest.find(t => !t.startsWith('-')) ?? 'internetbeacon.msedge.net', port = i > 0 ? a[i + 1] : rest.find(t => /^\d+$/.test(t) && t !== host);
-    const local = /^(localhost|127\.0\.0\.1|::1)$/i.test(host), ip = local ? '::1' : {'buildapp.se': '185.199.108.153', 'google.com': '142.250.74.46', 'github.com': '140.82.112.4', 'internetbeacon.msedge.net': '13.107.4.52'}[host.toLowerCase()] ?? '93.184.215.14';
+    const local = /^(localhost|127\.0\.0\.1|::1)$/i.test(host), ip = local ? '::1' : ipOf(host);
     const open = !local || port === '3000', rows = [['ComputerName', host], ['RemoteAddress', ip], ...(port ? [['RemotePort', port]] : []), ['InterfaceAlias', local ? 'Loopback Pseudo-Interface 1' : 'Ethernet'],
       ['SourceAddress', local ? '::1' : '192.168.1.42'], ...(port && open ? [] : [['PingSucceeded', 'True'], ['PingReplyDetails (RTT)', local ? '0 ms' : '9 ms']]), ...(port ? [['TcpTestSucceeded', open ? 'True' : 'False']] : [])];
     const w = Math.max(...rows.map(r => r[0].length));
     return (open ? '' : `WARNING: TCP connect to (::1 : ${port}) failed\nWARNING: TCP connect to (127.0.0.1 : ${port}) failed\n`) + '\n' + rows.map(([k, v]) => `${k.padEnd(w)} : ${v}`).join('\n') + '\n';
   },
-  'traceroute': 'traceroute to buildapp.se (185.199.108.153), 30 hops max\n 1  192.168.1.1  1.204 ms\n 2  10.12.0.1  6.118 ms\n 3  185.199.108.153  9.877 ms',
-  'tracert': '\nTracing route to buildapp.se [185.199.108.153]\n  1    1 ms    1 ms    1 ms  192.168.1.1\n  2    6 ms    6 ms    7 ms  10.12.0.1\n  3   10 ms    9 ms   10 ms  185.199.108.153\n\nTrace complete.',
+  'traceroute': a => { const h = netHost(a), ip = ipOf(h); return `traceroute to ${h} (${ip}), 30 hops max\n 1  192.168.1.1  1.204 ms\n 2  10.12.0.1  6.118 ms\n 3  ${ip}  9.877 ms`; },
+  'tracert': a => { const h = netHost(a), ip = ipOf(h); return `\nTracing route to ${h} [${ip}]\n  1    1 ms    1 ms    1 ms  192.168.1.1\n  2    6 ms    6 ms    7 ms  10.12.0.1\n  3   10 ms    9 ms   10 ms  ${ip}\n\nTrace complete.`; },
   // echo, $HOME, $env:PATH, env och export skrivs av fake ur ENV0 och det du själv satt
   'hostname': 'buildapp',
   'ssh-keygen': (a, ps) => `Generating public/private ed25519 key pair.\nEnter file in which to save the key (${ps ? 'C:\\Users\\du' : '/home/du'}/.ssh/id_ed25519):\nEnter passphrase (empty for no passphrase):\nYour identification has been saved in ${ps ? 'C:\\Users\\du' : '/home/du'}/.ssh/id_ed25519\nYour public key has been saved in ${ps ? 'C:\\Users\\du' : '/home/du'}/.ssh/id_ed25519.pub`,
