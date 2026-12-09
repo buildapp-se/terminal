@@ -266,6 +266,7 @@ sh('rm todo.md, deploy.sh'); assert.ok(!/todo\.md|deploy\.sh/.test(o('ls')), 'rm
 sh.bad('Remove-Item README.md app.log', /A positional parameter cannot be found that accepts argument 'app.log'/);
 sh('cd..'); assert.deepStrictEqual(sh.cwd, []); sh('cd projekt'); sh.bad('cd\\', /bara din hemmapp/);
 assert.strictEqual(o('$HOME'), 'C:\\Users\\du'); assert.ok(/C:\\Users\\du\\projekt/.test(o('$PWD')));
+assert.strictEqual(o('$true'), 'True', '$true skriver True'); assert.strictEqual(o('echo $false'), 'False');
 sh('Set-Location $HOME'); assert.deepStrictEqual(sh.cwd, []); sh('cd projekt');
 sh.bad('Remove-Item .hemligt -Recurse', /sufficient access rights/); sh('Remove-Item .hemligt -Recurse -Force'); assert.ok(!sh.fs.projekt['.hemligt']);
 sh.bad('Rename-Item README.md musik/R.md', /represents a path/);

@@ -1429,7 +1429,7 @@ function expand(t, cwd, ps, env) {
   if (ps) return t.replace(/\$(env:)?(\w+|\?)/gi, (m, e, k) => {
     const K = k.toUpperCase();
     if (e) return env[K] ?? ENV0.ps[K] ?? '';
-    return K === 'HOME' ? 'C:\\Users\\du' : K === 'PWD' ? where(cwd, true) : K === '?' ? (env['?'] === '1' ? 'False' : 'True') : '';
+    return K === 'HOME' ? 'C:\\Users\\du' : K === 'PWD' ? where(cwd, true) : K === '?' ? (env['?'] === '1' ? 'False' : 'True') : K === 'TRUE' ? 'True' : K === 'FALSE' ? 'False' : '';
   });
   return t.replace(/^~(?=\/|$)/, '/home/du').replace(/\$\{?(\w+|\?)\}?/g, (m, k) =>
     k === 'PWD' ? where(cwd, false) : k === '?' ? env['?'] ?? '0' : k in env ? env[k] ?? '' : ENV0.bash[k] ?? '');
@@ -2546,9 +2546,10 @@ function toy(u, notes) {
     return true;
   }
   const [c] = u, names = u.slice(c === 'command' ? 2 : 1).filter(t => !t.startsWith('-'));
+  if (!S.ps && ['true', 'false', ':'].includes(c)) return true; // tysta inbyggda: $? blir 0, för false 1 (run)
   // which, type och command -v: var programmet ligger. Bara det spelet känner till finns i PATH. Git Bash svarar som här.
   if (!S.ps && names.length && (c === 'which' || c === 'type' || (c === 'command' && u[1] === '-v'))) {
-    const BUILTIN = ['cd', 'export', 'exit', 'history', 'unset', 'alias', 'source', 'type', 'help'];
+    const BUILTIN = ['cd', 'export', 'exit', 'history', 'unset', 'alias', 'source', 'type', 'help', 'true', 'false'];
     for (const n of names) {
       const built = BUILTIN.includes(n), found = KNOWN.has(n) && !built;
       notes.push(c === 'type' ? (built ? `${n} is a shell builtin` : found ? `${n} is /usr/bin/${n}` : `bash: type: ${n}: not found`)
@@ -3206,8 +3207,8 @@ function run(raw) {
       if (++b.step === b.steps.length) hits.push(b);
       else if (b.step < b.steps.length) { b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').textContent = sig() + show(b.steps[b.step][0].raw); b.h = b.el.offsetHeight; } }
       if (b.then?.length) { const [next, ...rest] = b.then; b.then = null; release(Object.assign(next, {then: rest}), b.lane); }
-    } finally { S.env['?'] = errs > e0 ? '1' : '0'; } }
-    prevOk = errs === errsBefore;
+    } finally { S.env['?'] = errs > e0 || (!S.ps && u.join(' ') === 'false') ? '1' : '0'; } }
+    prevOk = errs === errsBefore && !(!S.ps && seg.join(' ') === 'false');
   }
   echo(raw, bad, '', at);
   petWatch(raw);
