@@ -2858,6 +2858,7 @@ const arg = (a, f) => a.includes(f) ? a[a.indexOf(f) + 1] : undefined;
 const IPS = {'buildapp.se': '185.199.108.153', 'google.com': '142.250.74.46', 'github.com': '140.82.112.4', 'internetbeacon.msedge.net': '13.107.4.52', localhost: '127.0.0.1'};
 const netHost = (/** @type {string[]} */ a, def = 'buildapp.se') => a.slice(1).find(t => !/^[-+]/.test(t) && !/^\d+$/.test(t)) ?? def;
 const ipOf = (/** @type {string} */ h) => IPS[h.toLowerCase()] ?? (/^\d+(\.\d+){3}$/.test(h) ? h : '93.184.215.14');
+const urlHost = (/** @type {string[]} */ a) => a.find(t => /^https?:\/\//.test(t))?.split('/')[2].split(':')[0] ?? 'example.com';
 const count = (/** @type {string[]} */ a, /** @type {RegExp} */ re, def = 4) => { const i = a.findIndex(t => re.test(t)), n = i > 0 ? +a[i + 1] : def; return Math.min(n > 0 ? n : def, 10); };
 function grepOut(a, ps) {
   const files = a.filter(t => POOLOF[t] === 'f' || POOLOF[t] === 'log' || /\.\w+$/.test(t) && !t.startsWith('*')), file = files[0] ?? 'app.js';
@@ -2981,7 +2982,7 @@ const OUT = {
   'kill-port': 'Process on port 3000 killed',
   'kill': '', 'pkill': '', 'killall': '', 'stop-process': '', 'powershell': '', 'powershell.exe': '', 'sed': a => a.includes('-n') ? LOGRADER(30).split('\n').slice(9, 20).join('\n') : '', 'tsc': '', 'tar': a => a.some(t => /v/.test(t) && /^-?x/.test(t)) ? 'backup/\nbackup/notes.txt\nbackup/app.js' : '',
   'cd': '', 'set-location': '', 'ii': '', 'rg': (a, ps) => grepOut(a, ps), 'curl.exe': a => OUT.curl(a),
-  'wget': a => `--2026-10-17 14:20:01--  ${a.find(t => t.startsWith('http'))}\nResolving example.com... 93.184.215.14\nHTTP request sent, awaiting response... 200 OK\nLength: 1256 (1.2K) [application/json]\nSaving to: '${a.find(t => t.startsWith('http')).split('/').at(-1) || 'index.html'}'\n\n100%[===================>]   1.23K  --.-KB/s    in 0s`,
+  'wget': a => `--2026-10-17 14:20:01--  ${a.find(t => t.startsWith('http'))}\nResolving ${urlHost(a)}... ${ipOf(urlHost(a))}\nHTTP request sent, awaiting response... 200 OK\nLength: 1256 (1.2K) [application/json]\nSaving to: '${a.find(t => t.startsWith('http')).split('/').at(-1) || 'index.html'}'\n\n100%[===================>]   1.23K  --.-KB/s    in 0s`,
   'top': () => 'top - 14:20:01 up 3 days,  2:11,  1 user,  load average: 0.42, 0.38, 0.31\n  PID USER      %CPU %MEM COMMAND\n' + (nodeGone() ? '' : ' 4821 du         1.2  0.8 node\n') + ' 5102 du         0.0  0.1 bash\n# (top uppdateras tills du trycker q)',
   'htop': a => OUT.top(),
   'open': '', 'xdg-open': '', 'start': '', 'invoke-item': '', 'explorer': '', 'explorer.exe': '',
@@ -3058,6 +3059,12 @@ function sample(u, ps) {
   if (a[0] === 'git' && a[1] === '-C') a = ['git', ...a.slice(3)];
   const w = [ps ? psCmd(a[0]) : a[0].toLowerCase(), ...a.slice(1).map(t => t.toLowerCase())];
   if (a[1] === '=' || /^\$env:\w+=/i.test(a[0])) return [QUIET]; // $env:PORT = 3000 är tyst
+  // Efter kill 4821 lyssnar ingen på port 3000, så webbförfrågningar dit misslyckas (curl 8.21: Could not connect to server)
+  if (nodeGone() && ['curl', 'curl.exe', 'wget', 'invoke-webrequest', 'invoke-restmethod'].includes(w[0]) && a.some(t => /^(https?:\/\/)?(localhost|127\.0\.0\.1):3000\b/i.test(t))) {
+    if (w[0].startsWith('invoke-')) return [`${PSNAME[w[0]] ?? a[0]} : Unable to connect to the remote server`];
+    if (w[0] === 'wget') return ['Connecting to localhost (localhost)|127.0.0.1|:3000... failed: Connection refused.'];
+    return [a.some(t => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(t)) ? '# curl -s är tyst även när det går fel. Ingen lyssnar på port 3000, node är avslutad.' : 'curl: (7) Failed to connect to localhost:3000 after 0 ms: Could not connect to server'];
+  }
   for (let i = Math.min(3, w.length); i > 0; i--) {
     const k = w.slice(0, i).join(' ');
     if (!(k in OUT)) continue;
