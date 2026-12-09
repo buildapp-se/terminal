@@ -326,9 +326,9 @@ assert.strictEqual(lampSum(11), '1 0 1 1 = 8 + 2 + 1 = 11'); assert.strictEqual(
 {
   const d = udiff('notes.txt', 'a\nb\nc\nd\ne\nf\ng\nh', 'a\nb\nc\nd\nE\nf\ng\nh\ni').join('\n');
   assert.match(d, /^diff --git a\/notes\.txt b\/notes\.txt\nindex [0-9a-f]{7}\.\.[0-9a-f]{7} 100644\n--- a\/notes\.txt\n\+\+\+ b\/notes\.txt\n/);
-  assert.ok(d.endsWith('@@ -2,7 +2,8 @@\n b\n c\n d\n-e\n+E\n f\n g\n h\n+i'), d);
+  assert.ok(d.endsWith('@@ -2,7 +2,8 @@ a\n b\n c\n d\n-e\n+E\n f\n g\n h\n+i'), d);
   const far = udiff('x', [...'abcdefghijklmnop'].join('\n'), [...'Abcdefghijklmnop'].join('\n').replace('p', 'P'));
-  assert.deepStrictEqual(far.filter(l => l.startsWith('@@')), ['@@ -1,4 +1,4 @@', '@@ -13,4 +13,4 @@'], 'långt isär: två stycken');
+  assert.deepStrictEqual(far.filter(l => l.startsWith('@@')), ['@@ -1,4 +1,4 @@', '@@ -13,4 +13,4 @@ l'], 'långt isär: två stycken, sammanhanget är raden före stycket');
   assert.deepStrictEqual(udiff('ny.txt', undefined, 'hej').slice(1), ['new file mode 100644', 'index 0000000..' + udiff('ny.txt', undefined, 'hej')[2].slice(-7), '--- /dev/null', '+++ b/ny.txt', '@@ -0,0 +1 @@', '+hej']);
   assert.deepStrictEqual(udiff('x', 'a\nb', 'a').slice(-3), ['@@ -1,2 +1 @@', ' a', '-b']);
   const gone = udiff('gone', 'a', undefined);
@@ -341,6 +341,18 @@ assert.strictEqual(lampSum(11), '1 0 1 1 = 8 + 2 + 1 = 11'); assert.strictEqual(
   const with2 = (a, b) => twelve.map(l => (l === '1' ? 'X' : l === a ? b : l)).join('\n');
   assert.deepStrictEqual(udiff('g', twelve.join('\n'), with2('8', 'Y')).filter(l => l.startsWith('@@')), ['@@ -1,11 +1,11 @@']);
   assert.deepStrictEqual(udiff('h', twelve.join('\n'), with2('9', 'Y')).filter(l => l.startsWith('@@')), ['@@ -1,4 +1,4 @@', '@@ -6,7 +6,7 @@']);
+  // sammanhanget efter @@ (avläst i git 2.55): närmaste rad före stycket i gamla filen som börjar med ASCII-bokstav, _ eller $;
+  // å, indrag och siffror hoppas över, kapat vid 80 byte utan halva tecken, blanktecken sist bort, inget när stycket börjar på rad 1
+  const hd = (a, b) => udiff('x', a.join('\n'), b.join('\n')).filter(l => l.startsWith('@@'));
+  assert.deepStrictEqual(hd(['abc', 'ålder', '1', '2', '3', '4'], ['abc', 'ålder', '1', '2', '3', 'x']), ['@@ -3,4 +3,4 @@ abc']);
+  const km = ['köp mjölk', '  indrag', 'ålder', '_x', '1', '2', '3', '4', '5', 'slut'];
+  assert.deepStrictEqual(hd(km, km.map(l => (l === '4' ? 'fyra' : l))), ['@@ -5,6 +5,6 @@ _x']);
+  assert.deepStrictEqual(hd(km, km.map(l => (l === '2' ? 'två' : l))), ['@@ -3,7 +3,7 @@ köp mjölk']);
+  const long = 'a'.repeat(79) + 'ä tail';
+  assert.deepStrictEqual(hd([long, '1', '2', '3', '4', '5'], [long, '1', '2', '3', '4', 'x']), ['@@ -3,4 +3,4 @@ ' + 'a'.repeat(79)]);
+  const rub = 'Rubrik med väldigt lång text som går långt förbi åttio tecken i bredd för att se hur git kapar raden här   ';
+  assert.deepStrictEqual(hd([rub, '1', '2', '3', '4', '5', '6'], [rub, '1', '2', '3', '4', 'x', '6']), ['@@ -3,5 +3,5 @@ Rubrik med väldigt lång text som går långt förbi åttio tecken i bredd för']);
+  assert.deepStrictEqual(hd(['Ab   ', '1', '2', '3', '4'], ['Ab   ', '1', '2', '3', 'x']), ['@@ -2,4 +2,4 @@ Ab']);
   // index-raden: sju hexsiffror som beror på innehållet
   const idx = [...Array(200)].map((_, i) => udiff('x', 'a', 'v' + i)[1]);
   assert.ok(idx.every(l => /^index [0-9a-f]{7}\.\.[0-9a-f]{7} 100644$/.test(l)), 'index-raden: ' + idx.find(l => !/^index [0-9a-f]{7}\.\.[0-9a-f]{7} 100644$/.test(l)));
@@ -355,7 +367,7 @@ assert.strictEqual(lampSum(11), '1 0 1 1 = 8 + 2 + 1 = 11'); assert.strictEqual(
     if (A.join('\n') === B.join('\n')) { assert.strictEqual(out.findIndex(l => l.startsWith('@@')), -1); continue; }
     assert.strictEqual(body.filter(l => l[0] === '-').length, A.length - lcs(A, B), `minimal - för ${A} -> ${B}`);
     assert.strictEqual(body.filter(l => l[0] === '+').length, B.length - lcs(A, B), `minimal + för ${A} -> ${B}`);
-    body.forEach((l, i) => { if (!l.startsWith('@@')) return; const [, as, ac = '1', bs, bc = '1'] = l.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@$/), end = body.findIndex((x, j) => j > i && x.startsWith('@@')), lines = body.slice(i + 1, end < 0 ? undefined : end);
+    body.forEach((l, i) => { if (!l.startsWith('@@')) return; const [, as, ac = '1', bs, bc = '1'] = l.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: [a-c])?$/), end = body.findIndex((x, j) => j > i && x.startsWith('@@')), lines = body.slice(i + 1, end < 0 ? undefined : end);
       assert.deepStrictEqual(lines.filter(x => x[0] !== '+').map(x => x.slice(1)), +ac ? A.slice(as - 1, as - 1 + +ac) : [], `stycket mot a: ${A} -> ${B}`);
       assert.deepStrictEqual(lines.filter(x => x[0] !== '-').map(x => x.slice(1)), +bc ? B.slice(bs - 1, bs - 1 + +bc) : [], `stycket mot b: ${A} -> ${B}`); });
   }
