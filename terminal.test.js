@@ -713,6 +713,8 @@ assert.strictEqual(similar('rad ett\nrad två\nrad tre\nrad fyra\n', 'rad ett\nr
 assert.strictEqual(similar('rad ett\nrad två', 'rad ett\nrad två\n'), 100);
 assert.strictEqual(similar('print(1)\n', 'print(2)\n'), 0);
 assert.strictEqual(similar('', ''), 0);
+// rader över 64 byte delas i bitar, så en lång rad som bara ändrats i slutet är ändå delvis lika (git 2.55: 52 %, förut 6 %)
+assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 'a'.repeat(120) + 'c'.repeat(10) + '\nk1\nk2\nk3\n'), 52);
 // .gitignore som git 2.55: sista träffen vinner, ! tar tillbaka, utan / alla nivåer, / sist bara mappar
 {
   const gi = '.env\nnode_modules/\n*.log\n!keep.log\n/rot.txt\n';

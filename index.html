@@ -823,12 +823,16 @@ function ignoreRule(/** @type {string} */ text, /** @type {string} */ p) {
   return hit;
 }
 // Likheten mellan två filer i procent, som gits rename-poäng: byte i rader som finns i båda (som multimängd) delat med den största filen,
-// avrundat nedåt. Varje rad räknas med sin radbrytning. ponytail: git delar också rader över 64 byte, långa rader räknas här hela.
+// avrundat nedåt. Varje rad räknas med sin radbrytning och delas i bitar om högst 64 byte, som gits diffcore-delta.
 function similar(/** @type {string} */ a, /** @type {string} */ b) {
-  const size = (/** @type {string} */ l) => new TextEncoder().encode(l).length + 1, rows = (/** @type {string} */ s) => (s ? s.replace(/\n$/, '').split('\n') : []);
-  const left = new Map(); for (const l of rows(a)) left.set(l, (left.get(l) || 0) + 1);
-  let same = 0; for (const l of rows(b)) if (left.get(l)) { left.set(l, left.get(l) - 1); same += size(l); }
-  const max = Math.max(...[a, b].map(s => rows(s).reduce((n, l) => n + size(l), 0)));
+  const rows = (/** @type {string} */ s) => (s ? s.replace(/\n$/, '').split('\n') : []).flatMap(l => {
+    const by = new TextEncoder().encode(l + '\n'), out = [];
+    for (let i = 0; i < by.length; i += 64) out.push(by.subarray(i, i + 64));
+    return out;
+  });
+  const left = new Map(); for (const c of rows(a)) left.set(c.join(), (left.get(c.join()) || 0) + 1);
+  let same = 0; for (const c of rows(b)) if (left.get(c.join())) { left.set(c.join(), left.get(c.join()) - 1); same += c.length; }
+  const max = Math.max(...[a, b].map(s => rows(s).reduce((n, c) => n + c.length, 0)));
   return max ? Math.floor(same * 100 / max) : 0;
 }
 // Namnet på en flytt i commit-sammanfattningen, som gits pprint_rename: gemensam början och slut utanför {}, utan dem a.txt => lib/a.txt
