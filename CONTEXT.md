@@ -138,7 +138,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
 ## Environments and operations
 
 `git push` till `main`, GitHub Pages bygger automatiskt. Ingen backend.
-Webbläsartest: Playwright från `C:/dev/fackligastudier/node_modules/playwright` mot
+Webbläsartest: Playwright från `C:/dev/abf-fackligastudier/node_modules/playwright` mot
 `uv run --no-project python -m http.server` lokalt.
 
 ## Audits

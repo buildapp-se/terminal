@@ -1,6 +1,6 @@
 // OG-bild 1200 × 630 för buildapp.se/terminal: spelets egna färger, block och Bit, renderad i spelets sida.
 // Kör med en lokal server på 8765 (uv run --no-project python -m http.server 8765 --bind 127.0.0.1) och Playwright installerat: node tools/og.cjs
-const {chromium} = require('C:/dev/fackligastudier/node_modules/playwright');
+const {chromium} = require('C:/dev/abf-fackligastudier/node_modules/playwright');
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1200, height: 630}, deviceScaleFactor: 1});
   await p.goto('http://127.0.0.1:8765/'); await p.waitForTimeout(500);

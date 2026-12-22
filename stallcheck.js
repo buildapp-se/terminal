@@ -1,5 +1,5 @@
 // Leker med kommandon och spolar tiden framåt. Larmar om inga nya block kommer på 40 spelsekunder fast rundan inte är slut.
-const pw = require('C:/dev/fackligastudier/node_modules/playwright');
+const pw = require('C:/dev/abf-fackligastudier/node_modules/playwright');
 const url = process.argv[2] || 'http://localhost:8766/';
 const CMDS = {
   bash: ['cd ..', 'cd ~', 'cd', 'cd projekt', 'cd spel', 'cd musik', 'cd bilder', 'cd server', 'cd .hemligt', 'cd .git', 'cd ../recept', 'cd /', 'cd -',
