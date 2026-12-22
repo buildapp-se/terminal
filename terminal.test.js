@@ -762,3 +762,74 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
   assert.deepStrictEqual(ignoreRule(gi, 'rot.txt'), {line: 5, pat: '/rot.txt'});
   assert.strictEqual(ignoreRule(gi, 'a/rot.txt'), null);
 }
+
+// ---------- världen utanför den rena delen (OUT, sample, gitWorld, changes, petTip) ----------
+// Hela sidans skript körs mot en DOM-attrapp som svarar på allt, så att spelets egna funktioner testas utan webbläsare.
+{
+  const noop = () => {};
+  /** @type {any} */
+  const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
+  const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
+    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; }};');
+  const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
+  const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);
+  let S = w.ps(false);
+  const wr = (f, v) => { if (v === undefined) delete S.fs.projekt[f]; else S.fs.projekt[f] = v; };
+
+  // changes: rad per skillnad, U ny, M ändrad, D borttagen, .git räknas inte
+  assert.deepStrictEqual(w.changes({a: '1', b: '1', d: {x: '1'}, '.git': {}}, {a: '1', b: '2', d: {y: '1'}}), [[['b'], 'M'], [['d', 'x'], 'D'], [['d', 'y'], 'U']]);
+  assert.deepStrictEqual(w.changes({a: '1'}, {a: '1'}), []);
+
+  // sample: längsta nyckeln i OUT vinner, sudo, npx och git -C räknas bort, tysta kommandon säger att det gick bra, okända ger inget
+  assert.match(out('npm run build'), /vite build/);
+  assert.match(out('npm run dev'), /localhost:5173/);
+  assert.strictEqual(out('sudo npm test'), out('npm test'));
+  assert.strictEqual(out('npx wrangler whoami'), out('wrangler whoami'));
+  assert.match(out('wrangler whoami'), /du@buildapp\.se/);
+  assert.match(out('git fetch'), /^# \(inget svar/);
+  assert.strictEqual(out('git -C budget fetch'), out('git fetch'));
+  assert.strictEqual(out('finnsinte'), '');
+  assert.match(out('$env:PORT = 3000', true), /^# \(inget svar/);
+  assert.match(out('ping -c 3 github.com'), /3 packets transmitted, 3 received/);
+  // varje rad i OUT går att skriva ut utan att krascha
+  for (const [k, v] of Object.entries(w.OUT)) if (typeof v !== 'function') assert.strictEqual(typeof v, 'string', k);
+  assert.match(out('curl http://localhost:3000'), /<!doctype html>/);
+  S.env['?killed'] = true;
+  assert.match(out('curl http://localhost:3000'), /^curl: \(7\) Failed to connect/);
+  assert.match(out('lsof -i :3000'), /ingen lyssnar på port 3000/);
+
+  // petTip: en flagga till samma kommando som du inte använde, aldrig för git och liknande
+  S = w.ps(false);
+  for (let i = 0; i < 30; i++) { const tip = w.petTip(['ls', '-l']); assert.match(tip, /^Mums, ls! Prova ls -/); assert.doesNotMatch(tip, /Prova ls -l /); }
+  assert.strictEqual(w.petTip(['git', 'status']), null);
+  assert.strictEqual(w.petTip(['whoami']), null);
+  S = w.ps(true);
+  assert.match(w.petTip(['ls']), /^Mums, Get-ChildItem! Prova Get-ChildItem -/);
+
+  // gitWorld: staging, commit, stash, reset, rm och mv ändrar världen
+  S = w.ps(false);
+  assert.strictEqual(git('echo hej'), undefined);
+  wr('todo.md', 'klart');
+  assert.match(git('git commit -m nu'), /Inget var stagat/);
+  assert.match(git('git diff'), /^diff --git a\/todo\.md b\/todo\.md/);
+  assert.strictEqual(git('git add todo.md'), '');
+  assert.match(git('git diff --staged --stat'), /todo\.md \| 4 \+---/);
+  assert.match(git('git commit -m nu'), /^\[main [0-9a-f]{7}\] nu\n 1 file changed, 1 insertion\(\+\), 3 deletions\(-\)$/);
+  assert.strictEqual(S.commits.length, 4);
+  assert.match(git('git show'), /\n\n {4}nu\n\ndiff --git a\/todo\.md/);
+  assert.strictEqual(git('git reset HEAD~1'), 'Unstaged changes after reset:\nM       todo.md');
+  assert.match(git('git stash'), /^Saved working directory and index state WIP on main: 3f9c2a1 lägg till sök$/);
+  assert.notStrictEqual(S.fs.projekt['todo.md'], 'klart');
+  assert.match(git('git stash pop'), /Dropped refs\/stash@\{0\}/);
+  assert.strictEqual(S.fs.projekt['todo.md'], 'klart');
+  assert.strictEqual(git('git restore todo.md'), undefined);
+  assert.notStrictEqual(S.fs.projekt['todo.md'], 'klart');
+  assert.strictEqual(git('git rm notes.txt'), "rm 'notes.txt'");
+  assert.ok(!('notes.txt' in S.fs.projekt));
+  assert.match(out('git status'), /deleted: {4}notes\.txt/);
+  assert.match(git('git reset --hard'), /^HEAD is now at 3f9c2a1/);
+  no('git add finnsinte', /pathspec 'finnsinte' did not match any files/);
+  no('git tag -d x', /tag 'x' not found/);
+  S.cwd = ['recept'];
+  no('git status', /not a git repository/);
+}
