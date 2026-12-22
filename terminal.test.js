@@ -248,6 +248,13 @@ assert.strictEqual(syntax(tokenize('ls |'), false), 'bash: syntax error: unexpec
 assert.strictEqual(syntax(tokenize('ls |', true), true), 'An empty pipe element is not allowed.');
 assert.strictEqual(syntax(tokenize('ls ;;', true), true), null, 'PowerShell tål tomma satser');
 assert.strictEqual(syntax(tokenize('cd a && ls; pwd'), false), null);
+// mutationstestet 2026-12-02: operatorn som bash pekar ut (jämfört med bash 5.3 -c), och vad PowerShell tål
+{ const sx = (s, ps = false) => syntax(tokenize(s, ps), ps), near = t => `bash: syntax error near unexpected token \`${t}'`, EOF = 'bash: syntax error: unexpected end of file';
+  assert.strictEqual(sx('&& ls'), near('&&')); assert.strictEqual(sx('|| ls'), near('||')); assert.strictEqual(sx('; ls'), near(';'));
+  assert.strictEqual(sx('ls && ; ls'), near(';')); assert.strictEqual(sx('ls ; && ls'), near('&&')); assert.strictEqual(sx('ls || && ls'), near('&&'));
+  assert.strictEqual(sx('ls ||'), EOF); assert.strictEqual(sx('ls &&'), EOF); assert.strictEqual(sx('ls ;'), null, 'avslutande ; är tillåtet');
+  assert.strictEqual(sx('ls | sort', true), null); assert.strictEqual(sx('| ls', true), 'An empty pipe element is not allowed.');
+  assert.strictEqual(sx('ls ; | sort', true), 'An empty pipe element is not allowed.'); }
 
 // PowerShell
 sh = shell(true);
@@ -289,6 +296,9 @@ for (const ps of [false, true]) for (const pack of Object.keys(PACKS)) {
   const lv = maxLvFor(pack, ps, 1), n = TASKS.filter(t => (pack === 'all' || t[0] === pack) && (!ps || t[5]) && lvOf(t, ps) <= lv).length;
   assert.ok(n >= 7, `${pack} ${ps ? 'ps' : 'bash'}: bara ${n} uppgifter på nivå 1`);
 }
+// mutationstestet 2026-12-02: PowerShell och Allt börjar också lätt, ett okänt paket stannar på 5, och svårighet per skal läses rätt
+assert.strictEqual(maxLvFor('git', true, 1), 1); assert.strictEqual(maxLvFor('all', false, 1), 1); assert.strictEqual(maxLvFor('finns-inte', false, 1), 5);
+assert.deepStrictEqual([lvOf(['fs', [1, 3]], false), lvOf(['fs', [1, 3]], true), lvOf(['fs', [1, 3]]), lvOf(['fs', 2], true)], [1, 3, 1, 2]);
 assert.strictEqual(maxLvFor('git', false, 1), 1, 'git börjar med de 7 lätta'); assert.strictEqual(maxLvFor('fs', false, 1), 1, 'stora paket börjar fortfarande med det lättaste');
 
 // Inget svar i Filer & mappar säger 'Missing an argument' i en ny värld (PowerShell)
@@ -311,6 +321,14 @@ for (const t of TASKS) if (t[0] === 'fs' && t[5]) for (const st of fill(t, a => 
   assert.strictEqual(complete(w, ['projekt'], 'cd MU', true, cmds).line, 'cd musik\\', 'PowerShell: skiftläge spelar ingen roll, mappar får \\');
   assert.strictEqual(complete(w, ['projekt'], 'cat nope/x', false, cmds).list.length, 0);
   assert.strictEqual(complete(w, ['projekt'], 'Get-Ch', true, ['Get-ChildItem', 'Get-Content']).line, 'Get-ChildItem ');
+  // mutationstestet 2026-12-02: gemensam början fylls i, men det man skrivit byts inte mot annat skiftläge
+  assert.strictEqual(complete(w, ['projekt'], 'G', true, ['Get-ChildItem', 'Get-Content']).line, 'Get-C');
+  assert.strictEqual(complete(w, ['projekt'], 'GET-C', true, ['Get-ChildItem', 'Get-Content']).line, 'GET-C');
+  assert.strictEqual(complete(w, ['projekt'], '  gr', false, cmds).line, '  grep ', 'mellanslag först: fortfarande ett kommando');
+  assert.deepStrictEqual(complete(w, ['projekt'], 'cat nope/x', false, cmds), {line: 'cat nope/x', list: [], base: 'cat nope/'});
+  assert.deepStrictEqual(complete(w, ['projekt'], 'cat qqq', false, cmds), {line: 'cat qqq', list: [], base: 'cat '}, 'inga träffar: raden står kvar');
+  w.projekt['zz2.txt'] = ''; w.projekt['zz1.txt'] = '';
+  assert.deepStrictEqual(complete(w, ['projekt'], 'cat zz', false, cmds), {line: 'cat zz', list: ['zz1.txt', 'zz2.txt'], base: 'cat '}, 'listan i bokstavsordning');
 }
 // Bit: stadierna är tvåpotenserna från 1, och binärt räknas i hela nibbles
 assert.deepStrictEqual(PET_STAGES.map(s => s[0]), [0, ...Array.from({length: PET_STAGES.length - 1}, (_, i) => 2 ** i)], 'Bit växer vid 1, 2, 4, 8 ...');
@@ -341,7 +359,10 @@ assert.strictEqual(lampSum(11), '1 0 1 1 = 8 + 2 + 1 = 11'); assert.strictEqual(
   // index-raden: sju hexsiffror som beror på innehållet
   const idx = [...Array(200)].map((_, i) => udiff('x', 'a', 'v' + i)[1]);
   assert.ok(idx.every(l => /^index [0-9a-f]{7}\.\.[0-9a-f]{7} 100644$/.test(l)), 'index-raden: ' + idx.find(l => !/^index [0-9a-f]{7}\.\.[0-9a-f]{7} 100644$/.test(l)));
-  assert.ok(new Set(idx).size > 190, 'hashen ska bero på innehållet');
+  assert.strictEqual(udiff('x', 'a', 'w201')[1], 'index e40c292..00b4ebd 100644', 'en hash som börjar med nollor behåller dem');
+  // sifferkolumnen i --stat är lika bred som det största talet
+  assert.deepStrictEqual(diffStat([['a', udiff('a', undefined, 'r\n'.repeat(11) + 'r')], ['b', udiff('b', 'x', 'y')]]), [' a | 12 ++++++++++++', ' b |  2 +-', ' 2 files changed, 13 insertions(+), 1 deletion(-)']);
+  assert.ok(new Set(idx).size > 190,'hashen ska bero på innehållet');
   // varje stycke stämmer mot filerna och diffen är minimal (lika många +/- som utanför längsta gemensamma följden)
   const lcs = (A, B) => { const T = A.map(() => new Array(B.length + 1).fill(0)).concat([new Array(B.length + 1).fill(0)]);
     for (let i = A.length - 1; i >= 0; i--) for (let j = B.length - 1; j >= 0; j--) T[i][j] = A[i] === B[j] ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]); return T[0][0]; };
@@ -661,4 +682,18 @@ assert.strictEqual(lineParts('echo "oavslutat citat').join(''), 'echo "oavslutat
   assert.deepStrictEqual(merge3('a\nb', 'a\nb', 'x'), {text: 'x', conflict: false});
   assert.deepStrictEqual(merge3('a\nb', 'x', 'a\nb'), {text: 'x', conflict: false});
   assert.deepStrictEqual(merge3('a\nb', 'a\nX', 'a\nX'), {text: 'a\nX', conflict: false});
-  assert.deepStrictEqual(merge3('a\nb\nc', 'a\nc', 'a\nb\nc\nd'), {text: 'a\nc\nd', conflict: false}); }
+  assert.deepStrictEqual(merge3('a\nb\nc', 'a\nc', 'a\nb\nc\nd'), {text: 'a\nc\nd', conflict: false});
+  // mutationstestet 2026-12-02, varje rad jämförd med git merge-file (git 2.55): tom fil, angränsande åt andra hållet,
+  // dubblettrader intill ändringen, och det som är lika först och sist i en konflikt hamnar utanför markörerna
+  const m3 = (b, o, t) => { const r = merge3(...[b, o, t].map(s => s.replaceAll('|', '\n'))); return (r.conflict ? '! ' : '') + r.text.replaceAll('\n', '|').replace('<<<<<<< Updated upstream', '<').replace('>>>>>>> Stashed changes', '>').replace('=======', '='); };
+  assert.strictEqual(m3('', 'x', 'y'), '! <|x|=|y|>');
+  assert.strictEqual(m3('a|b|c', '', 'a|b|c|d'), '! <|=|a|b|c|d|>');
+  assert.strictEqual(m3('a|b|c|d', 'a|B|c|d', 'a|b|C|d'), '! a|<|B|c|=|b|C|>|d');
+  assert.strictEqual(m3('a|a|x|y|z', 'a|x|y|z', 'a|a|x|y|Z'), 'a|x|y|Z');
+  assert.strictEqual(m3('a|x|y|z', 'a|a|x|y|z', 'a|x|y|Z'), 'a|a|x|y|Z');
+  assert.strictEqual(m3('x|y|z|a|a', 'x|y|z|a', 'X|y|z|a|a'), 'X|y|z|a');
+  assert.strictEqual(m3('x|y|z|a', 'x|y|z|a|a', 'X|y|z|a'), 'X|y|z|a|a');
+  assert.strictEqual(m3('a|b|c', 'a|X|Y|c', 'a|X|Z|c'), '! a|X|<|Y|=|Z|>|c');
+  assert.strictEqual(m3('a|b|c', 'a|Y|X|c', 'a|Z|X|c'), '! a|<|Y|=|Z|>|X|c');
+  assert.strictEqual(m3('a|b|c', 'a|X|c', 'a|X|X|c'), '! a|X|<|=|X|>|c');
+  assert.strictEqual(m3('a|b|c', 'a|X|X|c', 'a|X|c'), '! a|X|<|X|=|>|c'); }
