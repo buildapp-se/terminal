@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, back, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -515,12 +515,12 @@ assert.ok(canon(tokenize('Stop-Process -Id 4821 -Force', true), true, true).incl
   assert.strictEqual(gd('git push origin main'), undefined);
   assert.throws(() => gitRefs(tokenize('git fetch --prune'), d, false), /not a git repository/);
   // reset: HEAD~n och origin/main räknas bakåt, längre än historiken ger gits fel
-  const h = {commits: [{id: 'aaaaaaa'}, {id: 'bbbbbbb'}, {id: '3f9c2a1'}], pushed: 1};
-  assert.deepStrictEqual(['HEAD', 'HEAD~', 'HEAD~1', 'HEAD^^', 'HEAD~2', 'origin/main', 'bbbbbbb'].map(r => back(r, h)), [0, 1, 1, 2, 2, 2, 1]);
-  assert.throws(() => back('HEAD~3', h), /fatal: ambiguous argument 'HEAD~3': unknown revision/);
+  const h = {commits: [{id: 'aaaaaaa'}, {id: 'bbbbbbb'}, {id: '3f9c2a1'}], origin: new Map([['main', [{id: '3f9c2a1'}]]])};
+  assert.deepStrictEqual(['HEAD', 'HEAD~', 'HEAD~1', 'HEAD^^', 'HEAD~2', 'origin/main', 'bbbbbbb'].map(r => rev(r, h)?.[0].id), [0, 1, 1, 2, 2, 2, 1].map(i => h.commits[i].id));
+  assert.throws(() => gitRefs(tokenize('git reset HEAD~3'), h), /fatal: ambiguous argument 'HEAD~3': unknown revision/);
   assert.throws(() => gitRefs(tokenize('git reset --soft HEAD~5'), h), /ambiguous argument/);
   assert.strictEqual(gitRefs(tokenize('git reset HEAD~1'), h), undefined);
-  // Mutationstest 2026-11-24 (Stryker på gitRefs, back, pathspec): det riktig git gör, som testerna ovan inte låste
+  // Mutationstest 2026-11-24 (Stryker på gitRefs, rev, logOf, pathspec): det riktig git gör, som testerna ovan inte låste
   assert.deepStrictEqual([...d.gone], [rb], 'bara grenen, inte origin');
   assert.throws(() => gd('git push -d origin'), /^Error: fatal: --delete doesn't make sense without any refs$/);
   for (const s of ['status', 'add .', 'commit -m x', 'log', 'branch', 'switch main', 'checkout main', 'merge x', 'diff', 'restore a', 'stash', 'reset', 'push', 'pull', 'fetch', 'remote -v', 'blame a'])
@@ -543,9 +543,9 @@ assert.ok(canon(tokenize('Stop-Process -Id 4821 -Force', true), true, true).incl
     assert.strictEqual(gm('git branch -C ny ny2'), ''); assert.strictEqual(m.branch, 'ny', 'kopian byter inte gren');
   }
   for (const s of ['git commit -C HEAD', 'git branch -C main kopia', 'git rebase -C3 main', 'git rebase -C 3 main']) assert.doesNotThrow(() => gitRefs(tokenize(s), {branch: 'main', branches: new Set(['main', 'kopia'])}), s);
-  // back: tom historik, okänd hash; reset utan ref eller på en fil
-  assert.throws(() => back('HEAD', {}), /unknown revision/);
-  assert.throws(() => back('1234567', h), /fatal: ambiguous argument '1234567'/);
+  // rev: tom historik, okänd hash; reset utan ref eller på en fil
+  assert.throws(() => gitRefs(tokenize('git reset HEAD'), {branch: 'main', branches: new Set(['main'])}), /unknown revision/);
+  assert.throws(() => gitRefs(tokenize('git reset 1234567'), h), /fatal: ambiguous argument '1234567'/);
   for (const s of ['git reset', 'git reset a', 'git reset old-cafe123', 'git reset cafe123.txt', 'git reset nytt.rs']) assert.strictEqual(gitRefs(tokenize(s), h), undefined, s);
   // checkout -b, -- och lokala grenar; diff -b är whitespace, ingen gren
   const c = {branch: 'main', branches: new Set(['main'])}, gc = s => gitRefs(tokenize(s), c);
@@ -832,4 +832,67 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
   no('git tag -d x', /tag 'x' not found/);
   S.cwd = ['recept'];
   no('git status', /not a git repository/);
+
+  // Grenarna har egna commits och träd (formerna avlästa i git 2.55)
+  for (const ps of [false, true]) {
+    S = w.ps(ps);
+    const P = () => S.fs.projekt;
+    assert.strictEqual(git('git log --oneline'), '3f9c2a1 (HEAD -> main, origin/main, origin/HEAD) lägg till sök\n8b1d0e4 fixa menyn\n1a2b3c4 första versionen');
+    assert.match(git('git switch dark-mode'), /^branch 'dark-mode' set up to track 'origin\/dark-mode'\.\nSwitched to a new branch 'dark-mode'$/);
+    assert.ok('tema.css' in P());
+    assert.match(git('git log --oneline -1'), /^9e8f7a6 \(HEAD -> dark-mode, origin\/dark-mode\) mörkt läge$/);
+    assert.match(git('git diff main --stat'), /^ tema\.css \| 4 \+{4}\n 1 file changed, 4 insertions\(\+\)$/);
+    assert.strictEqual(git('git switch main'), "Switched to branch 'main'\nYour branch is up to date with 'origin/main'.");
+    assert.ok(!('tema.css' in P()));
+    assert.strictEqual(git('git log main..dark-mode --oneline'), '9e8f7a6 (origin/dark-mode, dark-mode) mörkt läge');
+    assert.match(git('git show dark-mode'), /\n {4}mörkt läge\n\ndiff --git a\/tema\.css b\/tema\.css\nnew file mode/);
+    // merge: fast-forward med grenens riktiga filer, andra gången inget nytt
+    assert.strictEqual(git('git merge dark-mode'), 'Updating 3f9c2a1..9e8f7a6\nFast-forward\n tema.css | 4 ++++\n 1 file changed, 4 insertions(+)\n create mode 100644 tema.css');
+    assert.ok('tema.css' in P());
+    assert.strictEqual(git('git merge dark-mode'), 'Already up to date.');
+    assert.match(out('git status', ps), /ahead of 'origin\/main' by 1 commit\.\n {2}\(use "git push"[^\n]*\n\nnothing to commit/);
+    assert.strictEqual(git('git push'), 'To github.com:du/projekt.git\n   3f9c2a1..9e8f7a6  main -> main');
+    assert.match(git('git push'), /^Everything up-to-date/);
+    // en ny gren utan commits har inget nytt
+    git('git branch tom'); assert.strictEqual(git('git merge tom'), 'Already up to date.');
+    assert.strictEqual(git('git branch -d tom'), 'Deleted branch tom (was 9e8f7a6).');
+    // skilda historiker: olika rader slås ihop, samma rad ger konflikt
+    git('git switch -c a'); wr('notes.txt', 'köp bröd\nlär dig terminalen\nring mormor'); git('git commit -am bröd');
+    git('git switch main'); assert.match(P()['notes.txt'], /^köp mjölk/);
+    no('git branch -d a', /^Error: error: the branch 'a' is not fully merged/);
+    wr('notes.txt', 'köp mjölk\nlär dig terminalen\nring morfar'); git('git commit -am morfar');
+    assert.match(git('git merge a'), /^Auto-merging notes\.txt\nMerge made by the 'ort' strategy\.\n notes\.txt \| 2 \+-/);
+    assert.strictEqual(P()['notes.txt'], 'köp bröd\nlär dig terminalen\nring morfar');
+    assert.match(git('git show'), /\nMerge: [0-9a-f]{7} [0-9a-f]{7}\nAuthor/);
+    assert.deepStrictEqual(git('git log --oneline').split('\n').map(l => l.replace(/^\S+ (\(.*?\) )?/, '')), ["Merge branch 'a'", 'morfar', 'bröd', 'mörkt läge', 'lägg till sök', 'fixa menyn', 'första versionen']);
+    git('git switch -c b'); wr('notes.txt', 'x'); git('git commit -am x'); git('git switch -'); wr('notes.txt', 'y');
+    no('git merge b', /would be overwritten by merge:\n +notes\.txt/);
+    no('git switch b', /would be overwritten by checkout:\n +notes\.txt/); assert.strictEqual(S.branch, 'main');
+    git('git commit -am y');
+    assert.match(git('git merge b'), /^Auto-merging notes\.txt\nCONFLICT \(content\): Merge conflict in notes\.txt\nAutomatic merge failed/);
+    assert.strictEqual(P()['notes.txt'], '<<<<<<< HEAD\ny\n=======\nx\n>>>>>>> b');
+    assert.match(out('git status', ps), /You have unmerged paths\.[^]*both modified: {3}notes\.txt/);
+    no('git switch a', /cannot switch branch while merging/); no('git commit -m z', /unmerged files/);
+    assert.strictEqual(git('git merge --abort'), ''); assert.strictEqual(P()['notes.txt'], 'y'); no('git merge --abort', /no merge to abort/);
+    wr('app.log', 'min'); git('git merge b'); git('git merge --abort'); assert.strictEqual(P()['app.log'], 'min', 'abort rör inte andra ändringar'); assert.strictEqual(P()['notes.txt'], 'y'); git('git restore app.log');
+    git('git merge b'); wr('notes.txt', 'xy'); git('git add notes.txt');
+    assert.match(out('git status', ps), /All conflicts fixed but you are still merging/);
+    assert.match(git('git commit'), /^\[main [0-9a-f]{7}\] Merge branch 'b'$/); assert.strictEqual(git('git merge b'), 'Already up to date.');
+    // flytt i git show, ocommittade ändringar följer med vid byte, amend ger nytt id
+    git('git mv todo.md att-gora.md'); git('git commit -m flytt');
+    assert.match(git('git show'), /similarity index 100%\nrename from todo\.md\nrename to att-gora\.md$/);
+    assert.match(git('git show --stat'), / todo\.md => att-gora\.md \| 0\n/);
+    wr('README.md', 'ny'); assert.match(git('git switch b'), /^M {7}README\.md\nSwitched to branch 'b'$/); assert.strictEqual(P()['README.md'], 'ny');
+    git('git switch main'); const id = S.commits[0].id; git('git commit --amend -m flytta'); assert.notStrictEqual(S.commits[0].id, id); assert.strictEqual(S.commits.length, 9);
+    // push nekas efter amend på något som redan skickats, --force skriver över
+    git('git push'); git('git commit --amend -m om'); assert.match(git('git push'), /\[rejected\] +main -> main \(non-fast-forward\)/); assert.match(git('git push --force'), /\(forced update\)$/);
+    assert.match(git('git switch -c egen'), /Switched to a new branch 'egen'$/); assert.match(git('git push'), /has no upstream branch/);
+    assert.match(git('git push -u origin egen'), /\[new branch\] +egen -> egen\nbranch 'egen' set up/); assert.match(git('git branch -a'), /remotes\/origin\/egen/);
+    no('git diff nope', /ambiguous argument 'nope'/); no('git show nope', /ambiguous argument/); no('git switch -c q nope', /invalid reference: nope/); assert.ok(!S.branches.has('q'));
+    // pull hämtar en commit första gången, sedan inget; en egen klon tål reset och grenbyte
+    S = w.ps(ps); assert.match(git('git pull'), /^From github[^]*Updating 3f9c2a1\.\.7c8d9e0\nFast-forward[^]*create mode 100644 CHANGELOG\.md$/);
+    assert.ok('CHANGELOG.md' in S.fs.projekt); assert.strictEqual(git('git pull'), 'Already up to date.');
+    git('git clone https://github.com/octocat/budget.git'); S.cwd = ['projekt', 'budget']; git('git reset --hard'); git('git switch dark-mode');
+    assert.ok('README.md' in S.fs.projekt.budget); assert.ok('.git' in S.fs.projekt.budget);
+  }
 }
