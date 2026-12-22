@@ -4,7 +4,7 @@ status: active
 currentGoal: Spelet ./terminal som eget projekt på buildapp.se/terminal/
 nextAction: Patrik granskar utkast-PR #1 (PS-tabellerna samlade; typsnittsraderna krockar sedan 2026-11-25, main har typsnittet från egen server: ta main:s version); sedan OUT/sample/gitWorld/changes/petTip in i pure och testade, sedan restlistan i BACKLOG
 blockers: []
-reviewedAt: 2026-12-09
+reviewedAt: 2026-12-22
 ---
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.3.
 
@@ -145,3 +145,7 @@ Pushat till `main` (`8b799f6`) och live 2026-12-09: Pages-körningen 48272559526
 ## Session: tolfte nattpasset 2026-12-09 (gren `natt12/2026-12-09`, worktree `C:\dev\_wt\terminal-1209f`), klar
 
 Omfång: de två öppna raderna från elfte nattpasset, `git show` och `git log -p`/`--stat`. Körningen dog vid hårdomstarten 14.20 med ändringen ocommittad; den granskades i sin helhet, verifierades och slutfördes i ett uppsamlingspass samma dag. Gjort: `git show` (HEAD-former, id, `--stat`, gits fel för okänd ref) och `git log -p`/`--stat` med diffen mot föräldern; de tre första commitsen visar bara huvudet (val, se BACKLOG under "Elfte nattpasset 2026-12-09"). Verifierat: `terminal.test.js`, `tools/typecheck.mjs`, `stallcheck.js` (git), `gitshow.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\natt12-terminal\` (rött live mot `47ee1c7`, grönt lokalt i Chromium, WebKit och Firefox), elfte passets `stashshow.cjs`, `hunkctx.cjs` och `renamebest.cjs` gröna. Ute 2026-12-09 14.33: `a4dcdd2` på `main`, Pages byggd; `gitshow.cjs` mot buildapp.se/terminal/ grönt utom en `pageerror` från Cloudflares RUM-beacon (`/cdn-cgi/rum`, CORS i WebKit 360 px), som inte hör till spelet.
+
+## 2026-12-22: gammal gren sammanslagen
+
+Testerna från grenen `compute/2026-12-02` (syntaxfel, komplettering, merge3) är sammanslagna till main. Bara tester, `node terminal.test.js` grön.
