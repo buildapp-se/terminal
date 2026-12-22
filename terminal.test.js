@@ -770,7 +770,8 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
   /** @type {any} */
   const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
   const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
-    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; }};');
+    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
+    + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = [b]; run(raw); mode = "menu"; return lines; }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
   const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);
   let S = w.ps(false);
@@ -894,5 +895,23 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
     assert.ok('CHANGELOG.md' in S.fs.projekt); assert.strictEqual(git('git pull'), 'Already up to date.');
     git('git clone https://github.com/octocat/budget.git'); S.cwd = ['projekt', 'budget']; git('git reset --hard'); git('git switch dark-mode');
     assert.ok('README.md' in S.fs.projekt.budget); assert.ok('.git' in S.fs.projekt.budget);
+  }
+
+  // Varje svar i varje paket genom run() i en ny runda: blocket löses utan fel och något skrivs ut
+  const el = {querySelector: () => ({}), remove: noop, classList: {add: noop, remove: noop}, style: {}};
+  for (const ps of [false, true]) for (const T of TASKS) for (let k = 0; k < 5 && (!ps || T[5]); k++) {
+    const mk = () => Object.assign(fill(T, x => x[k % x.length], ps), {step: 0, y: 0, lane: 0, landed: false, el});
+    for (let a = 0; a < Math.max(...mk().steps.map(s => s.length)); a++) {
+      w.ps(ps);
+      const b = mk();
+      if (!w.can(b)) continue;
+      for (const st of b.steps) {
+        const raw = (st[a] ?? st[0]).raw.replace('{any}', 'x'), said = w.play(b, raw).filter(l => !String(l[1]).startsWith('# +'));
+        assert.ok(!said.some(l => l[0] === 'err'), `${ps ? 'PS>' : '$'} ${raw}: ${said.map(l => l[1]).join(' / ')}`);
+        assert.match(said.map(l => l[1]).join(''), /\S/, raw);
+        assert.doesNotMatch(said.map(l => l[1]).join(' '), /undefined|NaN|\[object/, raw);
+      }
+      assert.strictEqual(b.step, b.steps.length, b.text);
+    }
   }
 }

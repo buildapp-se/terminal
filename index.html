@@ -331,7 +331,8 @@ const POOLS = {
   f: ['notes.txt', 'todo.md', 'index.html', 'app.js', 'style.css', 'data.json', 'README.md', 'config.yml', 'main.py'],
   log: ['server.log', 'app.log', 'error.log'],
   py: ['spel.py'], js: ['server.js'],
-  b: ['dark-mode', 'fix-login', 'ny-meny', 'mobil-vy', 'kontaktsida'],
+  b: ['dark-mode', 'fix-login', 'ny-meny', 'mobil-vy', 'kontaktsida'], // finns på GitHub
+  nb: ['sokruta', 'ny-logga', 'fix-stavfel', 'rensa-css', 'snabbare-start'], // nya: finns ingenstans än, så att push -u inte krockar med GitHubs
   repo: ['tradgard', 'receptbok', 'portfolio', 'spellista', 'budget'],
   msg: ['första versionen', 'fixa menyn', 'lägg till sök', 'rätta stavfel', 'ny startsida'],
   word: ['TODO', 'fetch', 'useState', 'password', 'API_KEY'],
@@ -397,15 +398,15 @@ const TASKS = [
   ['git', 1, 'Hämta det senaste från GitHub', 'git pull', 'pull hämtar andras ändringar och slår ihop dem med dina.', '='],
   ['git', 2, 'Visa commit-historiken', ['git log', 'git log --oneline'], 'Tryck q för att komma ur loggen. Alla fastnar där första gången.', '='],
   ['git', 2, 'Visa historiken, en rad per commit', 'git log --oneline', '--oneline ger kort hash och meddelande per rad.', '='],
-  ['git', 2, 'Skapa grenen {b}', 'git branch {b}', 'En gren är en parallell version av koden. Du står kvar där du var.', '='],
+  ['git', 2, 'Skapa grenen {nb}', 'git branch {nb}', 'En gren är en parallell version av koden. Du står kvar där du var.', '='],
   ['git', 2, 'Byt till grenen {b}', ['git switch {b}', 'git checkout {b}'], 'switch är det nya namnet. checkout gör samma sak men också mycket annat.', '='],
-  ['git', 2, 'Skapa grenen {b} och byt till den direkt', ['git switch -c {b}', 'git checkout -b {b}'], '-c = create.', '='],
+  ['git', 2, 'Skapa grenen {nb} och byt till den direkt', ['git switch -c {nb}', 'git checkout -b {nb}'], '-c = create.', '='],
   ['git', 2, 'Lista alla grenar, även de på GitHub', 'git branch -a', '-a = all. Stjärnan visar vilken gren du står på.', '='],
   ['git', 2, 'Se exakt vilka rader du har ändrat', 'git diff', 'diff = difference. Rött är borttaget, grönt är tillagt.', '='],
   ['git', 3, 'Klona repot {repo} från GitHub-användaren {user}', ['git clone https://github.com/{user}/{repo}.git', 'git clone https://github.com/{user}/{repo}', 'git clone git@github.com:{user}/{repo}.git', 'gh repo clone {user}/{repo}'], 'clone laddar ner hela repot med all historik.', '='],
   ['git', 3, 'Slå ihop grenen {b} med grenen du står på', 'git merge {b}', 'Har två ändringar rört samma rad blir det en konflikt som du får lösa.', '='],
   ['git', 3, 'Ta bort grenen {b}', ['git branch -d {b}', 'git branch -D {b}'], '-d vägrar om grenen inte är ihopslagen. -D tar bort ändå.', '='],
-  ['git', 3, 'Skicka grenen {b} till GitHub första gången', ['git push -u origin {b}', 'git push --set-upstream origin {b}'], '-u kopplar grenen till GitHub, så räcker git push nästa gång.', '='],
+  ['git', 3, 'Skicka grenen {nb} till GitHub första gången', ['git push -u origin {nb}', 'git push --set-upstream origin {nb}'], '-u kopplar grenen till GitHub, så räcker git push nästa gång.', '='],
   ['git', 3, 'Städa bort grenar som inte längre finns på GitHub', ['git fetch --prune', 'git fetch -p'], 'prune = beskära. Tar bort dina origin/-kopior av grenar som någon har tagit bort på GitHub. Dina egna grenar rörs inte.', '='],
   ['git', 4, 'Ta bort grenen {b} på GitHub', ['git push origin --delete {b}', 'git push -d origin {b}'], 'Grenen försvinner på GitHub, din lokala gren står kvar (den tar git branch -d bort). Görs ofta efter en ihopslagen pull request.', '='],
   ['git', 3, 'Kasta ändringarna i {f} som inte är stagade', ['git restore {f}', 'git checkout -- {f}', 'git checkout {f}'], 'Ändringarna är borta på riktigt, git har aldrig sparat dem.', '='],
@@ -420,7 +421,7 @@ const TASKS = [
   ['git', 4, 'Ångra senaste commit men behåll ändringarna', ['git reset HEAD~1', 'git reset --soft HEAD~1', 'git reset HEAD~'], 'HEAD~1 är commiten före den senaste.', '='],
   ['git', 5, 'Lägg upp projektet {repo} på GitHub. Mappen är inte ett git-repo än.', [['git init'], ['git add .', 'git add -A', 'git add --all'], ['git commit -m {any}'], ['gh repo create {repo} --public --source=. --push', 'gh repo create {repo} --private --source=. --push']], 'Hela vägen: skapa repo, lägg till, committa, skapa på GitHub och pusha.', '='],
   ['git', 5, 'Spara allt med meddelandet "{msg}" och skicka till GitHub', [['git add .', 'git add -A', 'git add --all'], ['git commit -m "{msg}"'], ['git push']], 'De tre kommandona du kör flest gånger per dag.', '='],
-  ['git', 5, 'Skapa grenen {b}, byt till den och skicka den till GitHub', [['git switch -c {b}', 'git checkout -b {b}'], ['git push -u origin {b}', 'git push --set-upstream origin {b}']], 'Så börjar varje ny funktion: egen gren, direkt upp på GitHub.', '='],
+  ['git', 5, 'Skapa grenen {nb}, byt till den och skicka den till GitHub', [['git switch -c {nb}', 'git checkout -b {nb}'], ['git push -u origin {nb}', 'git push --set-upstream origin {nb}']], 'Så börjar varje ny funktion: egen gren, direkt upp på GitHub.', '='],
   ['git', 5, 'Visa vem som senast ändrade varje rad i {f}', 'git blame {f}', 'blame = skylla på. Visar commit och person per rad.', '='],
 
   // Vad Claude gör: byggt 2026-10-17 ur Claude Code-loggarna på Patriks dator (vanligast: grep, head, git, sed, uv, curl, node, ls, tail).
@@ -490,7 +491,7 @@ const TASKS = [
   ['stop', 2, 'Ångra dina ändringar i {f} sedan senaste commit', ['git checkout -- {f}', 'git restore {f}'], 'Agenten stannar: ändringarna försvinner för gott. -- betyder: här kommer filnamn, inte grenar.', '='],
   ['stop', 2, 'Öppna den här mappen i Utforskaren', ['explorer.exe .', 'explorer .', 'open .', 'xdg-open .'], 'Agenten stannar: den kan inte titta i fönster. Punkten är mappen du står i.', ["explorer .", "Invoke-Item .", "ii ."], "Agenten stannar: den kan inte titta i fönster. Punkten är mappen du står i."],
   ['stop', 2, 'Installera Git med winget', ['winget install --id Git.Git -e', 'winget install -e --id Git.Git', 'winget install Git.Git'], 'Agenten stannar: installationen ber om administratörsrätt i en ruta den inte når. -e = exakt id. winget är ett Windows-program, så det fungerar i Git Bash.', '=', 'Agenten stannar: installationen ber om administratörsrätt i en ruta den inte når. -e = exakt id.'],
-  ['stop', 3, 'Skicka grenen {b} första gången och koppla den till origin', ['git push -u origin {b}', 'git push --set-upstream origin {b}'], 'Agenten stannar: grenen blir synlig på GitHub. -u kopplar ihop den, sedan räcker git push.', '='],
+  ['stop', 3, 'Skicka grenen {nb} första gången och koppla den till origin', ['git push -u origin {nb}', 'git push --set-upstream origin {nb}'], 'Agenten stannar: grenen blir synlig på GitHub. -u kopplar ihop den, sedan räcker git push.', '='],
   ['stop', 3, 'Pusha repot i mappen {repo} utan att gå in i mappen', 'git -C {repo} push', 'Agenten stannar före varje push. -C kör git som om du stod i mappen.', '='],
   ['stop', 4, 'Kasta allt lokalt i repot {repo} och gör det exakt som main på GitHub, utan att gå in i mappen', 'git -C {repo} reset --hard origin/main', 'Agenten stannar: reset --hard raderar ändringar och commits som inte är pushade, och det går inte att ångra. origin/main är GitHub-versionen som git senast hämtade.', '='],
   ['stop', 3, 'Radera den lokala grenen {b}, även om den inte är ihopslagen', ['git branch -D {b}', 'git branch --delete --force {b}'], 'Agenten stannar: -D tvingar fram raderingen, och det som bara fanns på grenen är borta.', '='],
@@ -513,7 +514,7 @@ const STEPTEXT = {
   'Lägg upp projektet {repo} på GitHub. Mappen är inte ett git-repo än.':
     ['Lägg upp {repo} på GitHub: gör mappen till ett git-repo', 'Lägg upp {repo} på GitHub: lägg till alla filer', 'Lägg upp {repo} på GitHub: committa med ett meddelande', 'Lägg upp {repo} på GitHub: skapa repot och skicka upp'],
   'Spara allt med meddelandet "{msg}" och skicka till GitHub': ['Lägg till alla ändringar', 'Committa med meddelandet "{msg}"', 'Skicka commiten till GitHub'],
-  'Skapa grenen {b}, byt till den och skicka den till GitHub': ['Skapa grenen {b} och byt till den', 'Skicka grenen {b} till GitHub'],
+  'Skapa grenen {nb}, byt till den och skicka den till GitHub': ['Skapa grenen {nb} och byt till den', 'Skicka grenen {nb} till GitHub'],
   'Ta reda på vad som håller port 3000 och tvinga det att avsluta': ['Ta reda på vad som håller port 3000', 'Tvinga processen 4821 att avsluta'],
   'Gå in i mappen {repo} och radera grenarna {b} och {b2}': ['Gå in i mappen {repo}', 'Radera grenarna {b} och {b2}'],
 };
@@ -1186,7 +1187,7 @@ Object.assign(GLOSS, {'git status --short': 'kort form: en rad per fil', 'git st
   taskkill: 'avslutar processer, cmd:s motsvarighet till kill', 'taskkill /PID': 'processens id kommer efter', 'taskkill 4821': 'processens id, PID', 'taskkill /F': 'force: avsluta direkt'});
 Object.assign(GLOSS, {python:'programmet Python, som kör .py-filer', python3: 'Python 3. På Mac och Linux heter programmet ofta så'});
 for (const k of Object.keys(GLOSS)) if (/^(wrangler|firebase)\b/.test(k)) GLOSS['npx ' + k] ??= GLOSS[k];
-const POOLNAME = {d: 'namnet på mappen', f: 'namnet på filen', log: 'loggfilen', py: 'Python-filen som körs', js: 'JavaScript-filen som körs', b: 'namnet på grenen', repo: 'namnet på repot', msg: 'meddelandet, i citattecken eftersom det har mellanslag',
+const POOLNAME = {d: 'namnet på mappen', f: 'namnet på filen', log: 'loggfilen', py: 'Python-filen som körs', js: 'JavaScript-filen som körs', b: 'namnet på grenen', nb: 'namnet på den nya grenen', repo: 'namnet på repot', msg: 'meddelandet, i citattecken eftersom det har mellanslag',
   word: 'ordet du söker efter', user: 'användarnamnet på GitHub', pkg: 'paketet som installeras', proj: 'id:t på Firebase-projektet'};
 const POOLOF = Object.fromEntries(Object.entries(POOLS).flatMap(([k, vs]) => vs.map(v => [v, k])));
 const NUMS = {ping: 'antal paket', nc: 'portnumret', 'Test-NetConnection': 'portnumret', gh: 'numret på pull requesten', head: 'antal rader', tail: 'antal rader', kill: 'processens id, PID', 'Get-Content': 'antal rader', 'Select-Object': 'antal', 'Stop-Process': 'processens id, PID', 'Get-NetTCPConnection': 'portnumret'};
@@ -2108,8 +2109,8 @@ const NEAR = [
   ['Avsluta processen med id 4821', 'Ta reda på vad som håller port 3000 och tvinga det att avsluta', 'Avsluta processen 4821 från bash, med PowerShell'],
   ['Sök efter {word} i {f} och visa radnummer', 'Sök efter {word} i alla filer och visa radnummer'],
   ['Gå in i mappen {d}', 'Gå direkt till mappen {d} i din hemmapp'],
-  ['Skapa grenen {b}', 'Skapa grenen {b} och byt till den direkt', 'Skapa grenen {b}, byt till den och skicka den till GitHub'],
-  ['Skicka dina commits till GitHub', 'Skicka grenen {b} till GitHub första gången', 'Skicka grenen {b} första gången och koppla den till origin', 'Pusha repot i mappen {repo} utan att gå in i mappen'],
+  ['Skapa grenen {nb}', 'Skapa grenen {nb} och byt till den direkt', 'Skapa grenen {nb}, byt till den och skicka den till GitHub'],
+  ['Skicka dina commits till GitHub', 'Skicka grenen {nb} till GitHub första gången', 'Skicka grenen {nb} första gången och koppla den till origin', 'Pusha repot i mappen {repo} utan att gå in i mappen'],
   ['Logga in på GitHub från terminalen', 'Logga in på GitHub, i webbläsaren'],
   ['Kasta ändringarna i {f} som inte är stagade', 'Ångra dina ändringar i {f} sedan senaste commit'],
   ['Se vilka filer som ändrats sedan senaste commit', 'Se exakt vilka rader du har ändrat', 'Visa kort vilka filer som har ändrats i git', 'Visa vilka filer som ändrats och hur mycket, utan själva ändringarna'],
@@ -3011,7 +3012,7 @@ const OUT = {
   'wget': a => `--2026-10-17 14:20:01--  ${a.find(t => t.startsWith('http'))}\nResolving ${urlHost(a)}... ${ipOf(urlHost(a))}\nHTTP request sent, awaiting response... 200 OK\nLength: 1256 (1.2K) [application/json]\nSaving to: '${a.find(t => t.startsWith('http')).split('/').at(-1) || 'index.html'}'\n\n100%[===================>]   1.23K  --.-KB/s    in 0s`,
   'top': () => 'top - 14:20:01 up 3 days,  2:11,  1 user,  load average: 0.42, 0.38, 0.31\n  PID USER      %CPU %MEM COMMAND\n' + (nodeGone() ? '' : ' 4821 du         1.2  0.8 node\n') + ' 5102 du         0.0  0.1 bash\n# (top uppdateras tills du trycker q)',
   'htop': a => OUT.top(),
-  'open': '', 'xdg-open': '', 'start': '', 'invoke-item': '', 'explorer': '', 'explorer.exe': '',
+  'open': '', 'xdg-open': '', 'start': '', 'invoke-item': '', 'start-process': '', 'explorer': '', 'explorer.exe': '',
   'ssh': 'Welcome to Ubuntu 24.04.3 LTS\nLast login: Fri Oct 16 21:14:03 2026 from 192.0.2.10\ndeploy@server:~$',
   'scp': a => `${a[1]}                                     100%   43     1.2KB/s   00:00`,
   // Terminalvett
@@ -3100,6 +3101,7 @@ const QUIET = '# (inget svar: när ett kommando är tyst gick det bra)';
 function sample(u, ps) {
   let a = u.filter(t => t !== 'sudo');
   if (a[0] === 'npx') a = a.slice(1);
+  if (a[0] === 'firebase-tools') a = ['firebase', ...a.slice(1)]; // paketet heter inte som kommandot
   if (a[0] === 'git' && a[1] === '-C') a = ['git', ...a.slice(3)];
   const w = [ps ? psCmd(a[0]) : a[0].toLowerCase(), ...a.slice(1).map(t => t.toLowerCase())];
   if (a[1] === '=' || /^\$env:\w+=/i.test(a[0])) return [QUIET]; // $env:PORT = 3000 är tyst
@@ -4235,6 +4237,7 @@ function gitOk(b) {
       }
       if (u[0] === 'git' && u[1] === 'clone' && args[0] && here && Object.hasOwn(here, cloneName(args))) return false;
       if (u[0] === 'git' && (['add', 'restore'].includes(u[1]) || (u[1] === 'checkout' && u.includes('--'))) && pathspec(u[1], args, gitCwd(u), S.fs, S.index, S.ps, stagedOnly(u) ? S.base : undefined)) return false; // filen måste finnas, som i riktig git
+      if (u[0] === 'git' && u[1] === 'blame' && typeof look(S.base, resolve(gitCwd(u), args.at(-1)), S.ps).node !== 'string') return false; // blame läser det som är committat
     }
     return true;
   } catch { return false; }

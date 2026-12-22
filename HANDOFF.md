@@ -2,9 +2,9 @@
 schemaVersion: 1
 status: active
 currentGoal: Spelet ./terminal som eget projekt på buildapp.se/terminal/
-nextAction: Patrik granskar utkast-PR #1 (PS-tabellerna samlade; typsnittsraderna krockar sedan 2026-11-25, main har typsnittet från egen server: ta main:s version); sedan OUT/sample/gitWorld/changes/petTip in i pure och testade, sedan restlistan i BACKLOG
+nextAction: Patrik granskar utkast-PR #1 (PS-tabellerna samlade; typsnittsraderna krockar sedan 2026-11-25, main har typsnittet från egen server: ta main:s version, och git-delen av index.html är omskriven 2026-12-23); sedan restlistan i BACKLOG
 blockers: []
-reviewedAt: 2026-12-22
+reviewedAt: 2026-12-23
 ---
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.3.
 
@@ -149,3 +149,7 @@ Omfång: de två öppna raderna från elfte nattpasset, `git show` och `git log 
 ## 2026-12-22: gammal gren sammanslagen
 
 Testerna från grenen `compute/2026-12-02` (syntaxfel, komplettering, merge3) är sammanslagna till main. Bara tester, `node terminal.test.js` grön.
+
+## Session: kvotpass 2026-12-23 (gren `kvot/2026-12-23`, worktree `C:\dev\_wt\terminal-1223a`), klar
+
+Omfång: arbetslistan i `aifabriken/runs/2026-12-23-kvotbatch/uppgifter/terminal.md`. Gjort: egen svensk `404.html`, tester för `OUT`, `sample`, `gitWorld`, `changes` och `petTip` plus varje svar i varje paket (hela skriptet mot en DOM-attrapp), och en ny git-modell där varje gren har egna commits och filer (switch, merge med konflikt och `--abort`, push, pull, diff mot gren, `git show` med rename och `origin/main`). Inte gjort: `noImplicitAny` (488 rader bara i `pure`, krockar med utkast-PR #1). Detaljer, val och förenklingar i BACKLOG under "Kvotpass 2026-12-23". Verifierat: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `stallcheck.js`, skripten i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot-terminal\` (`branch.cjs` och `p404.cjs` röda live före, gröna lokalt; `diffgit.cjs` jämför slumpade flöden med riktig git 2.55).

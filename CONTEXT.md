@@ -28,6 +28,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
 - Den rena logiken står mellan `pure:start` och `pure:end` och testas av
   `terminal.test.js` (`node terminal.test.js`), som också kör varje svar i `TASKS` mot sig
   självt och kräver en förklaring i `GLOSS` för varje del av varje svar (hjälpkortet).
+  Sist kör testet hela skriptet mot en DOM-attrapp (`boot`), så att `OUT`, `sample`, `gitWorld` och annat utanför `pure` testas utan webbläsare.
   `node tools/typecheck.mjs` typkontrollerar hela skriptet med `tsc` (`strict: true`, utan `noImplicitAny` än) utan
   byggsteg: skriptet plockas ut ur `index.html` med samma radnummer och görs till en modul, så att spelets globala
   namn (`screen`) inte krockar med DOM:ens. Typer skrivs som JSDoc i `index.html`.
@@ -73,10 +74,10 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   omöjligheter ger gits egna fel (`gitRefs`, ren och testad) och räknas som fel även när blocket matchar.
   `S.index` är staging: commit tar bara det stagade (`-a` stagar kända filer), `git stash`/`pop`/`list`
   (pop slår ihop med en fil som stagats under tiden, `merge3`; en konflikt ligger i `S.unmerged` tills `git add`),
-  `git reset` (`--soft`, `--hard`, `HEAD~n` via `back`, `origin/main`). Varje commit sparar sitt träd.
+  `git reset` (`--soft`, `--hard`, `HEAD~n` via `back`, `origin/main`). Varje commit sparar sitt träd och sin förälder (`par`; `other` i en merge-commit). Sedan 2026-12-23 har varje gren en egen kedja: `S.commits` (den du står på), `S.refs` (lokala), `S.origin` (GitHub, `GHWORK` ger grenarna där en commit var); `rev` läser refs, `logOf` historiken, `checkoutTree` byter filerna, `merge`, `push` och `pull` ligger bredvid `gitWorld`.
   `gitOk(b)` provkör ett blocks git-kommandon innan det dras. Commit utan något stagat löser ändå blocket
   (rundan börjar rent) men skriver gits text och tipset om `git add`. `S.commits` börjar med `SEEDLOG`.
-  `git status`, `log` och `branch` i `OUT` läser `S`; källkontrollen visar Staged Changes.
+  `git status` och `branch` i `OUT` läser `S`, `git log` och `show` ligger i `gitWorld`; källkontrollen visar Staged Changes.
   `render()` ritar om prompten, statusradens gren (`#branch`), utforskaren (fälls ut till mappen du står i),
   källkontrollen och öppen fil efter varje kommando. Fria kommandon som inte löser block är fortfarande fel i spelet,
   men händer ändå. Quizet (`fresh()` + `quiz()`) har en levande terminal: bokstav (eller siffra + bokstav vid
