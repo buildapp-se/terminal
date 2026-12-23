@@ -53,6 +53,15 @@ const CHECKS = [
     });
     assert.deepStrictEqual(wide, [false, false]);
   }],
+  ['sökrutan och Debug Console tar emot det man skriver direkt efter klicket', async (p, {cmd, wide}) => {
+    await cmd('start'); await p.click('.cmdcenter'); await p.keyboard.type('radera'); assert.strictEqual(await p.inputValue('#q'), 'radera');
+    assert.match(await p.innerText('#hits'), /Ta bort/); await p.keyboard.press('Escape'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'cmd');
+    if (!wide) return;
+    await p.click('.activity [data-do=search]'); await p.keyboard.type('fil'); assert.strictEqual(await p.inputValue('#q'), 'fil'); await p.keyboard.press('Escape');
+    await p.click('[data-menu=Help]'); await p.click('[data-item=explain]'); await p.keyboard.type('ls'); assert.strictEqual(await p.inputValue('#q'), '?ls'); await p.keyboard.press('Escape');
+    await p.click('[data-do=debug]'); await p.keyboard.type('S.score'); assert.strictEqual(await p.inputValue('#dbg'), 'S.score');
+    await p.click('.ptabs [data-do=terminal]'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'cmd');
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];

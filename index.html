@@ -5200,7 +5200,7 @@ document.addEventListener('click', e => {
   const act = it?.getAttribute('data-item') ?? d?.getAttribute('data-do');
   if (!act) return;
   act.startsWith('#') ? say(act) : DO[act](!!d?.closest('.activity'));
-  if (!$('#q') || !/** @type {Element} */ (e.target).closest('#side')) cmd.focus();
+  if (!document.activeElement?.matches('#q, #dbg')) cmd.focus(); // sökrutan och Debug Console har just fått fokus: då ska det man skriver hamna där
 });
 document.addEventListener('keydown', e => {
   const hard = (e.key === 'F5' && (e.ctrlKey || e.shiftKey)) || (e.key.toLowerCase() === 'r' && e.ctrlKey && e.shiftKey);
