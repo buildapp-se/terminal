@@ -149,7 +149,7 @@ Webbläsartest: Playwright från `C:/dev/abf-fackligastudier/node_modules/playwr
 
 ## Audits
 - Database: 2026-10-25, none, localStorage
-- OWASP Top 10: 2026-10-30, pass, code review (Mistral Large; Claude read only the verdict line, lows unread), no live probe; 0 high, 0 medium reported
+- OWASP Top 10: 2026-12-23, pass, full read of `index.html` and the other hand-written files by Claude. A03 injection: markup typed in the terminal, used as file name, branch name and commit message, and placed in all six `localStorage` keys, run in headless Chromium: nothing executed and no element was created. A08: a wrongly typed `term-pet` stopped the page, fixed. Prototype pollution through `git add __proto__/x`, fixed. Secrets: gitleaks 0, on the new commits only. A01, A07 and A10 do not apply: no server, no login, no requests built from input. Not checked this time: A05 headers (own row). Earlier: 2026-10-30, pass (Mistral Large)
 - ZAP baseline: 2026-10-27, n/a, static site on GitHub Pages with no server, cookies or forms; headers, TLS and markup are covered by their own columns, so a passive ZAP scan would repeat them
 - npm audit: 2026-10-27, n/a, no package.json
 - Headers (automated): 2026-10-27, pass, 6 of 6 on buildapp.se/terminal, Observatory B+ on buildapp.se

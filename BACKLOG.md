@@ -205,3 +205,20 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot2-terminal\`: `
 - [ ] `[P3]` `>>` i Windows PowerShell 5.1 skriver UTF-16 även i en fil som är UTF-8, så filen blir oläslig för många program (avläst av `shell-check`). Spelet visar en hel fil. En lärdom att ge i förklaringen till blocket, `Add-Content` gör inte så.
 - [ ] Prova tangentraden på en riktig iPhone och Android. När raden är uppe syns inte poängen i statusraden.
 - [ ] `[P3]` internet.nl ger buildapp.se 73 % (2026-12-23): DNSSEC saknas, HSTS är kortare än ett år, äldre chiffer och hashfunktioner tillåts, CAA och full CSP saknas. Allt utom CSP är inställningar i Cloudflare för hela buildapp.se, inte i repot.
+
+## Genomläsning 2026-12-23 (hela projektet läst, kvotpass 3)
+
+Varje rad reproducerades med ett rött test i `terminal.test.js` före rättningen. Förlagorna är avlästa i git 2.55, GNU coreutils 8.32 och Windows PowerShell 5.1.
+
+- [x] `[P1]` `npx`, `wget`, `git clone` och `gh repo clone` utan argument, och `wget example.com`, kraschade så att spelaren inte fick något svar. `git switch`, `scp`, `npm run` och `Out-File` utan argument svarade nonsens (`7797296`).
+- [x] `[P2]` `git clone --depth 1 <adress>` tog `1` som adress och skapade en mapp som hette hela adressen (`47c04d1`).
+- [x] `[P1]` En öppnad fil som heter `constructor` stoppade varje kommando efter den, `ping constructor` skrev ut JavaScript-kod och `git add __proto__/x` ändrade alla objekt på sidan (`441e84d`).
+- [x] `[P2]` `ls [` och `echo [x` visade JavaScripts regexfel. `[ab]` och `[!ab]` är klasser som i bash (`7fea583`).
+- [x] `[P1]` `| tee spel`, `| Out-File spel`, `mv spel notes.txt`, `cp -r spel notes.txt` och Spara i editorn bytte tyst ut en mapp mot en fil eller tvärtom. `cp -r` till en mapp som finns slår nu ihop dem (`479320a`).
+- [x] `[P1]` `git restore .`, `git restore spel` och `git checkout -- .` sa att det gick bra men återställde ingenting (`2b6deea`).
+- [x] `[P2]` `git add *`, `git add *.txt` och `git rm *.log` gav "did not match any files", och `git add -u` "Nothing specified" (`cc0283f`).
+- [x] `[P2]` `git status` och `git add .` tog med otrackade filer som `.gitignore` nämner (`10add27`).
+- [x] `[P2]` `head -n 0`, `tail -n 0` och `-Tail 0` visade hela filen, och `| tail -n +2` hoppade inte över första raden (`d648f46`).
+- [x] `[P2]` `git add ..` la en namnlös post i spelets index, och `git mv notes.txt ..` flyttade filen ut ur repot (`64690ab`).
+- [x] `[P2]` Fel sorts värde i `term-pet` (till exempel `5`) stoppade hela sidan (`99dbaf8`).
+- [ ] `[P3]` Sett men inte rättat: `git log <fil>` filtrerar inte på filen, `git stash -u` lämnar otrackade filer kvar, `head -n -1` läses som `head -n 1`, `firebase use` utan projekt svarar "Now using project use", och `git status` listar filerna i världens ordning i stället för bokstavsordning.

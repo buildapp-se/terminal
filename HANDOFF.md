@@ -159,3 +159,9 @@ Omfång: arbetslistan i `aifabriken/runs/2026-12-23-kvotbatch/uppgifter/terminal
 reviewedAt: 2026-12-23
 
 Omfång: de fem godkända förslagen från 2026-12-02 och granskningsraderna. Gjort: ledtråd för halva poängen, `?` förklarar ett inklistrat kommando, Ctrl+R/A/E/U, tangentrad på telefon, `tools/shell-check.mjs`. Detaljer, val och det som är kvar i BACKLOG under "Kvotpass 2, 2026-12-23", mätningar i `CONTEXT.md` (Audits). Verifierat: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `tools/shell-check.mjs`, `stallcheck.js` (fs, git, vett), `feat.cjs` och `a11y.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot2-terminal\` lokalt och live. Pushat till `main` (`0b58671`) och live 2026-12-23, Pages-körningen 51234545583. Inte provat: riktig telefon, skärmläsare. Utkast-PR #1 rör samma `index.html` och krockar mer nu.
+
+## Session: kvotpass 3, 2026-12-23 (gren `kvot3/2026-12-23`, worktree `C:\dev\_wt\terminal-1223e`), klar
+
+reviewedAt: 2026-12-23
+
+Omfång: läs hela projektet och rätta det som är fel. Läst i sin helhet: `index.html`, `terminal.test.js`, `stallcheck.js`, båda ljudmotorerna, `integritet.html`, `404.html`, `README.md` och `tools/`. Inte läst: `LICENSE`, `fonts/` och bilderna. Elva fel rättade, ett per commit med test, listan i BACKLOG under "Genomläsning 2026-12-23". Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `tools/shell-check.mjs`, `stallcheck.js` (fs, git, all), 96 000 slumpade kommandorader utan krasch eller trasig filvärld (samma prov gav 2 108 fynd på 31 829 rader i förra versionen) och ett flöde i headless Chromium i 393 och 1 280 px. Ingen separat granskare: verktyget för underagenter fanns inte, så diffen lästes om av samma session.
