@@ -43,6 +43,16 @@ const CHECKS = [
     await p.focus('[data-act=resume]'); await p.keyboard.press('Escape'); assert.strictEqual(await m(), 'play');
     await p.focus('#sound'); await p.keyboard.press('Enter'); assert.strictEqual(await m(), 'play', 'Enter på en knapp är knappens');
   }],
+  ['långa namn bryts i block och på resultatskärmen', async (p, {cmd}) => {
+    await cmd('start'); await cmd('mkdir Långtmappnamnmedåäöochutanmellanslagsomblirorimligtbrettpåtelefonen2026');
+    const wide = await p.evaluate(() => {
+      const N = Object.keys(S.fs.projekt).find(n => n.startsWith('Långt'));
+      release({...fill(TASKS.find(t => t[2] === 'Gå in i mappen {d}'), () => N, S.ps), then: []}, 0);
+      const el = S.blocks.at(-1).el, a = [...el.querySelectorAll('p')].some(x => x.scrollWidth > x.clientWidth + 1);
+      gameOver(); return [a, screen.scrollWidth > screen.clientWidth];
+    });
+    assert.deepStrictEqual(wide, [false, false]);
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];
