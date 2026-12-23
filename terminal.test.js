@@ -808,7 +808,7 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
   const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
     html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
-    + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = [b]; run(raw); mode = "menu"; return lines; }};');
+    + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
   const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);
   let S = w.ps(false);
@@ -956,4 +956,18 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
       assert.strictEqual(b.step, b.steps.length, b.text);
     }
   }
+
+  // ---------- genomläsningen 2026-12-23: fria kommandon som kraschade, tappade filer eller svarade fel ----------
+  const go = (...lines) => lines.map(l => w.play(null, l).map(x => x[1]).join('\n')).at(-1), isDir = f => typeof S.fs.projekt[f] === 'object';
+  // Utan argument, eller med en adress utan http://: ett svar, ingen krasch (texterna avlästa i git 2.55, gh, npm och OpenSSH)
+  for (const ps of [false, true]) {
+    S = w.ps(ps);
+    for (const c of ['npx', 'wget', 'wget example.com', 'wget -q', 'git clone', 'gh repo clone', 'scp', 'npm run', 'git switch', 'Out-File']) assert.doesNotMatch(go(c), /undefined|Cannot read|branch 'switch'/, c);
+    assert.match(go('git clone'), /^fatal: You must specify a repository to clone\./); assert.match(go('git clone budget'), /^fatal: repository 'budget' does not exist/);
+    assert.match(go('git switch'), /^fatal: missing branch or commit argument/); assert.match(go('git switch -c'), /^error: switch `c' requires a value/);
+    assert.match(go('gh repo clone'), /^cannot clone: repository argument required/); assert.match(go('npm run'), /^\s*Lifecycle scripts included in projekt@1\.0\.0:\n  test\n/);
+  }
+  S = w.ps(false);
+  assert.match(go('wget'), /^wget: missing URL/); assert.match(go('wget example.com'), /http:\/\/example\.com\nResolving example\.com\.\.\.[^]*Saving to: 'index\.html'/);
+  assert.match(go('wget https://example.com/a/data.json'), /Saving to: 'data\.json'/);
 }

@@ -1651,11 +1651,11 @@ function fake(fs, cwd, key, ps, env = {}) {
   const slots = (PSPOS[c] || ['path']).length;
   if (ps && PSCMD[op] && !['echo', 'host'].includes(op) && args.length > slots) fail('', `A positional parameter cannot be found that accepts argument '${args[slots]}'.`);
   // Saknade argument: bash svarar med MISSING (null härifrån), PowerShell frågar efter värdet
-  const need = {mkdir: 1, touch: 1, new: has('-name') ? 0 : 1, rm: 1, rmdir: 1, chmod: 1, set: 1, add: 1, test: 1, item: 1, sls: 1, open: ps ? 1 : 0, mv: 2, cp: 2, ren: 2}[op] || 0;
+  const need = {out: 1, mkdir: 1, touch: 1, new: has('-name') ? 0 : 1, rm: 1, rmdir: 1, chmod: 1, set: 1, add: 1, test: 1, item: 1, sls: 1, open: ps ? 1 : 0, mv: 2, cp: 2, ren: 2}[op] || 0;
   if (args.length < need) {
     if (!ps && !args.length) return null;
     if (!ps) fail(`${op}: missing destination file operand after '${a0}'\nTry '${op} --help' for more information.`);
-    throw new Error(`cmdlet ${name} at command pipeline position 1\nSupply values for the following parameters:\n${!args.length ? (op === 'sls' ? 'Pattern[0]' : 'Path[0]') : op === 'ren' ? 'NewName' : 'Destination'}:`);
+    throw new Error(`cmdlet ${name} at command pipeline position 1\nSupply values for the following parameters:\n${!args.length ? (op === 'sls' ? 'Pattern[0]' : op === 'out' ? 'FilePath' : 'Path[0]') : op === 'ren' ? 'NewName' : 'Destination'}:`);
   }
   // Bara argument som är sökvägar: echo /usr/bin är text, och grep /api . söker efter texten /api
   const paths = ['echo', 'host', 'export'].includes(op) ? [] : ['grep', 'sls'].includes(op) ? args.slice(1) : args;
@@ -2253,6 +2253,10 @@ function gitRefs(u, g, inRepo = true) {
   const onGH = x => !g.gone?.has(x) && (REMOTE.includes(x) || !!g.origin?.has(x)); // grenarna på GitHub: de från början och de du skickat dit, utom de som tagits bort med push --delete
   const sw = (sub === 'switch' && u.includes('-c')) || (sub === 'checkout' && u.includes('-b'));
   if (sw && n) { fresh(n); g.branch = n; return; }
+  if (sw) throw new Error(`error: switch \`${sub === 'switch' ? 'c' : 'b'}' requires a value`);
+  if (sub === 'switch' && !n) throw new Error('fatal: missing branch or commit argument');
+  if (sub === 'clone' && !n) throw new Error('fatal: You must specify a repository to clone.');
+  if (sub === 'clone' && !/[/\\:]/.test(n)) throw new Error(`fatal: repository '${n}' does not exist`);
   if (n && (sub === 'switch' || (sub === 'checkout' && !u.includes('--') && (br.has(n) || onGH(n))))) {
     if (n === g.branch) return `Already on '${n}'`;
     if (br.has(n)) { g.branch = n; return; }
@@ -2362,6 +2366,7 @@ const MISSING = {
   chmod: "chmod: missing operand\nTry 'chmod --help' for more information.",
   grep: "Usage: grep [OPTION]... PATTERNS [FILE]...\nTry 'grep --help' for more information.",
   curl: "curl: try 'curl --help' or 'curl --manual' for more information",
+  wget: "wget: missing URL\nUsage: wget [OPTION]... [URL]...\n\nTry `wget --help' for more options.",
   git: 'usage: git [-v | --version] [-h | --help] [-C <path>] [-c <name>=<value>]',
   kill: 'bash: kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]',
   tar: "tar: You must specify one of the '-Acdtrux', '--delete' or '--test-label' options\nTry 'tar --help' or 'tar --usage' for more information.",
@@ -3032,13 +3037,15 @@ const OUT = {
   'gh pr view': 'Lägg till sök du/projekt#8\nOpen • du wants to merge 2 commits into main from lagg-till-sok',
   'gh pr merge': a => `✓ ${a.includes('--squash') || a.includes('-s') ? 'Squashed and merged' : a.includes('--rebase') || a.includes('-r') ? 'Rebased and merged' : 'Merged'} pull request ${arg(a, '-R') ?? arg(a, '--repo') ?? 'du/projekt'}#8 (Lägg till sök)`,
   'gh repo create': a => `✓ Created repository du/${a.find((t, i) => i > 2 && !t.startsWith('-')) ?? 'projekt'} on GitHub`,
-  'gh repo clone': a => `Cloning into '${a[3].split('/').at(-1)}'...`,
+  'gh repo clone': a => (a[3] ? `Cloning into '${a[3].split('/').at(-1)}'...` : 'cannot clone: repository argument required'),
   // npm, node och verktygen runt dem
   'npm install': a => a.length > 2 ? '\nadded 1 package, and audited 87 packages in 2s\n\nfound 0 vulnerabilities'
     : '\nadded 86 packages, and audited 87 packages in 4s\n\n14 packages are looking for funding\n  run "npm fund" for details\n\nfound 0 vulnerabilities',
   'npm i': a => OUT['npm install'](a), 'npm add': a => OUT['npm install'](a), 'npm t': a => OUT['npm test'],
   'npm run': a => a[2] === 'build' ? '\n> projekt@1.0.0 build\n> vite build\n\n✓ 34 modules transformed.\ndist/index.html  0.46 kB\n✓ built in 1.21s'
-    : a[2] === 'test' ? OUT['npm test'] : `\n> projekt@1.0.0 ${a[2]}\n> vite\n\n  VITE v6.3.5  ready in 312 ms\n\n  ➜  Local:   http://localhost:5173/`,
+    : a[2] === 'test' ? OUT['npm test']
+    : !a[2] ? 'Lifecycle scripts included in projekt@1.0.0:\n  test\n    node --test\navailable via `npm run`:\n  dev\n    vite\n  build\n    vite build'
+    : `\n> projekt@1.0.0 ${a[2]}\n> vite\n\n  VITE v6.3.5  ready in 312 ms\n\n  ➜  Local:   http://localhost:5173/`,
   'npm test': '\n> projekt@1.0.0 test\n> node --test\n\n✔ räknar rätt (1.2ms)\nℹ tests 1\nℹ pass 1\nℹ fail 0',
   'npm create vite': '◇  Project name:\n│  vite-project\n◇  Select a framework:\n│  Vanilla\n└  Done. Now run:\n\n  cd vite-project\n  npm install\n  npm run dev',
   'npm create vite@latest': a => OUT['npm create vite'], 'create-vite': a => OUT['npm create vite'], 'create-vite@latest': a => OUT['npm create vite'],
@@ -3081,12 +3088,15 @@ const OUT = {
   'kill-port': 'Process on port 3000 killed',
   'kill': '', 'pkill': '', 'killall': '', 'stop-process': '', 'powershell': '', 'powershell.exe': '', 'sed': a => a.includes('-n') ? LOGRADER(30).split('\n').slice(9, 20).join('\n') : '', 'tsc': '', 'tar': a => a.some(t => /v/.test(t) && /^-?x/.test(t)) ? 'backup/\nbackup/notes.txt\nbackup/app.js' : '',
   'cd': '', 'set-location': '', 'ii': '', 'rg': (a, ps) => grepOut(a, ps), 'curl.exe': a => OUT.curl(a),
-  'wget': a => `--2026-10-17 14:20:01--  ${a.find(t => t.startsWith('http'))}\nResolving ${urlHost(a)}... ${ipOf(urlHost(a))}\nHTTP request sent, awaiting response... 200 OK\nLength: 1256 (1.2K) [application/json]\nSaving to: '${a.find(t => t.startsWith('http')).split('/').at(-1) || 'index.html'}'\n\n100%[===================>]   1.23K  --.-KB/s    in 0s`,
+  'wget': a => {
+    const x = a.find(t => t.startsWith('http')) ?? a.slice(1).findLast(t => !t.startsWith('-')), url = !x || x.startsWith('http') ? x : 'http://' + x, h = urlHost([url ?? '']); // wget sätter själv http:// framför
+    return !url ? MISSING.wget : `--2026-10-17 14:20:01--  ${url}\nResolving ${h}... ${ipOf(h)}\nHTTP request sent, awaiting response... 200 OK\nLength: 1256 (1.2K) [application/json]\nSaving to: '${url.split('/').slice(3).at(-1) || 'index.html'}'\n\n100%[===================>]   1.23K  --.-KB/s    in 0s`;
+  },
   'top': () => 'top - 14:20:01 up 3 days,  2:11,  1 user,  load average: 0.42, 0.38, 0.31\n  PID USER      %CPU %MEM COMMAND\n' + (nodeGone() ? '' : ' 4821 du         1.2  0.8 node\n') + ' 5102 du         0.0  0.1 bash\n# (top uppdateras tills du trycker q)',
   'htop': a => OUT.top(),
   'open': '', 'xdg-open': '', 'start': '', 'invoke-item': '', 'start-process': '', 'explorer': '', 'explorer.exe': '',
   'ssh': 'Welcome to Ubuntu 24.04.3 LTS\nLast login: Fri Oct 16 21:14:03 2026 from 192.0.2.10\ndeploy@server:~$',
-  'scp': a => `${a[1]}                                     100%   43     1.2KB/s   00:00`,
+  'scp': a => a.length < 3 ? 'usage: scp [-346ABCOpqRrsTv] [-c cipher] [-D sftp_server_path] [-F ssh_config]\n           [-i identity_file] [-J destination] [-l limit] [-o ssh_option]\n           [-P port] [-S program] [-X sftp_option] source ... target' : `${a[1]}                                     100%   43     1.2KB/s   00:00`,
   // Terminalvett
   'ip': '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536\n    inet 127.0.0.1/8 scope host lo\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500\n    inet 192.168.1.42/24 brd 192.168.1.255 scope global eth0',
   'ifconfig': 'en0: flags=8863<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n        inet 192.168.1.42 netmask 0xffffff00 broadcast 192.168.1.255',
@@ -3173,6 +3183,7 @@ const QUIET = '# (inget svar: när ett kommando är tyst gick det bra)';
 function sample(u, ps) {
   let a = u.filter(t => t !== 'sudo');
   if (a[0] === 'npx') a = a.slice(1);
+  if (!a.length) return []; // bara npx eller sudo
   if (a[0] === 'firebase-tools') a = ['firebase', ...a.slice(1)]; // paketet heter inte som kommandot
   if (a[0] === 'git' && a[1] === '-C') a = ['git', ...a.slice(3)];
   const w = [ps ? psCmd(a[0]) : a[0].toLowerCase(), ...a.slice(1).map(t => t.toLowerCase())];
