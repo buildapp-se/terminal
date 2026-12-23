@@ -191,7 +191,7 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot-terminal\`: `p
 - [x] `[P2]` Rätt svar som gav fel eller tom utskrift, hittat när varje svar kördes: `git blame {f}` bad om filer som inte finns i repot (`fatal: no such path`, blocket gick inte att lösa), nu dras blocket bara för en committad fil. `npx firebase-tools ...` och `start fil` i PowerShell skrev ingenting.
 - [x] `[P3]` Uppgifterna som skapar en gren eller skickar den första gången använder egna namn (`POOLS.nb`), för namnen i `POOLS.b` finns redan på GitHub och en push dit nekas.
 - Valt utan Patrik: där git vägrar en push (ingen upstream, eller omskriven historik efter `--amend`) skrivs gits text och ett tips ut men blocket löses ändå, samma mellanläge som commit utan något stagat.
-- [ ] `[P3]` Kvar förenklat: `merge --squash` och `merge -m` tas inte, flyttar på ena sidan av en merge känns inte igen, `merge3` ser en ändring per sida och fil, en borttagen fil i konflikt står som `both modified`, `push -u origin gren` för en gren du inte har skriver som förut att grenen skapades, och alla repon delar historik.
+- [ ] `[P3]` Kvar förenklat: `merge --squash` tas inte (`merge -m` tas sedan runda 4), flyttar på ena sidan av en merge känns inte igen, `merge3` ser en ändring per sida och fil, en borttagen fil i konflikt står som `both modified`, `push -u origin gren` för en gren du inte har skriver som förut att grenen skapades, och alla repon delar historik.
 
 ## Kvotpass 2, 2026-12-23 (godkända förslag och granskningsrader)
 
@@ -221,7 +221,7 @@ Varje rad reproducerades med ett rött test i `terminal.test.js` före rättning
 - [x] `[P2]` `head -n 0`, `tail -n 0` och `-Tail 0` visade hela filen, och `| tail -n +2` hoppade inte över första raden (`d648f46`).
 - [x] `[P2]` `git add ..` la en namnlös post i spelets index, och `git mv notes.txt ..` flyttade filen ut ur repot (`64690ab`).
 - [x] `[P2]` Fel sorts värde i `term-pet` (till exempel `5`) stoppade hela sidan (`99dbaf8`).
-- [ ] `[P3]` Sett men inte rättat: `git log <fil>` filtrerar inte på filen, `git stash -u` lämnar otrackade filer kvar, `head -n -1` läses som `head -n 1`, `firebase use` utan projekt svarar "Now using project use", och `git status` listar filerna i världens ordning i stället för bokstavsordning.
+- [x] `[P3]` Rättat i runda 4 (`884d261`): `git log <fil>` filtrerar inte på filen, `git stash -u` lämnar otrackade filer kvar, `head -n -1` läses som `head -n 1`, `firebase use` utan projekt svarar "Now using project use", och `git status` listar filerna i världens ordning i stället för bokstavsordning.
 
 ## Runda 5, granskning 2026-12-23 (dagens 16 commits lästa mot `756ee75`)
 
@@ -233,4 +233,24 @@ Varje rad har ett test i `terminal.test.js` som är rött mot `a941b94`. Förlag
 - [x] `[P2]` Första `git push -u origin main` i ett eget repo (`git init`) skrev som om GitHub redan hade grenen. Nu `[new branch]`, och en push utan `-u` säger att upstream saknas. `gh repo create --push` räknas som första pushen.
 - [x] `[P2]` `git init` och `git add .` i hemmappen la allt i en mapp som hette `undefined` (fanns före i dag).
 - [x] `[P3]` Blocket "Slå ihop grenen" drogs även när git skulle vägra (något stagat, eller en halvfärdig merge), så rätt svar räknades som fel.
-- [ ] `[P3]` Sett men inte rättat, lika före i dag: `git log > fil` skriver ingen fil, `git switch -C` och `--create` tas inte, `git checkout HEAD -- fil` och `git restore --source` ger pathspec-fel, `--author` och `--grep` filtrerar inte, och en klon i projekt syns inte som otrackad i `git status` (git visar `?? b/`).
+- [x] `[P3]` Rättat i runda 4 (`884d261`): `git log > fil` skriver ingen fil, `git switch -C` och `--create` tas inte, `git checkout HEAD -- fil` och `git restore --source` ger pathspec-fel, `--author` och `--grep` filtrerar inte.
+- [ ] `[P3]` Sett men inte rättat: en klon i projekt syns inte som otrackad i `git status` (git visar `?? b/`).
+
+## Runda 4, 2026-12-23 (spelet använt som en spelare: 393 och 1 280 px, tangentbord, mus, långa namn, 200 % zoom, telefon på tvären)
+
+Varje rad har en kontroll i `uicheck.js` som är röd mot versionen före (`f7cf520`, live) och grön nu, i båda skalen och båda bredderna.
+
+- [x] `[P1]` Långa svar gick inte att läsa: av `git --help` syntes bara de sista raderna och resten gick inte att bläddra till. Loggen rullar nu, med hjul, finger, PageUp och PageDown, och ett nytt kommando hoppar till slutet (`eb66024`).
+- [x] `[P1]` Den som skrev när rundan tog slut startade en ny runda med sitt Enter och såg aldrig resultatet, och `d` delade det. Tangenterna väntar en kort stund (`de8b4e7`).
+- [x] `[P2]` Menyraden (File, Edit och så vidare) gick inte att använda med tangentbord (`549c20c`).
+- [x] `[P2]` Paket och nivå som valdes med pilarna låg utanför bild i menyn (`ea4ab5d`).
+- [x] `[P2]` Enter och Esc gjorde ingenting när fokus hade lämnat kommandoraden (`c85c241`).
+- [x] `[P2]` Långa namn utan mellanslag stack ut ur blocken, och sökvägen till powershell.exe ur resultatskärmen på telefon (`8025007`).
+- [x] `[P2]` Sökrutan, Förklara ett kommando och Debug Console tappade fokus direkt, så det man skrev hamnade ingenstans (`3142db0`).
+- [x] `[P2]` Raderna i inställningarna låg på varandra på telefon (`26f85fc`).
+- [x] `[P3]` Menyraden bröts till två avhuggna rader mellan 701 och cirka 900 px, telefon på tvären och delad skärm (`77d471c`).
+- [x] `[P2]` Rätt eller fel på en lång quizfråga hamnade under kanten i 1 280 x 800 (`66bac4d`). Mätt på 60 frågor per skal och bredd: förut 1 (bash) och 3 (PowerShell) dolda, nu 0.
+- [x] `[P3]` Git-världen, avläst i git 2.55 och coreutils (`884d261`): det som stod som kvar i "Genomläsning" och "Runda 5" ovan, plus `checkout -B`, `merge -m`, `log --grep/--author -i` och sorterad `status --short`. Test i `terminal.test.js`, varje avsnitt rött mot `66bac4d`. Slumpade flöden mot riktig git (cirka 2 900 steg) ger samma filer, status och logg, utom de tre raderna nedan.
+- [x] Tester för poängen, topplistan, `clear`, quizets bästa och kraschen efter omladdning (`uicheck.js`). Nio avsiktliga fel i spelkoden gav rött var för sig.
+- [ ] `[P3]` Kvar förenklat: `stash pop` med konflikt visar ` M` i `status --short` där git visar `UU`, en stashad fil som är borttagen på grenen läggs tillbaka utan konflikt, och när `stash pop` vägrar för en ändrad fil lägger git ändå tillbaka de otrackade filerna från `-u`. `git log <fil>` visar aldrig merge-commits.
+- [ ] `[P3]` Sett men inte ändrat: i 851 x 393 (telefon på tvären) får bara det valda skalet och inte raden under plats utan att rulla.

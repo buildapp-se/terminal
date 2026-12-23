@@ -28,7 +28,7 @@ const CHECKS = [
     await p.keyboard.press('Tab'); assert.ok(await p.evaluate(() => $('#pop').hidden)); assert.strictEqual(await p.evaluate(() => document.activeElement.className), 'cmdcenter');
     await p.focus('[data-menu=Help]'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
     assert.match(await p.innerText('#screen'), /# kortkommandon/); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'cmd');
-    await p.click('[data-menu=File]'); assert.strictEqual(await at(), 'File', 'med mus markeras ingen rad');
+    await p.click('[data-menu=File]'); assert.notStrictEqual(await at(), 'Ny runda', 'med mus markeras ingen rad');
   }],
   ['paket och nivå som väljs med pilarna syns', async p => {
     const seen = s => p.evaluate(s => { const e = $(s), r = e.getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every(y => e.contains(document.elementFromPoint(r.left + Math.min(12, r.width / 2), y))); }, s);

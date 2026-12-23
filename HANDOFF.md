@@ -171,3 +171,9 @@ Omfång: läs hela projektet och rätta det som är fel. Läst i sin helhet: `in
 reviewedAt: 2026-12-23
 
 Omfång: oberoende granskning av dagens commits (`756ee75` till `a941b94`), hela kod- och testdiffen läst och samma kommandon körda i versionen före i dag och i dagens. Sex fel rättade, varav ett raderade klonade repon, listan i BACKLOG under "Runda 5". Inget återställt. Granskat utan fler fynd: ledtråden, `?` i sökrutan, Ctrl+R och radredigeringen, tangentraden (bara efterhärmad `visualViewport`), skrivskyddet mellan filer och mappar, jokertecken, `.gitignore`, `term-pet`, `404.html`. Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `tools/shell-check.mjs`, `stallcheck.js` (fs, git), jämförelsen med riktig git (900 steg), 13 600 slumpade blocksvar i långa rundor, och `flow.cjs`, `feat.cjs` och `branch.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot5-terminal\` i 393 och 1 280 px (`flow.cjs` röd live före).
+
+## Session: runda 4, 2026-12-23 (gren `kvot4/2026-12-23`, worktree `C:\dev\_wt\terminal-1223t`), klar
+
+reviewedAt: 2026-12-23
+
+Omfång: spela som en användare och rätta det som märks, stänga de git-rader som stod som kvar, och testa det som inget test såg. Listan i BACKLOG under "Runda 4". Nytt i repot: `uicheck.js` (se `CONTEXT.md`). Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `tools/shell-check.mjs`, `stallcheck.js` (fs, git, all), `uicheck.js` i Chromium, Firefox och WebKit, axe 0 fel (meny, spel, quiz i 393 och 1 280 px), `feat.cjs`, `flow.cjs` och `branch.cjs` från runda 5, 13 700 slumpade blocksvar utan trasig filvärld och jämförelsen med riktig git (`dg.cjs`). Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot4-terminal\`. Ingen separat granskare: verktyget för underagenter fanns inte. Inte provat: riktig telefon, skärmläsare.
