@@ -2748,7 +2748,7 @@ function editorCmd(u, notes) {
 // Äter en bit per löst steg (hjälp ger ingen mat, som inga poäng), växer vid tvåpotenserna i PET_STAGES och sparas i term-pet.
 // Pratar sparsamt: när den växer, ett tips om en flagga du inte använde, när du kört fast, och när du skriver något farligt.
 const PET = 'term-pet';
-const pet = load(PET, {bits: 0, last: '', hello: false});
+const pet = {bits: 0, last: '', hello: false, ...load(PET, {})};
 if (!Number.isSafeInteger(pet.bits) || pet.bits < 0) pet.bits = 0; // lagrat värde hamnar i innerHTML
 const petEl = $('#pet'), bubble = $('#bubble'), chat = $('#chat'), chatLog = $('#chatlog'), reg = $('#reg');
 // Breda skärmar: Bit bor i sidofältet till höger, som Copilot Chat och Claude Code i VS Code (Patrik 2026-10-17). Smala: i terminalens hörn med bubblor.

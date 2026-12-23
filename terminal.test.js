@@ -810,6 +810,8 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
     + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }, save(f, v) { edFile = f; editing = {tab: "file", text: ""}; saveEdit(v); }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
+  // giltig JSON av fel sort i lagringen: sidan startar ändå (5 i term-pet stoppade hela skriptet)
+  for (const v of ['5', '"x"', '[]', '{}', '{"bits":"x"}', '{', 'null']) assert.doesNotThrow(() => boot(dom, dom, {getItem: k => (k === 'term-pet' ? v : null), setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom), v);
   const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);
   let S = w.ps(false);
   const wr = (f, v) => { if (v === undefined) delete S.fs.projekt[f]; else S.fs.projekt[f] = v; };
