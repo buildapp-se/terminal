@@ -62,6 +62,11 @@ const CHECKS = [
     await p.click('[data-do=debug]'); await p.keyboard.type('S.score'); assert.strictEqual(await p.inputValue('#dbg'), 'S.score');
     await p.click('.ptabs [data-do=terminal]'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'cmd');
   }],
+  ['raderna i inställningarna ligger inte på varandra', async p => {
+    await p.keyboard.press('Control+,');
+    const over = await p.evaluate(() => [...document.querySelectorAll('#screen .opts')].filter(o => [...o.children].some(c => c.getBoundingClientRect().bottom > (o.nextElementSibling?.getBoundingClientRect().top ?? Infinity) + 1)).map(o => o.textContent));
+    assert.deepStrictEqual(over, []);
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];
