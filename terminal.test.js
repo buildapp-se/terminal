@@ -1033,6 +1033,12 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     go('git add -f node_modules'); assert.match(go('git status'), /new file: +node_modules\/a/);
     S = w.ps(ps); S.fs.projekt['.env'] = 'API_KEY=ny'; assert.match(go('git status'), /modified: +\.env/); go('git add .env'); assert.match(go('git status'), /Changes to be committed:[^]*\.env/);
   }
+  // Noll rader är noll rader, inte hela filen, och tail -n +2 efter en pipe hoppar över första raden (avläst i GNU coreutils 8.32 och PowerShell 5.1)
+  { const b = shell(false), p = shell(true), all = b.out('cat notes.txt');
+    for (const c of ['head -n 0 notes.txt', 'tail -n 0 notes.txt', 'head -0 notes.txt', 'tail -0 notes.txt', 'cat notes.txt | tail -n 0', 'cat notes.txt | head -n 0']) assert.strictEqual(b.out(c), '', c);
+    for (const c of ['Get-Content notes.txt -Tail 0', 'Get-Content notes.txt -TotalCount 0', 'gc notes.txt -Head 0']) assert.strictEqual(p.out(c), '', c);
+    for (const c of ['head notes.txt', 'tail notes.txt', 'tail -n +1 notes.txt', 'tail -n +0 notes.txt', 'cat notes.txt | tail', 'cat notes.txt | tail -n +0', 'tail -n 99 notes.txt']) assert.strictEqual(b.out(c), all, c);
+    assert.strictEqual(p.out('Get-Content notes.txt'), all); assert.strictEqual(b.out('cat notes.txt | tail -n +2'), 'lär dig terminalen\nring mormor'); assert.strictEqual(b.out('cat notes.txt | tail -n 1'), 'ring mormor'); }
   // [ utan ] är vanlig text (bash 5.3), ett filnamn med [ går att använda, [ab] och [!ab] är klasser
   S = w.ps(false); for (const [f, v] of [['a1', ''], ['b1', ''], ['c1', ''], ['x[1', '']]) S.fs.projekt[f] = v;
   assert.match(go('ls ['), /ls: cannot access '\[': No such file or directory/); assert.match(go('cat foo['), /cat: 'foo\[': No such file or directory|cat: foo\[: No such file or directory/);
