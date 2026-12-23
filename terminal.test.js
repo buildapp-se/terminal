@@ -763,6 +763,8 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
   assert.strictEqual(ignoreRule(gi, 'a/rot.txt'), null);
 }
 
+assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace(/\d+/, 'n'), 'total nK'); // -h ger enhet även på summan (tools/shell-check.mjs)
+
 // ---------- ledtråd, ? i sökrutan och Ctrl+R ----------
 {
   assert.deepStrictEqual(['git switch dark-mode', 'git -C x push', 'npx wrangler deploy', 'ls -a'].map(r => nameOf(r, false)), ['git switch', 'git', 'npx wrangler', 'ls']);
