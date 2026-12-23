@@ -4178,7 +4178,13 @@ function gitWorld(u) {
   try { said = moveRefs(u, was, repoOf(cwd) ?? cwd, said); } catch (e) { S.branch = was.branch; S.branches = was.branches; throw e; }
   for (const b of S.gone) S.origin.delete(b);
   if (said !== undefined) return said;
-  const here = look(S.fs, cwd, S.ps).node, args = u.slice(2).filter(t => !t.startsWith('-')), R = repoOf(cwd) ?? cwd, top = S.commits[0];
+  const here = look(S.fs, cwd, S.ps).node, R = repoOf(cwd) ?? cwd, top = S.commits[0];
+  // git add *.txt: bash byter mönstret mot namnen i mappen, annars letar git själv i hela trädet under den (avläst i git 2.55). Bara add ser otrackade filer.
+  const wild = (/** @type {string} */ t) => {
+    const names = S.ps ? [] : glob(S.fs, cwd, t, false), re = globRe(t, false);
+    return names.length ? names : [...new Set((u[1] === 'add' ? [S.fs, S.index] : [S.index]).flatMap(x => leaves(treeAt(x, cwd), [])).filter(p => !p.includes('.git')).map(p => p.join('/')))].filter(p => re.test(p));
+  };
+  const args = u.slice(2).filter(t => !t.startsWith('-')).flatMap(t => { const hit = isGlob(t) && ['add', 'rm', 'restore', 'checkout'].includes(u[1]) ? wild(t) : []; return hit.length ? hit : [t]; });
   const rel = (/** @type {string[]} */ p) => p.slice(R.length).join('/');
   if (u[1] === 'commit') return commit(u, R);
   const known = (/** @type {string} */ f) => [S.fs, S.index, S.base].some(t => look(t, resolve(cwd, f), S.ps).node !== undefined);
@@ -4273,11 +4279,14 @@ function gitWorld(u) {
   if (u[1] === 'merge' && args[0]) return merge(args[0], R, u.includes('--no-ff'));
   // add: filerna som de är nu läggs i index. -A utan namn tar hela repot.
   if (u[1] === 'add') {
-    const paths = args.length ? args.map(f => resolve(cwd, f)) : u.includes('-A') || u.includes('--all') ? [R] : [];
+    const only = u.includes('-u') || u.includes('--update'); // bara det git redan känner till
+    const paths = args.length ? args.map(f => { const p = resolve(cwd, f), hit = [S.fs, S.index].map(t => look(t, p, S.ps)).find(x => x.node !== undefined); return hit?.real ?? p; }) : only || u.includes('-A') || u.includes('--all') ? [R] : [];
     if (!paths.length) return "Nothing specified, nothing added.\nhint: Maybe you wanted to say 'git add .'?";
     const bad = pathspec('add', args, cwd, S.fs, S.index, S.ps);
     if (bad) throw new Error(bad);
-    for (const p of paths) place(S.index, p, look(S.fs, p, S.ps).node);
+    const under = (/** @type {string[]} */ q) => paths.some(p => p.every((k, i) => k === q[i]));
+    if (only) { for (const [p, st] of repoChanges(R).work) { const q = [...R, ...p]; if (st !== 'U' && under(q)) place(S.index, q, look(S.fs, q, S.ps).node); } }
+    else for (const p of paths) place(S.index, p, look(S.fs, p, S.ps).node);
     for (const k of [...S.unmerged]) if (paths.some(p => (k + '/').startsWith(p.join('/') + '/'))) S.unmerged.delete(k); // git add säger att konflikten är löst
     return '';
   }

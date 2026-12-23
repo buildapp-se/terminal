@@ -1007,6 +1007,21 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     assert.match(go('git checkout notes.txt'), /^Updated 0 paths from the index/);
   }
   assert.match(go('git status'), /spel\/egen/); assert.doesNotMatch(go('git status'), /deleted|modified/);
+  // git add, rm och restore med jokertecken: bash byter dem mot filnamn, annars letar git i hela trädet. -u tar bara det git redan känner till.
+  for (const ps of [false, true]) {
+    S = w.ps(ps); const st = () => go('git status').split('Changes not staged')[0];
+    Object.assign(S.fs.projekt, {'a.txt': 'x', 'b.txt': 'y'}); S.fs.projekt.spel['spel.py'] = 'ny'; S.fs.projekt['notes.txt'] = 'ny';
+    go('git add *.txt'); for (const re of [/new file: +a\.txt/, /new file: +b\.txt/, /modified: +notes\.txt/]) assert.match(st(), re); assert.doesNotMatch(st().split('Changes to be')[1], /spel/);
+    go('git add *.py'); assert.match(st(), /modified: +spel\/spel\.py/);
+    go('git restore --staged *.txt'); assert.doesNotMatch(st().split('Changes to be')[1], /\.txt/);
+    assert.match(go('git add *.finnsinte'), /pathspec '\*\.finnsinte' did not match any files/);
+    S = w.ps(ps); S.fs.projekt['a.txt'] = 'x'; S.fs.projekt['notes.txt'] = 'ny'; delete S.fs.projekt['todo.md'];
+    assert.match(go('git add -u'), /^# \(inget svar/); assert.match(st(), /modified: +notes\.txt/); assert.match(st(), /deleted: +todo\.md/); assert.match(go('git status'), /Untracked files:[^]*a\.txt/);
+    assert.match(go('git add'), /^Nothing specified, nothing added\./);
+    S = w.ps(ps); go('git add *'); assert.match(go('git status'), /nothing to commit, working tree clean/);
+    S = w.ps(ps); assert.match(go('git rm *.log'), /^rm 'app\.log'/); assert.ok(!('app.log' in S.fs.projekt));
+  }
+  S = w.ps(true); S.fs.projekt['notes.txt'] = 'ny'; go('git add NOTES.TXT'); assert.match(go('git status'), /Changes to be committed:[^]*modified: +notes\.txt/); assert.doesNotMatch(go('git status'), /NOTES\.TXT/);
   // [ utan ] är vanlig text (bash 5.3), ett filnamn med [ går att använda, [ab] och [!ab] är klasser
   S = w.ps(false); for (const [f, v] of [['a1', ''], ['b1', ''], ['c1', ''], ['x[1', '']]) S.fs.projekt[f] = v;
   assert.match(go('ls ['), /ls: cannot access '\[': No such file or directory/); assert.match(go('cat foo['), /cat: 'foo\[': No such file or directory|cat: foo\[: No such file or directory/);
