@@ -620,11 +620,11 @@ function canonStage([cmd, ...rest]) {
   if (cmd === 'echo') return [cmd, ...rest.map(path)]; // echo -x hej skriver -x hej: ordningen är texten, flaggorna sorteras inte sist
   const vals = VALS[cmd] || '', pos = [], flags = [], long = LONGFLAG[cmd] || {};
   // Likvärdiga skrivsätt till en form: --lines=10 och -n10 blir -n 10, head -10 blir -n 10, kill -9 blir -s 9, ps -aux blir ps aux
-  rest = rest.flatMap(t => {
+  rest = rest.flatMap((t, i, a) => {
     let m = /^--([\w-]+)(?:=(.*))?$/.exec(t);
     if (m && Object.hasOwn(long, m[1])) return m[2] === undefined ? ['-' + long[m[1]]] : ['-' + long[m[1]], m[2]];
-    if ((m = /^-([A-Za-z])(\d+)$/.exec(t)) && vals.includes(m[1])) return ['-' + m[1], m[2]];
-    if (/^(head|tail)$/.test(cmd) && /^-\d+$/.test(t)) return ['-n', t.slice(1)];
+    if ((m = /^-([A-Za-z])(-?\d+)$/.exec(t)) && vals.includes(m[1])) return ['-' + m[1], m[2]];
+    if (/^(head|tail)$/.test(cmd) && /^-\d+$/.test(t) && !/^(-n|--lines)$/.test(a[i - 1] ?? '')) return ['-n', t.slice(1)];
     if (cmd === 'kill' && /^-(\d+|[A-Z]+)$/.test(t)) return ['-s', t.slice(1)];
     if (cmd === 'ps' && t === '-aux') return ['aux'];
     if (cmd === 'chmod') return [t.replace(/^a(?=[+-])/, '')];
@@ -1548,6 +1548,15 @@ const pcase = p => PCASE[p] ?? p[0].toUpperCase() + p.slice(1);
 const PTYPE = {path: 'System.String[]', literalpath: 'System.String[]', include: 'System.String[]', exclude: 'System.String[]', tail: 'System.Int32', totalcount: 'System.Int64',
   depth: 'System.UInt32', first: 'System.Int32', last: 'System.Int32', id: 'System.Int32[]', attributes: 'System.Management.Automation.FlagsExpression`1[System.IO.FileAttributes]'};
 
+// Skriver text till filen efter > eller >> (key[r]), eller kastar skalets fel
+function redirect(fs, cwd, key, r, ps, env, text) {
+  if (key[r + 1] === undefined) throw new Error(ps ? 'Missing file specification after redirection operator.' : "bash: syntax error near unexpected token `newline'");
+  const f = expand(key[r + 1], cwd, ps, env), to = resolve(cwd, f);
+  const dir = look(fs, to.slice(0, -1), ps).node, {node} = look(fs, to, ps), name = to.at(-1);
+  if (typeof dir !== 'object') throw new Error(ps ? `out-file : Could not find a part of the path '${where(to, true)}'.` : `bash: ${f}: No such file or directory`);
+  if (typeof node === 'object') throw new Error(ps ? `out-file : Access to the path '${where(to, true)}' is denied.` : `bash: ${f}: Is a directory`);
+  own(dir, Object.keys(dir).find(k => ps && k.toLowerCase() === name.toLowerCase()) ?? name, key[r] === '>>' && node ? (text ? node + '\n' + text : node) : text);
+}
 // Kör ett kommando, i rättningens kanoniska form, mot låtsasfilsystemet fs, som ändras.
 // Ger {cwd, out, seen, same, note} eller null när kommandot inte rör filsystemet. Fel kastas med skalets egen text.
 // seen: mappen som listades. same: kommandot ändrade ingenting (cd dit du redan står, touch på en fil som finns).
@@ -1561,15 +1570,11 @@ function fake(fs, cwd, key, ps, env = {}) {
   // > och >> för alla kommandon: kör det som står före och skriv utskriften i filen. Write-Host går till skärmen ändå.
   const r = key.findIndex(t => t === '>' || t === '>>');
   if (r > 0 && r > key.lastIndexOf('|')) {
-    if (key[r + 1] === undefined) throw new Error(ps ? 'Missing file specification after redirection operator.' : "bash: syntax error near unexpected token `newline'");
-    const f = expand(key[r + 1], cwd, ps, env), to = resolve(cwd, f);
+    if (key[r + 1] === undefined) redirect(fs, cwd, key, r, ps, env, ''); // kastar
     const res = fake(fs, cwd, [...key.slice(0, r), ...key.slice(r + 2)], ps, env);
     if (!res) return null;
-    const dir = look(fs, to.slice(0, -1), ps).node, {node} = look(fs, to, ps), name = to.at(-1);
-    if (typeof dir !== 'object') throw new Error(ps ? `out-file : Could not find a part of the path '${where(to, true)}'.` : `bash: ${f}: No such file or directory`);
-    if (typeof node === 'object') throw new Error(ps ? `out-file : Access to the path '${where(to, true)}' is denied.` : `bash: ${f}: Is a directory`);
     const host = ps && PSOP[key[0]] === 'host', text = host ? '' : res.out.join('\n');
-    own(dir, Object.keys(dir).find(k => ps && k.toLowerCase() === name.toLowerCase()) ?? name, key[r] === '>>' && node ? (text ? node + '\n' + text : node) : text);
+    redirect(fs, cwd, key, r, ps, env, text);
     return {cwd: res.cwd, out: host ? [...res.out, '# Write-Host skriver bara till skärmen, så > fick ingenting. Write-Output går att skicka vidare till en fil.'] : []};
   }
   if (key.includes('|')) return piped(fs, cwd, key, ps, env); // efter > ovan, så att cat f | sort > ut.txt skriver filen
@@ -1818,9 +1823,9 @@ function fake(fs, cwd, key, ps, env = {}) {
       const plus = op === 'tail' && !!val('-n')?.startsWith('+') && +val('-n').slice(1); // tail -n +28: från rad 28 och nedåt
       const cut = text => {
         let lines = text ? text.split('\n') : [];
-        const first = ps ? num('-totalcount', Infinity) : op === 'head' ? num('-n', 10) : Infinity, last = ps ? num('-tail', Infinity) : op === 'tail' && plus === false ? num('-n', 10) : Infinity;
+        const first = ps ? num('-totalcount', Infinity) : op === 'head' ? num('-n', 10) : Infinity, last = ps ? num('-tail', Infinity) : op === 'tail' && plus === false ? Math.abs(num('-n', 10)) : Infinity;
         if (plus) lines = lines.slice(plus - 1);
-        if (first >= 0) lines = lines.slice(0, first);
+        if (first >= 0 || !ps) lines = lines.slice(0, first); // head -n -1: allt utom sista raden
         if (last >= 0) lines = lines.slice(Math.max(0, lines.length - last)); // slice(-0) är hela listan
         return lines;
       };
@@ -2073,7 +2078,7 @@ function piped(fs, cwd, key, ps, env = {}, src) {
   const stages = [[]];
   for (const t of key) t === '|' ? stages.push([]) : stages[stages.length - 1].push(t);
   const [first, ...rest] = stages, c = ps ? PSOP[first[0]] || first[0] : first[0];
-  const n = flags => +(flags.find(f => /^-(n|first|last)=\d+$/.test(f))?.split('=')[1] ?? flags.find(f => /^-\d+$/.test(f))?.slice(1) ?? 10);
+  const n = flags => +(flags.find(f => /^-(n=-?|first=|last=)\d+$/.test(f))?.split('=')[1] ?? flags.find(f => /^-\d+$/.test(f))?.slice(1) ?? 10);
   const table = rows => ['', ...rows.map(([k, v]) => `${k.padEnd(8)} : ${v}`), ''];
   const start = first.find((t, i) => i && !isFlag(t)) ?? '.';
   // Mappstorlek i PowerShell räknas på filerna, inte på tabellen som Get-ChildItem skriver
@@ -2125,7 +2130,7 @@ function piped(fs, cwd, key, ps, env = {}, src) {
       lines = last === undefined ? lines.slice(skip, Math.max(skip, end)).slice(0, sel('first') ?? Infinity) : lines.slice(Math.max(0, end - last), Math.max(0, end));
     }
     else if (f === 'head') lines = lines.slice(0, n(fl));
-    else if (f === 'tail') { const from = fl.find(t => /^-n=\+\d+$/.test(t)); lines = lines.slice(from ? Math.max(0, +from.slice(4) - 1) : Math.max(0, lines.length - n(fl))); }
+    else if (f === 'tail') { const from = fl.find(t => /^-n=\+\d+$/.test(t)); lines = lines.slice(from ? Math.max(0, +from.slice(4) - 1) : Math.max(0, lines.length - Math.abs(n(fl)))); }
     else if (f === 'sort') {
       lines = [...lines].sort((a, b) => (fl.includes('-h') ? hs(a) - hs(b) : fl.includes('-n') ? num0(a) - num0(b) : 0) || a.localeCompare(b));
       if (fl.includes('-u')) lines = lines.filter((l, i) => l !== lines[i - 1]);
@@ -3042,10 +3047,10 @@ const OUT = {
   'git diff --stat': ' index.html | 2 +-\n style.css  | 5 +++--\n 2 files changed, 4 insertions(+), 3 deletions(-)',
   'git status --short': () => { // en rad per fil: XY namn, X = stagat, Y = ändrat sedan dess, ?? = ny
     if (!S) return '';
-    const {staged, work} = repoChanges(), row = new Map();
+    const {root, staged, work} = repoChanges(), row = new Map();
     for (const [p, st] of staged) row.set(p.join('/'), (st === 'U' ? 'A' : st) + ' ');
     for (const [p, st] of work) if (st !== 'U') row.set(p.join('/'), (row.get(p.join('/')) ?? ' ')[0] + st);
-    return [...[...row].map(([p, xy]) => `${xy} ${p}`), ...work.filter(c => c[1] === 'U').map(([p]) => `?? ${p.join('/')}`)].join('\n'); // stagad som borttagen och ny igen: båda raderna
+    return [...[...row].sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, xy]) => `${xy} ${p}`), ...work.filter(c => c[1] === 'U').map(([p]) => `?? ${p.join('/')}${typeof look(S.fs, [...root, ...p], S.ps).node === 'object' ? '/' : ''}`)].join('\n'); // stagad som borttagen och ny igen: båda raderna
   },
   'git status -s': () => OUT['git status --short'](),
   'git stash': a => a[2] === 'pop' ? 'On branch main\nChanges not staged for commit:\n        modified:   index.html\nDropped refs/stash@{0} (5b6c7d8e9f0a)' : 'Saved working directory and index state WIP on main: 3f9c2a1 lägg till sök',
@@ -3177,7 +3182,7 @@ const OUT = {
   'wrangler deployments list': 'Created:     2026-10-17T12:02:11Z\nAuthor:      du@buildapp.se\nSource:      Upload\nVersion(s):  (100%) 5e1d2c3b-7a8f-4e2d-9c1b-3a4f5e6d7c8b',
   'wrangler rollback': '├ Fetching latest deployment\n├ Performing rollback\n╰  SUCCESS  Worker Version 9a8b7c6d-1e2f-4a3b-8c5d-6e7f8a9b0c1d has been deployed to 100% of traffic.',
   'firebase login': 'Visit this URL on this device to log in:\nhttps://accounts.google.com/o/oauth2/auth?...\n\nWaiting for authentication...\n\n✔  Success! Logged in as du@buildapp.se',
-  'firebase use': a => `Now using project ${a.at(-1)}`,
+  'firebase use': a => (a[2] ? `Now using project ${a.at(-1)}` : '# firebase use utan namn visar vilket projekt som är valt. firebase use <projekt> byter.'),
   'firebase deploy': a => a.includes('firestore:rules') ? "=== Deploying to 'buildapp-demo'...\n\n✔  firestore: released rules firestore.rules to cloud.firestore\n\n✔  Deploy complete!"
     : "=== Deploying to 'buildapp-demo'...\n\ni  deploying hosting\n✔  hosting[buildapp-demo]: release complete\n\n✔  Deploy complete!\n\nHosting URL: https://buildapp-demo.web.app",
   'firebase emulators:start': 'i  emulators: Starting emulators: auth, firestore, hosting\n✔  All emulators ready! It is now safe to connect your app.\ni  View Emulator UI at http://127.0.0.1:4000/',
@@ -4083,8 +4088,8 @@ function moveRefs(/** @type {string[]} */ u, /** @type {{branch: string, branche
   return said;
 }
 // git merge: redan med, fast-forward, eller en merge-commit där varje fil slås ihop rad för rad mot den gemensamma commiten (avläst i git 2.55).
-// ponytail: flyttar på ena sidan känns inte igen, --squash och -m tas inte, en borttagen fil i konflikt står som both modified i git status.
-function merge(/** @type {string} */ n, /** @type {string[]} */ R, noff = false) {
+// ponytail: flyttar på ena sidan känns inte igen, --squash tas inte, en borttagen fil i konflikt står som both modified i git status.
+function merge(/** @type {string} */ n, /** @type {string[]} */ R, noff = false, /** @type {string | undefined} */ text = undefined) {
   if (S.unmerged.size) throw new Error("error: Merging is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.");
   if (S.merge) throw new Error('fatal: You have not concluded your merge (MERGE_HEAD exists).\nPlease, commit your changes before you merge.');
   const them = rev(n, S), mine = logOf(S.commits), theirs = logOf(them), from = structuredClone(S.base);
@@ -4114,7 +4119,7 @@ function merge(/** @type {string} */ n, /** @type {string[]} */ R, noff = false)
     }
   }
   checkoutTree(R, to, true);
-  const msg = `Merge ${n.startsWith('origin/') ? 'remote-tracking branch' : 'branch'} '${n}'${S.branch === 'main' ? '' : ' into ' + S.branch}`;
+  const msg = text ?? `Merge ${n.startsWith('origin/') ? 'remote-tracking branch' : 'branch'} '${n}'${S.branch === 'main' ? '' : ' into ' + S.branch}`;
   if (bad.length) {
     S.base = from; S.merge = {them, msg, files: [...treeDiff(treeAt(from, R), treeAt(to, R)).map(x => x[0]), ...bad].map(p => [...R, ...p])};
     for (const p of bad) { const f = [...R, ...p]; place(S.index, f, look(from, f, S.ps).node); S.unmerged.add(f.join('/')); }
@@ -4197,7 +4202,8 @@ const ignored = (/** @type {string[]} */ R, /** @type {string[]} */ p) => { cons
 function repoChanges(root = repoOf(S.cwd) ?? ['projekt']) {
   // En mapp som lagts till eller tagits bort blir en rad per fil, som git listar dem; bara en otrackad mapp står som mapp (budget/)
   const each = (from, to, folder) => ([p, st]) => { const t = st === 'D' ? from : to, n = look(t, [...root, ...p], S.ps).node; return folder && st === 'U' ? (leaves(n, p).some(q => !ignored(root, q)) ? [[p, st]] : []) : typeof n !== 'object' ? [[p, st]] : leaves(n, p).map(q => [q, st]); };
-  return {root, staged: changes(treeAt(S.base, root), treeAt(S.index, root)).flatMap(each(S.base, S.index, false)), work: changes(treeAt(S.index, root), treeAt(S.fs, root)).flatMap(each(S.index, S.fs, true))};
+  const sorted = (/** @type {any[]} */ list) => list.map(c => [c[0].join('/') + (typeof look(S.fs, [...root, ...c[0]], S.ps).node === 'object' ? '/' : ''), c]).sort(([a], [b]) => (a < b ? -1 : 1)).map(x => x[1]); // gits ordning: stora bokstäver först, å ä ö sist
+  return {root, staged: sorted(changes(treeAt(S.base, root), treeAt(S.index, root)).flatMap(each(S.base, S.index, false))), work: sorted(changes(treeAt(S.index, root), treeAt(S.fs, root)).flatMap(each(S.index, S.fs, true)))};
 }
 // Sökvägen to sedd från mappen from, som git status skriver den: ../notes.txt från en undermapp
 const relTo = (from, to) => { let i = 0; while (i < from.length && from[i] === to[i]) i++; return [...Array(from.length - i).fill('..'), ...to.slice(i)].join('/'); };
@@ -4214,16 +4220,64 @@ const cloneName = args => args[1] ?? args[0].split('/').at(-1).replace(/\.git$/,
 const hex40 = () => Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
 // git ändrar också världen: clone ger en mapp, init ett repo, commit en rad i källkontrollen, grenarna i gitRefs.
 const LOGVAL = /^(--(author|committer|grep|since|until|after|before|skip|max-count|date)|-[nSGL])$/; // git log --author Du: ordet efter hör till flaggan, det är ingen gren
+// git checkout HEAD~1 -- fil och git restore --source HEAD~1 fil: filen som den var i den commiten (avläst i git 2.55). null: något annat kommando
+function fromRev(/** @type {string[]} */ u, /** @type {string[]} */ R, /** @type {string[]} */ cwd) {
+  const cut = u.indexOf('--'), plain = (/** @type {string[]} */ l) => l.filter(t => !t.startsWith('-')), old = u[1] === 'checkout';
+  let ref, files;
+  if (old && !u.includes('-b')) {
+    const pos = plain(cut > 0 ? u.slice(2, cut) : u.slice(2));
+    if (!pos.length || cut < 0 && (pos.length < 2 || !rev(pos[0], S))) return null;
+    ref = pos[0]; files = cut > 0 ? u.slice(cut + 1) : pos.slice(1);
+  } else if (u[1] === 'restore') {
+    const i = u.findIndex(t => /^(-s|--source(=.*)?)$/.test(t));
+    if (i < 0) return null;
+    ref = u[i].includes('=') ? u[i].slice(9) : u[i + 1]; files = plain(u.filter((_, k) => k > 1 && (k !== i + 1 || u[i].includes('='))));
+  } else return null;
+  const chain = rev(ref ?? '', S);
+  if (!chain) throw new Error(old ? `fatal: invalid reference: ${ref}` : `fatal: could not resolve '${ref}'`);
+  if (!files.length) throw new Error('fatal: you must specify path(s) to restore');
+  const T = chain[0].tree ?? WORLD, staged = old || stagedOnly(u), work = old || !staged || u.includes('--worktree') || u.includes('-W');
+  const paths = files.map(f => {
+    const p = resolve(cwd, f), hit = look(T, p, S.ps);
+    if (!R.every((k, i) => k === p[i])) throw new Error(`fatal: ${f}: '${f}' is outside repository at '${where(R, S.ps).replace(/\\/g, '/')}'`);
+    if (hit.node === undefined) throw new Error(`error: pathspec '${f}' did not match any file(s) known to git`);
+    return leaves(hit.node, hit.real ?? p);
+  }).flat().filter(p => !p.includes('.git'));
+  let n = 0;
+  for (const p of paths) {
+    const v = look(T, p, S.ps).node;
+    if (look(S.fs, p, S.ps).node !== v || look(S.index, p, S.ps).node !== v) n++;
+    if (staged) { place(S.index, p, v); S.unmerged.delete(p.join('/')); }
+    if (work) place(S.fs, p, v);
+  }
+  return {said: old && cut < 0 ? `Updated ${n} path${n === 1 ? '' : 's'} from ${chain[0].id}` : ''};
+}
 // Ger utskriften när den beror på hur världen såg ut före kommandot (undefined: OUT svarar) och kastar gits riktiga fel.
 function gitWorld(u) {
   if (u[0] === 'gh' && u.includes('--push') && repoOf(S.cwd)) push(['-u'], [], repoOf(S.cwd)); // gh repo create --push skickar grenen, så nästa git push har inget nytt
   if (u[0] !== 'git') return;
   const stop = u.findIndex(t => OPS.has(t)); // git log | head: bara git-delen
   if (stop > 0) u = u.slice(0, stop);
-  const cwd = gitCwd(u), was = {branch: S.branch, branches: new Set(S.branches)};
+  const cwd = gitCwd(u), was = {branch: S.branch, branches: new Set(S.branches)}, R0 = repoOf(cwd) ?? [];
   if (/^(switch|checkout)$/.test(u[1]) && u[2] === '-' && S.prev) u = ['git', u[1], S.prev]; // - är grenen du kom från, som cd -
-  let said = gitRefs(u, S, !!repoOf(cwd));
   if (u[1] === '-C') u = ['git', ...u.slice(3)];
+  if (u[1] === 'switch') u = u.map(t => ({'--create': '-c', '--force-create': '-C'})[t] ?? t);
+  const over = repoOf(cwd) && (u[1] === 'switch' && u.includes('-C') || u[1] === 'checkout' && u.includes('-B')) ? u.slice(2).filter(t => !t.startsWith('-')) : []; // -C och -B: skapa grenen, eller flytta den hit om den redan finns
+  if (over.length) {
+    const [n, at] = over, chain = rev(at ?? 'HEAD', S), moved = S.branches.has(n);
+    if (!chain) throw new Error(`fatal: invalid reference: ${at}`);
+    if (n === S.branch) { if (chain[0] !== S.commits[0]) { checkoutTree(R0, chain[0].tree ?? WORLD); S.commits.splice(0, S.commits.length, ...chain); } return `Reset branch '${n}'`; }
+    if (moved) S.refs.set(n, [...chain]);
+    u = ['git', 'switch', ...(moved ? [n] : ['-c', ...over])];
+    const text = moveRefs(u, was, R0, gitRefs(u, S));
+    return moved ? text?.replace('Switched to branch', 'Switched to and reset branch') : text;
+  }
+  const old = repoOf(cwd) && fromRev(u, R0, cwd);
+  if (old) return old.said;
+  // git merge -m "text" gren: texten blir commitens meddelande, inte grenen
+  const mi = u[1] === 'merge' ? u.findIndex(t => t === '-m' || t === '--message') : -1, note = mi > 0 ? u[mi + 1] : undefined;
+  if (mi > 0) { if (note === undefined) throw new Error("error: switch `m' requires a value"); u = u.filter((_, i) => i !== mi && i !== mi + 1); }
+  let said = gitRefs(u, S, !!repoOf(cwd));
   try { said = moveRefs(u, was, repoOf(cwd) ?? cwd, said); } catch (e) { S.branch = was.branch; S.branches = was.branches; throw e; }
   for (const b of S.gone) S.origin.delete(b);
   if (said !== undefined) return said;
@@ -4263,13 +4317,20 @@ function gitWorld(u) {
   if (u[1] === 'show' || u[1] === 'log') {
     const stat = u.includes('--stat'), patch = u[1] === 'show' || u.includes('-p') || u.includes('--patch'), one = u.includes('--oneline');
     // en merge-commit visar ingen diff, bara --stat
-    const body = (/** @type {any} */ c) => { const f = stat || patch && !c.other ? commitFiles(c, R) : []; return f.length ? (one ? '\n' : '\n\n') + (stat ? diffStat(f) : f.flatMap(x => x[1])).join('\n') : ''; };
+    const body = (/** @type {any} */ c) => { const f = stat || patch && !c.other ? commitFiles(c, R).filter(x => u[1] === 'show' || !rest.length || rest.some(o => (x[0] + '/').startsWith(rel(resolve(cwd, o)) + '/'))) : []; return f.length ? (one ? '\n' : '\n\n') + (stat ? diffStat(f) : f.flatMap(x => x[1])).join('\n') : ''; };
     const text = (/** @type {any} */ c) => (one ? `${c.id}${deco(c)} ${c.msg}` : commitHead(c)) + body(c);
     if (u[1] === 'show') { const c = rev(args[0] ?? 'HEAD', S)?.[0]; if (!c) throw badRev(args[0]); return text(c); }
     const max = u.map(t => /^-(?:n|-max-count=)?(\d+)$/.exec(t)?.[1]).find(Boolean) ?? /^\d+$/.exec(u[u.findIndex(t => t === '-n' || t === '--max-count') + 1])?.[0];
     const not = range ? logOf(rev(revs[0], S)) : [];
     const list = u.includes('--all') ? logOf(S.commits, ...S.refs.values(), ...S.origin.values()) : logOf(rev(revs.at(-1) ?? 'HEAD', S)).filter(c => !hasCommit(not, c));
-    return list.slice(0, max === undefined ? Infinity : +max).map(text).join(one ? '\n' : '\n\n');
+    // git log fil: bara commits som ändrade den. De tre första har inget eget träd, så filerna från början räknas till den äldsta.
+    // shortcut: en merge-commit visas aldrig för en fil, git visar den när filen skiljer sig från båda sidor
+    const only = rest.map(f => resolve(cwd, f)), under = (/** @type {string[]} */ p) => only.some(o => o.every((k, i) => k === p[i]));
+    const touched = (/** @type {any} */ c) => !only.length || !c.other && (c.par ? treeDiff(treeAt(c.par.tree ?? WORLD, R), treeAt(c.tree ?? WORLD, R)).some(x => under([...R, ...x[0]])) : c.id === SEEDLOG.at(-1)?.[0] && only.some(o => look(WORLD, o, S.ps).node !== undefined));
+    const flag = (/** @type {string} */ k) => { const i = u.findIndex(t => t === k || t.startsWith(k + '=')); return i < 0 ? '' : u[i] === k ? u[i + 1] ?? '' : u[i].slice(k.length + 1); };
+    const has = (/** @type {string} */ text, /** @type {string} */ v) => { try { return new RegExp(v, u.includes('-i') ? 'i' : '').test(text); } catch { throw new Error(`fatal: command line, '${v}': Invalid regular expression`); } };
+    const hits = list.filter(c => touched(c) && has('Du <du@buildapp.se>', flag('--author')) && has(c.msg, flag('--grep')));
+    return hits.slice(0, max === undefined ? Infinity : +max).map(text).join(one ? '\n' : '\n\n') || '# (inget svar: ingen commit matchar)';
   }
   // ls-files, check-ignore, tag och blame läser världen (avläst i git 2.55). ponytail: index har .env från början fast .gitignore nämner den,
   // så ls-files hoppar över det som .gitignore ignorerar i stället för att världen får en egen lista över spårade filer.
@@ -4327,7 +4388,7 @@ function gitWorld(u) {
     if (typeof look(S.fs, S.cwd, S.ps).node !== 'object') S.cwd = [...R];
     return '';
   }
-  if (u[1] === 'merge' && args[0]) return merge(args[0], R, u.includes('--no-ff'));
+  if (u[1] === 'merge' && args[0]) return merge(args[0], R, u.includes('--no-ff'), note);
   // add: filerna som de är nu läggs i index. -A utan namn tar hela repot.
   if (u[1] === 'add') {
     const only = u.includes('-u') || u.includes('--update'); // bara det git redan känner till
@@ -4401,10 +4462,12 @@ function gitWorld(u) {
     // Olöst konflikt: varken stash eller pop går förrän filen är tillagd med git add (avläst i git 2.55)
     if (S.unmerged.size && sub !== 'list') throw new Error([...[...S.unmerged].map(k => k.split('/').slice(R.length).join('/') + ': needs merge'), 'error: could not write index', ...(sub === 'pop' || sub === 'apply' ? ['The stash entry is kept in case you need it again.'] : [])].join('\n'));
     if (sub === 'push' || sub === 'save') {
-      const {staged, work} = repoChanges(R), ch = [...staged, ...work.filter(c => c[1] !== 'U')];
-      if (!ch.length) return 'No local changes to save';
+      const {staged, work} = repoChanges(R), ch = [...staged, ...work.filter(c => c[1] !== 'U')], all = u.some(t => /^(-u|--include-untracked)$/.test(t));
+      const loose = !all ? [] : work.filter(c => c[1] === 'U').flatMap(([p]) => leaves(look(S.fs, [...R, ...p], S.ps).node, p)).filter(p => !ignored(R, p)); // -u: otrackade filer följer med
+      if (!ch.length && !loose.length) return 'No local changes to save';
       const on = `WIP on ${S.branch}: ${top?.id} ${top?.msg}`;
-      S.stash.unshift({on, files: [...new Set(ch.map(([p]) => p.join('/')))].map(k => { const p = [...R, ...k.split('/')]; return [p, look(S.fs, p, S.ps).node, look(S.base, p, S.ps).node]; })});
+      S.stash.unshift({on, files: [...new Set(ch.map(([p]) => p.join('/')))].map(k => { const p = [...R, ...k.split('/')]; return [p, look(S.fs, p, S.ps).node, look(S.base, p, S.ps).node]; }).concat(loose.map(p => [[...R, ...p], look(S.fs, [...R, ...p], S.ps).node, undefined, true]))});
+      for (const p of loose) { place(S.fs, [...R, ...p], undefined); prune(S.fs, [...R, ...p], R); }
       clean(R);
       return `Saved working directory and index state ${on}`;
     }
@@ -4416,21 +4479,22 @@ function gitWorld(u) {
       if (ref === undefined && !S.stash.length) return 'No stash entries found.';
       if (!(n < S.stash.length)) throw new Error(m && S.stash.length ? `fatal: log for 'stash' only has ${S.stash.length} entries` : `error: ${ref} is not a valid reference`);
       if (sub === 'drop') { S.stash.splice(n, 1); return `Dropped refs/stash@{${n}} (${hex40()})`; }
-      const files = S.stash[n].files.filter(([, v, was]) => v !== was).map(([p, v, was]) => { const k = p.slice(R.length).join('/'); return /** @type {[string, string[]]} */ ([k, udiff(k, was, v)]); }).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+      const files = S.stash[n].files.filter(([, v, was, extra]) => v !== was && (!extra || u.includes('-u') || u.includes('--include-untracked'))).map(([p, v, was]) => { const k = p.slice(R.length).join('/'); return /** @type {[string, string[]]} */ ([k, udiff(k, was, v)]); }).sort((x, y) => (x[0] < y[0] ? -1 : 1));
       return !files.length ? '' : u.includes('-p') || u.includes('--patch') ? files.flatMap(f => f[1]).join('\n') : diffStat(files).join('\n');
     }
     if (sub === 'pop' || sub === 'apply') {
       if (!S.stash.length) return 'No stash entries found.';
       // Ostagad ändring i en fil som stashen också har: git vägrar och stashen ligger kvar (avläst i git 2.55, sökvägen från repots rot). Andra ändringar får vara kvar.
       const dirty = new Set(repoChanges(R).work.filter(c => c[1] !== 'U').map(([p]) => [...R, ...p].join('/')));
-      const hit = S.stash[0].files.map(([p]) => p).filter(p => dirty.has(p.join('/')));
+      const hit = S.stash[0].files.filter(([p, , , extra]) => !extra && dirty.has(p.join('/'))).map(([p]) => p);
       if (hit.length) throw new Error(['error: Your local changes to the following files would be overwritten by merge:', ...hit.map(p => '        ' + p.slice(R.length).join('/')),
         'Please commit your changes or stash them before you merge.', 'Aborting', OUT['git status'](), 'The stash entry is kept in case you need it again.'].join('\n'));
       // En fil som stagats sedan stashen slås ihop med den (merge3), rad för rad. Går det inte ihop får filen gits markörer,
       // stashen ligger kvar och filen är olöst tills git add (avläst i git 2.55). ponytail: en fil som tagits bort eller skapats på ena sidan skrivs över.
-      const auto = [], bad = [];
-      for (const [p, v, was] of S.stash[0].files) {
+      const auto = [], bad = [], stay = [];
+      for (const [p, v, was, extra] of S.stash[0].files) {
         const now = look(S.fs, p, S.ps).node;
+        if (extra && now !== undefined) { stay.push(p.slice(R.length).join('/') + ' already exists, no checkout'); continue; } // en otrackad fil skrivs aldrig över
         if (typeof now !== 'string' || typeof v !== 'string' || typeof was !== 'string' || now === was) { place(S.fs, p, v); continue; }
         const m = merge3(was, now, v), name = p.slice(R.length).join('/');
         place(S.fs, p, m.text); auto.push('Auto-merging ' + name);
@@ -4438,6 +4502,7 @@ function gitWorld(u) {
       }
       const pre = auto.length ? auto.join('\n') + '\n' : '';
       if (bad.length) return pre + OUT['git status']() + '\nThe stash entry is kept in case you need it again.\n# Konflikt: samma rader är ändrade på två håll. Öppna ' + bad.join(', ') + ', välj vad som ska stå kvar, ta bort raderna med <<<<<<<, ======= och >>>>>>> och kör git add.';
+      if (stay.length) throw new Error([pre + stay.join('\n'), 'error: could not restore untracked files from stash', OUT['git status'](), 'The stash entry is kept in case you need it again.'].join('\n'));
       if (sub === 'pop') S.stash.shift();
       return pre + OUT['git status']() + (sub === 'pop' ? `\nDropped refs/stash@{0} (${hex40()})` : '');
     }
@@ -4475,8 +4540,15 @@ function gitWorld(u) {
 }
 // git log | head: git-utskriften g genom resten av röret, som filsystemets kommandon
 function gitPipe(/** @type {string[]} */ u, /** @type {string | undefined} */ g) {
+  if (u[0] !== 'git') return g;
+  const to = u.findIndex(t => t === '>' || t === '>>');
+  if (to > 0 && to > u.lastIndexOf('|')) { // git log > fil: samma omdirigering som filsystemets kommandon
+    const said = gitPipe([...u.slice(0, to), ...u.slice(to + 2)], g) ?? sample(u.slice(0, to), S.ps).join('\n');
+    redirect(S.fs, S.cwd, u, to, S.ps, S.env, said.split('\n').filter(l => !l.startsWith('# ')).join('\n'));
+    return '';
+  }
   const at = u.indexOf('|');
-  if (u[0] !== 'git' || at < 0) return g;
+  if (at < 0) return g;
   const lines = (g === undefined ? sample(u.slice(0, at), S.ps) : g ? g.split('\n') : []).filter(l => !l.startsWith('# '));
   return piped(S.fs, S.cwd, canon(u, S.ps, S.ps), S.ps, S.env, lines)?.out.join('\n') ?? g;
 }

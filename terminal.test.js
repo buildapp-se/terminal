@@ -1069,7 +1069,7 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     S = w.ps(ps); go(clone); delete S.fs.projekt.b['.git']; S.fs.projekt.b.egen = 'x'; go('git reset --hard'); assert.deepStrictEqual(S.fs.projekt.b, {'README.md': '# b\n', egen: 'x'}, 'utan .git är klonen en vanlig mapp');
     // Orden efter --author, --grep, --since och -S är värden, inga grenar
     S = w.ps(ps);
-    for (const c of ['--author Du', '--grep fixa', '--since "2 days ago"', '-S API']) assert.match(go('git log --oneline ' + c), /^3f9c2a1 /, c);
+    for (const c of ['--author Du', '--since "2 days ago"', '-S API']) assert.match(go('git log --oneline ' + c), /^3f9c2a1 /, c);
     assert.match(go('git log nope'), /ambiguous argument 'nope'/); assert.strictEqual(go('git log --oneline --max-count 1').split('\n').filter(l => /^[0-9a-f]{7} /.test(l)).length, 1);
     // git i ett rör: resten av röret får raderna
     const said = c => go(c).split('\n# rätt kommando')[0];
@@ -1089,4 +1089,49 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     const mb = {pack: 'git', steps: [[{raw: 'git merge a'}]]};
     S = w.ps(ps); go('git branch a'); assert.ok(w.can(mb)); S.fs.projekt['notes.txt'] = 'ny'; go('git add notes.txt'); assert.ok(!w.can(mb));
   }
+  // ---------- runda 4, 2026-12-23: förenklingar i git-världen som lärde ut fel (allt avläst i git 2.55 och GNU coreutils 8.32) ----------
+  for (const ps of [false, true]) {
+    const said = (...c) => go(...c).split('\n# rätt kommando')[0], ids = c => said(c).split('\n').filter(l => /^[0-9a-f]{7} /.test(l)).map(l => l.replace(/^\w+ (\([^)]*\) )?/, ''));
+    // git log fil, --grep och --author väljer bland commits
+    S = w.ps(ps); S.fs.projekt['notes.txt'] = 'ny'; go('git commit -am ett'); S.fs.projekt['todo.md'] = 'ny'; go('git commit -am tva'); S.fs.projekt.spel['spel.py'] = 'ny'; go('git commit -am tre');
+    const root = ids('git log --oneline').at(-1);
+    assert.deepStrictEqual(ids('git log --oneline notes.txt'), ['ett', root]); assert.deepStrictEqual(ids('git log --oneline -- todo.md'), ['tva', root]);
+    assert.deepStrictEqual(ids('git log --oneline spel'), ['tre', root]); assert.deepStrictEqual(ids('git log --oneline -1 notes.txt'), ['ett']);
+    assert.doesNotMatch(said('git log -p notes.txt'), /todo\.md/); assert.match(said('git log -p notes.txt'), /\+\+\+ b\/notes\.txt/);
+    assert.deepStrictEqual(ids('git log --oneline --grep fixa'), ['fixa menyn']); assert.deepStrictEqual(ids('git log --oneline --grep=FIXA -i'), ['fixa menyn']);
+    assert.strictEqual(said('git log --oneline --author Annan'), '# (inget svar: ingen commit matchar)'); assert.strictEqual(ids('git log --oneline --author Du').length, 6);
+    assert.match(said('git log --grep "["'), /^fatal: command line, '\[': Invalid regular expression/);
+    // git log > fil skriver filen, och efter ett rör också
+    go('git log --oneline > ut.txt'); assert.match(S.fs.projekt['ut.txt'], /^\w{7} .*tre\n/); go('git branch >> ut.txt'); assert.match(S.fs.projekt['ut.txt'], /tre\n[^]*\n\* main$/);
+    go(`git log --oneline | ${ps ? 'Select-Object -First 1' : 'head -1'} > en.txt`); assert.match(S.fs.projekt['en.txt'], /tre$/); assert.match(go('git log > spel'), ps ? /is denied/ : /^bash: spel: Is a directory/);
+    // checkout <commit> -- fil och restore --source hämtar filen ur commiten
+    const was = WORLD.projekt['notes.txt'], st = () => said('git status --short');
+    S = w.ps(ps); S.fs.projekt['notes.txt'] = 'ny'; go('git commit -am ett'); go('git checkout HEAD~1 -- notes.txt'); assert.strictEqual(S.fs.projekt['notes.txt'], was); assert.strictEqual(st(), 'M  notes.txt');
+    assert.match(said('git checkout HEAD notes.txt'), /^Updated 1 path from [0-9a-f]{7}$/); assert.strictEqual(S.fs.projekt['notes.txt'], 'ny');
+    for (const c of ['--source HEAD~1', '--source=HEAD~1', '-s HEAD~1']) { S.fs.projekt['notes.txt'] = 'ny'; go(`git restore ${c} notes.txt`); assert.strictEqual(S.fs.projekt['notes.txt'], was, c); assert.strictEqual(st(), ' M notes.txt', c); }
+    assert.match(go('git restore --source nope notes.txt'), /^fatal: could not resolve 'nope'/); assert.match(go('git checkout nope -- notes.txt'), /^fatal: invalid reference: nope/);
+    assert.match(go('git checkout HEAD -- nope'), /^error: pathspec 'nope' did not match any file\(s\) known to git/); assert.match(go('git checkout HEAD -- ../x'), /outside repository/); assert.strictEqual(S.branch, 'main');
+    // switch -C och checkout -B flyttar grenen hit, --create är -c
+    S = w.ps(ps); assert.match(said('git switch -C ny'), /^Switched to a new branch 'ny'/); S.fs.projekt['notes.txt'] = 'ny'; go('git commit -am ett');
+    assert.match(go('git switch --create ny'), /^fatal: a branch named 'ny' already exists/); assert.match(said('git switch --create ny2'), /^Switched to a new branch 'ny2'/);
+    S.fs.projekt['todo.md'] = 'ny'; go('git commit -am tva'); assert.match(said('git switch -C ny'), /^Switched to and reset branch 'ny'/); assert.deepStrictEqual(ids('git log --oneline').slice(0, 2), ['tva', 'ett']);
+    assert.match(said('git switch -C ny'), /^Reset branch 'ny'/); assert.match(said('git checkout -B ny HEAD~1'), /^Reset branch 'ny'/); assert.deepStrictEqual(ids('git log --oneline')[0], 'ett'); assert.strictEqual(S.fs.projekt['todo.md'], WORLD.projekt['todo.md']);
+    go('git switch ny2'); assert.strictEqual(ids('git log --oneline')[0], 'tva', 'grenen man kom från är orörd');
+    // stash -u tar med otrackade filer, och skriver inte över en som finns när den kommer tillbaka
+    S = w.ps(ps); S.fs.projekt['notes.txt'] = 'ny'; S.fs.projekt['z.txt'] = 'z'; S.fs.projekt.mapp = {a: 'a'}; S.fs.projekt.node_modules = {b: 'b'};
+    go('git stash'); assert.ok('z.txt' in S.fs.projekt); go('git stash pop'); assert.match(said('git stash -u'), /^Saved working directory/); assert.ok(!('z.txt' in S.fs.projekt) && !('mapp' in S.fs.projekt) && 'node_modules' in S.fs.projekt); assert.strictEqual(S.fs.projekt['notes.txt'], was);
+    assert.doesNotMatch(said('git stash show'), /z\.txt/); assert.match(said('git stash show -u'), /z\.txt/);
+    S.fs.projekt['z.txt'] = 'annat'; assert.match(go('git stash pop'), /z\.txt already exists, no checkout\nerror: could not restore untracked files from stash[^]*The stash entry is kept/); assert.strictEqual(S.fs.projekt['z.txt'], 'annat'); assert.strictEqual(S.stash.length, 1);
+    go('git restore .'); delete S.fs.projekt['z.txt']; delete S.fs.projekt.mapp; assert.match(go('git stash pop'), /Dropped/); assert.strictEqual(S.fs.projekt['z.txt'], 'z'); assert.deepStrictEqual(S.fs.projekt.mapp, {a: 'a'}); assert.strictEqual(S.fs.projekt['notes.txt'], 'ny');
+    // git status i gits ordning, inte i den ordning filerna skapades
+    S = w.ps(ps); for (const f of ['ö.txt', 'b.txt', 'C.txt', 'a.txt']) S.fs.projekt[f] = 'x';
+    assert.deepStrictEqual(st().split('\n'), ['?? C.txt', '?? a.txt', '?? b.txt', '?? ö.txt']);
+    S.fs.projekt['todo.md'] = 'ny'; go('git add todo.md'); S.fs.projekt['notes.txt'] = 'ny'; S.fs.projekt.mapp = {a: 'a'}; assert.deepStrictEqual(st().split('\n').filter(l => !/\.txt$/.test(l) || /notes/.test(l)), [' M notes.txt', 'M  todo.md', '?? mapp/']);
+    // merge -m: texten är meddelandet, inte grenen
+    S = w.ps(ps); go('git switch -c g'); S.fs.projekt['g.txt'] = 'g'; go('git add g.txt', 'git commit -m g', 'git switch main'); assert.match(said('git merge --no-ff -m "slår ihop g" g'), /Merge made by/); assert.strictEqual(ids('git log --oneline')[0], 'slår ihop g');
+    assert.match(go('git merge -m'), /^error: switch `m' requires a value/); assert.doesNotMatch(go('firebase use'), /project use/);
+  }
+  { const b = shell(false);
+    for (const c of ['head -n -1 notes.txt', 'head --lines -1 notes.txt', 'head -n-1 notes.txt', 'cat notes.txt | head -n -1']) assert.strictEqual(b.out(c), WORLD.projekt['notes.txt'].split('\n').slice(0, -1).join('\n'), c);
+    for (const c of ['tail -n -1 notes.txt', 'cat notes.txt | tail -n -1', 'tail -1 notes.txt']) assert.strictEqual(b.out(c), WORLD.projekt['notes.txt'].split('\n').at(-1), c); }
 }
