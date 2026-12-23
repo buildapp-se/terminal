@@ -5168,13 +5168,14 @@ const MENUS = {
   Help: [['README', '', 'readme'], ['Kortkommandon', '', 'keys'], ['Svåra tecken', '~ | $', 'chars'], ['Förklara ett kommando', '?', 'explain'], 0, ['Rapportera problem', '', 'issue'], ['Om', '', 'about']],
 };
 const pop = $('#pop');
-function openMenu(btn) {
+function openMenu(btn, focus = false) {
   closeMenu();
   btn.setAttribute('aria-expanded', 'true');
   pop.innerHTML = MENUS[btn.dataset.menu].map(it => it ? `<button type="button" role="menuitem" data-item="${esc(it[2])}">${esc(it[0])}<kbd>${esc(it[1])}</kbd></button>` : '<hr>').join('');
   const r = btn.getBoundingClientRect();
   pop.style.left = r.left + 'px'; pop.style.top = r.bottom + 2 + 'px';
   pop.hidden = false;
+  if (focus) pop.querySelector('button')?.focus();
 }
 function closeMenu() {
   pop.hidden = true;
@@ -5182,7 +5183,7 @@ function closeMenu() {
 }
 document.addEventListener('click', e => {
   const t = /** @type {Element} */ (e.target), m = t.closest('[data-menu]'), it = t.closest('[data-item]'), d = t.closest('[data-do]');
-  if (m) return m.getAttribute('aria-expanded') === 'true' ? closeMenu() : openMenu(m);
+  if (m) return m.getAttribute('aria-expanded') === 'true' ? closeMenu() : openMenu(m, !e.detail); // detail 0: Enter eller mellanslag, inte mus
   closeMenu();
   const act = it?.getAttribute('data-item') ?? d?.getAttribute('data-do');
   if (!act) return;
@@ -5198,6 +5199,19 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!pop.hidden) { closeMenu(); cmd.focus(); }
   document.documentElement.classList.remove('zen');
+});
+
+// Menyraden med tangentbord, som i VS Code: pilarna går mellan raderna och menyerna. Listan ligger sist i sidan, så Tab hittade inte dit.
+document.addEventListener('keydown', e => {
+  const t = /** @type {HTMLElement} */ (e.target), bar = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-menu]'))], inPop = pop.contains(t);
+  if (!inPop && !t.matches?.('[data-menu]')) return;
+  const at = inPop ? bar.findIndex(b => b.getAttribute('aria-expanded') === 'true') : bar.indexOf(t), items = [...pop.querySelectorAll('button')], i = items.indexOf(/** @type {any} */ (t)), k = e.key;
+  if (k === 'Tab' && !pop.hidden) { bar[at].focus(); return closeMenu(); } // webbläsaren flyttar sedan vidare från menyknappen
+  if (k === 'ArrowLeft' || k === 'ArrowRight') { const next = bar[(at + (k === 'ArrowLeft' ? -1 : 1) + bar.length) % bar.length]; pop.hidden ? next.focus() : openMenu(next, true); }
+  else if (!inPop && k === 'ArrowDown') openMenu(t, true);
+  else if (inPop && /^(ArrowDown|ArrowUp|Home|End)$/.test(k)) items.at(k === 'Home' ? 0 : k === 'End' ? -1 : (i + (k === 'ArrowUp' ? -1 : 1)) % items.length)?.focus();
+  else return;
+  e.preventDefault();
 });
 
 const typing = e => !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete');

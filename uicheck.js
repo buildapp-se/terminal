@@ -19,6 +19,17 @@ const CHECKS = [
     assert.strictEqual(await p.evaluate(() => mode), 'over'); assert.strictEqual(await p.evaluate(() => $('#shared').textContent), '', 'd i kommandot delar inte');
     await p.waitForTimeout(900); await p.keyboard.press('Enter'); assert.strictEqual(await p.evaluate(() => mode), 'play', 'efter en paus startar Enter');
   }],
+  ['menyraden går att använda med tangentbord', async (p, {wide}) => {
+    if (!wide) return; // menyraden finns bara på dator
+    const at = () => p.evaluate(() => document.activeElement.firstChild?.textContent ?? document.activeElement.id);
+    await p.focus('[data-menu=File]'); await p.keyboard.press('Enter'); assert.strictEqual(await at(), 'Ny runda');
+    await p.keyboard.press('ArrowUp'); assert.strictEqual(await at(), 'Avsluta'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'Ny runda');
+    await p.keyboard.press('ArrowLeft'); assert.strictEqual(await at(), 'README'); await p.keyboard.press('End'); assert.strictEqual(await at(), 'Om');
+    await p.keyboard.press('Tab'); assert.ok(await p.evaluate(() => $('#pop').hidden)); assert.strictEqual(await p.evaluate(() => document.activeElement.className), 'cmdcenter');
+    await p.focus('[data-menu=Help]'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+    assert.match(await p.innerText('#screen'), /# kortkommandon/); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'cmd');
+    await p.click('[data-menu=File]'); assert.strictEqual(await at(), 'File', 'med mus markeras ingen rad');
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];
