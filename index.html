@@ -109,7 +109,8 @@ body:not(.play) .mob .pz{display:none} /* smal skärm saknar Esc och aktivitetsf
 
 .term{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 20px 6px;font:14px/1.4 var(--mono);cursor:text}
 .well{position:relative;flex:1;min-height:120px;overflow:hidden}
-.log{flex:none;height:9.8em;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;white-space:pre-wrap;word-break:break-word}
+.log{flex:none;height:9.8em;display:flex;flex-direction:column;overflow:hidden auto;scrollbar-width:thin;scrollbar-gutter:stable;white-space:pre-wrap;word-break:break-word}
+.log>:first-child{margin-top:auto} /* få rader ligger nederst; justify-content:flex-end går inte att bläddra i */
 .prompt{flex:none;display:flex;flex-wrap:wrap;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;min-height:1lh} /* en rad redan innan skriptet fyllt prompten: annars hoppar loggen upp */
 .u{color:var(--green);font-weight:700}.p{color:var(--blue);font-weight:700}
 .agent{color:#D97757;font-weight:700}
@@ -288,7 +289,7 @@ kbd{font:inherit;color:var(--yellow)}
         </div>
         <div class="term" id="term">
           <div class="well" id="well"><div class="screen" id="screen"></div></div>
-          <div class="log" id="log" aria-live="polite"></div>
+          <div class="log" id="log" role="log" aria-live="polite" aria-label="Utskrift i terminalen" tabindex="0"></div>
           <div class="prompt"><span id="ps1"></span><span class="cmdbox"><span id="mirror"></span><span class="sr" id="found" role="status"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Skriv kommando"></span></div>
           <div class="bubble" id="bubble" role="status" hidden></div><button type="button" class="pet" id="pet"></button>
         </div>
@@ -2659,9 +2660,14 @@ function out(text, cls = '') {
     const d = document.createElement('div');
     d.className = 'line ' + cls;
     d.textContent = line;
-    log.append(d);
+    put(d);
   }
-  while (log.children.length > 60) log.firstChild.remove();
+}
+// Sist i loggen. Den som har bläddrat upp för att läsa får ligga kvar, ett nytt kommando (follow) hoppar till slutet
+function put(d, follow = log.scrollHeight - log.scrollTop - log.clientHeight < 4) {
+  log.append(d);
+  while (log.children.length > 500) log.firstChild.remove();
+  if (follow) log.scrollTop = log.scrollHeight;
 }
 
 function echo(raw, bad, extra = '', cwd = S?.cwd) {
@@ -2669,7 +2675,7 @@ function echo(raw, bad, extra = '', cwd = S?.cwd) {
   d.className = 'line' + (bad.size ? ' bad' : '');
   const words = lineParts(raw).map(w => (bad.has(w.replace(/^['"]|['"]$/g, '')) ? `<span class="err">${esc(w)}</span>` : esc(w)));
   d.innerHTML = promptHTML(S?.ps ?? isPS(), cwd) + words.join('') + extra;
-  log.append(d);
+  put(d, true);
 }
 
 // Hittar blocket som ett kommando löser: fallande före landade, lägst först
@@ -4676,6 +4682,7 @@ function resized() {
   ch.textContent = 'x'.repeat(20); ch.style.cssText = 'position:absolute;visibility:hidden'; log.append(ch); // loggen är flex: utan absolute sträcks spannet över hela bredden och COLS blev 20
   COLS = Math.floor(log.clientWidth / (ch.getBoundingClientRect().width / 20 || 8.4)) || 120; // tecken per rad, för PowerShell-tabellen
   ch.remove();
+  log.scrollTop = log.scrollHeight; // ny bredd bryter raderna om
   sash.setAttribute('aria-valuenow', editor.offsetHeight);
   if (editor.style.height && editor.offsetHeight > $('.work').clientHeight - 340) editor.style.height = Math.max(35, $('.work').clientHeight - 340) + 'px';
   if (!S) return;
@@ -4938,7 +4945,7 @@ function agentSay(raw) {
   }
   const line = document.createElement('div');
   line.className = 'line dim';
-  log.append(line);
+  put(line, true);
   const t0 = performance.now(), word = A.spin[Math.floor(Math.random() * A.spin.length)];
   const tick = () => { line.textContent = `✻ ${word}… (${Math.floor((performance.now() - t0) / 1000)} s · esc för att avbryta)`; };
   tick();
@@ -5078,6 +5085,7 @@ const DO = {
 Enter       kör kommandot
 ↑ ↓         förra och nästa kommando
 Ctrl+R      sök bakåt i historiken, igen för en äldre träff, Enter kör
+PgUp PgDn   bläddra i utskriften
 Ctrl+A, Ctrl+E  början och slutet av raden (bash)
 Ctrl+U      töm raden till vänster om markören (bash)
 Esc         pausa och fortsätt, Ctrl+C i pausen avslutar
@@ -5272,6 +5280,7 @@ cmd.addEventListener('keydown', e => {
   } else if (e.ctrlKey && k === 'c' && !cmd.value.slice(cmd.selectionStart, cmd.selectionEnd)) {
     e.preventDefault(); echo(cmd.value, new Set(), '^C'); cmd.value = '';
   } else if (e.ctrlKey && k === 'l') { e.preventDefault(); log.replaceChildren(); }
+  else if (k === 'PageUp' || k === 'PageDown') { e.preventDefault(); return void (log.scrollTop += (k === 'PageUp' ? -1 : 1) * log.clientHeight * .8); }
   else if (k === 'Tab' && !e.shiftKey) { e.preventDefault(); tab(); } // Shift+Tab lämnar raden, annars når tangentbordet aldrig knapparna (läge, paket, menyerna)
   else return;
   sync();

@@ -1,0 +1,31 @@
+// Spelar sidan som en användare i 393 och 1280 px, båda skalen, och kontrollerar det terminal.test.js inte ser (layout, fokus, tangenter).
+// node uicheck.js [url], standard http://localhost:8766/
+const {chromium} = require('C:/dev/abf-fackligastudier/node_modules/playwright');
+const assert = require('assert'), url = process.argv[2] || 'http://localhost:8766/';
+/** @type {[string, (p: any, x: any) => Promise<void>][]} */
+const CHECKS = [
+  ['långa svar går att bläddra i, och ett nytt kommando hoppar till slutet', async (p, {cmd, wide}) => {
+    const top = () => p.evaluate(() => { const l = $('#log'), r = l.getBoundingClientRect(), e = [...l.children].find(x => x.textContent.startsWith('usage: git')).getBoundingClientRect(); return e.top >= r.top - 1 && e.bottom <= r.bottom + 1; });
+    const end = () => p.evaluate(() => { const l = $('#log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 4; });
+    await cmd('git --help'); assert.ok(await end(), 'slutet syns först'); assert.ok(!await top());
+    if (wide) for (let i = 0; i < 12; i++) await p.keyboard.press('PageUp'); else await p.evaluate(() => { $('#log').scrollTop = 0; });
+    assert.ok(await p.evaluate(() => $('#log').scrollTop === 0), 'överst'); assert.ok(await p.evaluate(() => $('#log').scrollHeight > 500));
+    await p.evaluate(() => out('# landade')); assert.ok(!await end(), 'en ny rad rycker inte undan texten');
+    await cmd('git status'); assert.ok(await end(), 'nytt kommando följer med ner');
+  }],
+];
+(async () => {
+  const b = await chromium.launch(), bad = [];
+  for (const sh of ['bash', 'ps']) for (const w of [393, 1280]) for (const [name, fn] of CHECKS) {
+    const wide = w > 700, c = await b.newContext({viewport: {width: w, height: wide ? 800 : 851}, hasTouch: !wide, isMobile: !wide}), p = await c.newPage(), errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    await p.addInitScript(s => { localStorage.setItem('term-shell', JSON.stringify(s)); localStorage.setItem('term-sound', 'false'); }, sh);
+    await p.goto(url); await p.waitForFunction(() => document.activeElement?.id === 'cmd');
+    try { await fn(p, {sh, wide, cmd: async s => { await p.fill('#cmd', s); await p.press('#cmd', 'Enter'); }}); assert.deepStrictEqual(errs, []); }
+    catch (e) { bad.push(`${sh} ${w} ${name}: ${e.message.split('\n')[0]}`); }
+    await c.close();
+  }
+  await b.close();
+  console.log(bad.length ? `FAIL ${bad.length}:\n${bad.join('\n')}` : `PASS ${CHECKS.length} kontroller, båda skalen, 393 och 1280 px`);
+  process.exit(bad.length ? 1 : 0);
+})();
