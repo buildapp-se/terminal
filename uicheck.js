@@ -35,6 +35,14 @@ const CHECKS = [
     for (const k of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp']) { await p.keyboard.press(k); assert.ok(await seen('[data-pack][aria-pressed=true]'), k); }
     await p.keyboard.press('ArrowRight'); assert.ok(await seen('#lv'), 'nivån');
   }],
+  ['Enter och Esc fungerar fast fokus har lämnat kommandoraden', async (p, {cmd}) => {
+    const m = () => p.evaluate(() => mode), blur = () => p.evaluate(() => /** @type {any} */ (document.activeElement).blur());
+    await cmd('start'); await p.fill('#cmd', 'cd ..'); await blur(); await p.keyboard.press('Enter');
+    assert.strictEqual(await p.inputValue('#cmd'), ''); assert.strictEqual(await p.evaluate(() => S.cwd.length), 0, 'raden kördes');
+    await blur(); await p.keyboard.press('Escape'); assert.strictEqual(await m(), 'pause');
+    await p.focus('[data-act=resume]'); await p.keyboard.press('Escape'); assert.strictEqual(await m(), 'play');
+    await p.focus('#sound'); await p.keyboard.press('Enter'); assert.strictEqual(await m(), 'play', 'Enter på en knapp är knappens');
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];

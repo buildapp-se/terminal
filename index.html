@@ -3765,6 +3765,14 @@ cmd.addEventListener('focus', () => { term.classList.remove('blur'); sync(); });
 cmd.addEventListener('blur', () => term.classList.add('blur'));
 term.addEventListener('click', e => { if (!/** @type {Element} */ (e.target).closest('button, input') && !getSelection()?.toString()) cmd.focus(); });
 document.addEventListener('keydown', e => { const t = /** @type {Element} */ (e.target); if (document.activeElement !== cmd && !t.closest?.('input, textarea') && !(e.key === ' ' && t.closest?.('button')) && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) cmd.focus(); }); // Ctrl+C ska kopiera markeringen, inte flytta fokus
+// Esc pausar och fortsätter var fokus än ligger, och Enter kör raden efter ett klick på en tom yta (förut hände ingenting förrän man klickat i terminalen)
+document.addEventListener('keydown', e => {
+  const t = /** @type {Element} */ (e.target), k = e.key;
+  if (t === cmd || mode === 'crash' || !pop.hidden || t.closest?.('input, textarea, .side') || !(k === 'Escape' || (k === 'Enter' && (t === document.body || t === log)))) return;
+  e.preventDefault();
+  cmd.focus();
+  cmd.dispatchEvent(new KeyboardEvent('keydown', {key: k, cancelable: true}));
+});
 
 screen.addEventListener('click', e => {
   const t = e.target.closest('button');
