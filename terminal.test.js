@@ -979,6 +979,12 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   S = w.ps(false);
   assert.match(go('wget'), /^wget: missing URL/); assert.match(go('wget example.com'), /http:\/\/example\.com\nResolving example\.com\.\.\.[^]*Saving to: 'index\.html'/);
   assert.match(go('wget https://example.com/a/data.json'), /Saving to: 'data\.json'/);
+  // [ utan ] är vanlig text (bash 5.3), ett filnamn med [ går att använda, [ab] och [!ab] är klasser
+  S = w.ps(false); for (const [f, v] of [['a1', ''], ['b1', ''], ['c1', ''], ['x[1', '']]) S.fs.projekt[f] = v;
+  assert.match(go('ls ['), /ls: cannot access '\[': No such file or directory/); assert.match(go('cat foo['), /cat: 'foo\[': No such file or directory|cat: foo\[: No such file or directory/);
+  assert.strictEqual(go('echo [x').split('\n')[0], '[x'); assert.strictEqual(go('echo x[*').split('\n')[0], 'x[1');
+  assert.strictEqual(go('echo [ab]1').split('\n')[0], 'a1 b1'); assert.strictEqual(go('echo [!ab]1').split('\n')[0], 'c1'); assert.strictEqual(go('echo [z-a]1').split('\n')[0], '[z-a]1');
+  S = w.ps(true); assert.doesNotMatch(go('ls ['), /regular expression/);
   // git clone: värdet efter --depth och -b är inte adressen (mappen hette https://github.com/a/b)
   for (const [c, d] of [['--depth 1 https://github.com/a/b', 'b'], ['-b dev https://github.com/a/c.git', 'c'], ['https://github.com/a/b.git --depth 1 egen', 'egen']]) { assert.match(go('git clone ' + c), new RegExp(`^Cloning into '${d}'`), c); assert.ok(isDir(d), c); }
 }

@@ -1524,7 +1524,11 @@ function expand(t, cwd, ps, env) {
 // Jokertecken i sista ledet av en sökväg: *.txt, spel/*.py. Dolda namn bara när mönstret själv börjar med punkt.
 const isGlob = t => /[*?[]/.test(t);
 const isFlag = t => /^-(-?[A-Za-z?]|\d)/.test(t);
-const globRe = (p, i) => new RegExp('^' + p.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', i ? 'i' : '');
+// [ab] och [!ab] är klasser, ett [ utan ] är vanlig text (bash). En omöjlig klass som [z-a] träffar bara sig själv.
+const globRe = (p, i) => {
+  const lit = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = p.replace(/\[([!^]?)([^\]]+)\]|[^]/g, (m, not, set) => (set ? `[${not && '^'}${set.replace(/[\\[^]/g, '\\$&')}]` : m === '*' ? '.*' : m === '?' ? '.' : lit(m)));
+  try { return new RegExp(`^${re}$`, i ? 'i' : ''); } catch { return new RegExp(`^${lit(p)}$`, i ? 'i' : ''); }
+};
 function glob(fs, cwd, pat, ps) {
   const k = Math.max(pat.lastIndexOf('/'), pat.lastIndexOf('\\')), dir = pat.slice(0, k + 1), last = pat.slice(k + 1), re = globRe(last, ps);
   const node = look(fs, resolve(cwd, dir || '.'), ps).node;
