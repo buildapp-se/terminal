@@ -808,7 +808,7 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
   const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
     html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
-    + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }};');
+    + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }, save(f, v) { edFile = f; editing = {tab: "file", text: ""}; saveEdit(v); }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
   const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);
   let S = w.ps(false);
@@ -979,6 +979,26 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   S = w.ps(false);
   assert.match(go('wget'), /^wget: missing URL/); assert.match(go('wget example.com'), /http:\/\/example\.com\nResolving example\.com\.\.\.[^]*Saving to: 'index\.html'/);
   assert.match(go('wget https://example.com/a/data.json'), /Saving to: 'data\.json'/);
+  // En mapp skrivs aldrig över av en fil eller tvärtom, och cp av en mapp till en likadan slår ihop dem (avläst i GNU coreutils 8.32 och PowerShell 5.1)
+  for (const [ps, c, re, left] of /** @type {[boolean, string, RegExp, string[]][]} */ ([
+    [false, 'cat notes.txt | tee spel', /^tee: spel: Is a directory/, ['spel/', 'notes.txt']], [false, 'cat notes.txt | tee ~', /^tee: ~: Is a directory|^tee: \/home\/du: Is a directory/, ['spel/']],
+    [false, 'mv spel notes.txt', /^mv: cannot overwrite non-directory 'notes\.txt' with directory 'spel'/, ['spel/', 'notes.txt']], [false, 'cp -r spel notes.txt', /^cp: cannot overwrite non-directory 'notes\.txt' with directory 'spel'/, ['notes.txt']],
+    [false, 'mv notes.txt notes.txt', /^mv: 'notes\.txt' and 'notes\.txt' are the same file/, ['notes.txt']], [false, 'cp notes.txt .', /^cp: 'notes\.txt' and '\.\/notes\.txt' are the same file/, ['notes.txt']],
+    [true, 'Get-Content notes.txt | Out-File spel', /^Out-File : Access to the path 'C:\\Users\\du\\projekt\\spel' is denied\./, ['spel/']], [true, 'Get-Content notes.txt | Set-Content spel', /^Set-Content : Access to the path/, ['spel/']],
+    [true, 'Copy-Item spel notes.txt -Recurse', /^Copy-Item : Container cannot be copied onto existing leaf item\./, ['notes.txt']], [true, 'Move-Item spel notes.txt -Force', /^Move-Item : Cannot create a file when that file already exists\./, ['spel/', 'notes.txt']],
+    [true, 'Copy-Item notes.txt notes.txt', /^Copy-Item : Cannot overwrite the item C:\\Users\\du\\projekt\\notes\.txt with itself\./, ['notes.txt']]])) {
+    S = w.ps(ps); assert.match(go(c), re, c);
+    for (const f of left) assert.strictEqual(isDir(f.replace('/', '')), f.endsWith('/'), `${c}: ${f}`);
+    assert.ok(!Object.hasOwn(S.fs, 'undefined'), c);
+  }
+  S = w.ps(true); go('Get-Content todo.md | Set-Content NOTES.TXT'); assert.strictEqual(S.fs.projekt['notes.txt'], S.fs.projekt['todo.md'], 'samma fil oavsett skiftläge'); assert.ok(!('NOTES.TXT' in S.fs.projekt));
+  S = w.ps(false); go('mkdir q', 'mkdir q/notes.txt'); assert.match(go('cp notes.txt q'), /^cp: cannot overwrite directory 'q\/notes\.txt' with non-directory/); assert.match(go('mv notes.txt q'), /^mv: cannot overwrite directory/);
+  go('mkdir q/spel', 'touch q/spel/egen.txt'); assert.match(go('mv spel q'), /^mv: cannot move 'spel' to 'q\/spel': Directory not empty/);
+  go('cp -r spel q'); assert.deepStrictEqual(Object.keys(S.fs.projekt.q.spel).sort(), ['egen.txt', 'highscore.txt', 'spel.py']);
+  go('mkdir q/musik'); go('mv musik q'); assert.ok(!('musik' in S.fs.projekt) && 'lista.txt' in S.fs.projekt.q.musik, 'en tom mapp får ersättas');
+  S = w.ps(true); go('Move-Item notes.txt TODO.MD -Force'); assert.ok(!('TODO.MD' in S.fs.projekt) && /mjölk/.test(S.fs.projekt['todo.md']), 'filen byter inte skiftläge');
+  // Spara i editorn när filen hunnit bli en mapp
+  S = w.ps(false); w.save('projekt/notes.txt', 'ny'); assert.strictEqual(S.fs.projekt['notes.txt'], 'ny'); go('rm notes.txt', 'mkdir -p notes.txt/kvar'); w.save('projekt/notes.txt', 'nyare'); assert.deepStrictEqual(S.fs.projekt['notes.txt'], {kvar: {}});
   // [ utan ] är vanlig text (bash 5.3), ett filnamn med [ går att använda, [ab] och [!ab] är klasser
   S = w.ps(false); for (const [f, v] of [['a1', ''], ['b1', ''], ['c1', ''], ['x[1', '']]) S.fs.projekt[f] = v;
   assert.match(go('ls ['), /ls: cannot access '\[': No such file or directory/); assert.match(go('cat foo['), /cat: 'foo\[': No such file or directory|cat: foo\[: No such file or directory/);

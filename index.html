@@ -1910,9 +1910,18 @@ The item at ${full(a0)} has children and the Recurse parameter was not specified
       if (look(fs, dest, ps).node !== undefined && (op === 'ren' || (ps && op === 'mv' && !has('-force')))) fail('', 'Cannot create a file when that file already exists.');
       const p = look(fs, dest.slice(0, -1), ps).node;
       if (typeof p !== 'object') fail(op === 'mv' ? `mv: cannot move '${a0}' to '${a1}': No such file or directory` : `cp: cannot create regular file '${a1}': No such file or directory`, `Could not find a part of the path '${where(dest, true)}'.`);
+      // En mapp och en fil skriver aldrig över varandra, och inget skriver över sig självt
+      const old = look(fs, dest, ps), shown = dest.length > at(a1).length ? `${a1.replace(/\/$/, '')}/${real.at(-1)}` : a1, dirs = [node, old.node].map(x => typeof x === 'object');
+      if (old.node !== undefined && op !== 'ren') {
+        if (old.real.join('/') === real.join('/')) fail(`${op}: '${a0}' and '${shown}' are the same file`, `Cannot overwrite the item ${where(real, true)} with itself.`);
+        if (dirs[0] !== dirs[1]) fail(`${op}: cannot overwrite ${dirs[0] ? `non-directory '${shown}' with directory '${a0}'` : `directory '${shown}' with non-directory`}`,
+          op === 'mv' ? 'Cannot create a file when that file already exists.' : dirs[0] ? 'Container cannot be copied onto existing leaf item.' : `The target file "${where(dest, true)}" is a directory, not a file.`);
+        if (op === 'mv' && dirs[0] && (ps || Object.keys(old.node).length)) fail(`mv: cannot move '${a0}' to '${shown}': Directory not empty`, 'Cannot create a file when that file already exists.');
+      }
       const copy = op !== 'cp' ? node : ps && typeof node === 'object' && !has('-recurse') ? {} : structuredClone(node);
       if (op !== 'cp') del(real);
-      own(p, dest.at(-1), copy);
+      const lay = (d, k, v) => { if (typeof v === 'object' && Object.hasOwn(d, k) && typeof d[k] === 'object') for (const [n, x] of Object.entries(v)) lay(d[k], n, x); else own(d, k, v); }; // cp av en mapp till en som finns slår ihop dem
+      lay(p, old.real.at(-1), copy);
       return {cwd: alive(), out: []};
     }
     case 'du': {
@@ -2147,10 +2156,11 @@ function piped(fs, cwd, key, ps, env = {}) {
     else if (f === 'measure-object') lines = table([['Count', lines.length], ['Average', ''], ['Sum', ''], ['Maximum', ''], ['Minimum', ''], ['Property', '']]);
     else if ((f === 'out-file' || f === 'set-content' || f === 'add-content' || f === 'tee') && word) {
       // | Out-File fil och | tee fil skriver raderna i filen. tee skickar dem också vidare till skärmen.
-      const to = resolve(cwd, word), dir = look(fs, to.slice(0, -1), ps).node, old = look(fs, to, ps).node;
-      if (typeof dir !== 'object') throw new Error(ps ? `${f} : Could not find a part of the path '${where(to, true)}'.` : `tee: ${word}: No such file or directory`);
+      const to = resolve(cwd, word), dir = look(fs, to.slice(0, -1), ps).node, {node: old, real} = look(fs, to, ps), cmdlet = PSCMD[PSOP[f]] ?? f;
+      if (typeof old === 'object') throw new Error(ps ? `${cmdlet} : Access to the path '${where(to, true)}' is denied.` : `tee: ${word}: Is a directory`);
+      if (typeof dir !== 'object') throw new Error(ps ? `${cmdlet} : Could not find a part of the path '${where(to, true)}'.` : `tee: ${word}: No such file or directory`);
       const text = lines.join('\n');
-      own(dir, to.at(-1), (f === 'add-content' || fl.includes('-append') || fl.includes('-a')) && typeof old === 'string' ? old + '\n' + text : text);
+      own(dir, real.at(-1), (f === 'add-content' || fl.includes('-append') || fl.includes('-a')) && typeof old === 'string' ? old + '\n' + text : text);
       if (f !== 'tee') lines = [];
     }
     else return null;
@@ -4546,6 +4556,7 @@ function saveEdit(v) {
     if (!S) return say('# Starta en runda först, då finns filerna på riktigt och sparas.');
     const p = edFile.split('/'), dir = look(S.fs, p.slice(0, -1), S.ps).node;
     if (typeof dir !== 'object') { stopEdit(); return say('# Mappen finns inte längre. Någon körde rm.'); }
+    if (typeof look(S.fs, p, S.ps).node === 'object') { stopEdit(); return say(`# ${edFile} är en mapp nu, så ändringen sparades inte.`); }
     own(dir, p.at(-1), v);
   }
   stopEdit();
