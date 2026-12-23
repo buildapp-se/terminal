@@ -67,6 +67,14 @@ const CHECKS = [
     const over = await p.evaluate(() => [...document.querySelectorAll('#screen .opts')].filter(o => [...o.children].some(c => c.getBoundingClientRect().bottom > (o.nextElementSibling?.getBoundingClientRect().top ?? Infinity) + 1)).map(o => o.textContent));
     assert.deepStrictEqual(over, []);
   }],
+  ['menyraden får plats på en rad från 701 px (telefon på tvären, delad skärm)', async (p, {wide}) => {
+    if (!wide) return;
+    for (const width of [701, 760, 851, 1000]) {
+      await p.setViewportSize({width, height: 400});
+      const [rows, right] = await p.evaluate(() => [new Set([...document.querySelectorAll('[data-menu]')].map(b => b.getBoundingClientRect().top)).size, $('.winctl').getBoundingClientRect().right]);
+      assert.strictEqual(rows, 1, `${width} px`); assert.ok(right <= width, `knapparna ryms i ${width} px`);
+    }
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];
