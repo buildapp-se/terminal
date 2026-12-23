@@ -83,6 +83,38 @@ const CHECKS = [
     for (const [d, c] of (await p.evaluate(() => Q.qs[Q.i].order)).entries()) await cmd(`${c + 1}${'abcd'[d]}`);
     assert.ok(await seen(), 'para ihop');
   }],
+  ['rundan räknar rätt: landat block, tio i rad, clear, brunnen full, topplistan', async p => {
+    const r = await p.evaluate(() => {
+      const old = [...Array(10)].map((_, i) => ({s: 100 * (i + 1), l: 1, c: 1, p: 'git', sh: 'bash', d: '2026-12-01'})), o = {};
+      localStorage.setItem('term-highscores', JSON.stringify(old));
+      prefs.pack = 'git'; prefs.level = 1; start(); S.spawnIn = 1e9;
+      const put = (y = 50) => { release({...fill(TASKS.find(t => t[2] === 'Se vilka filer som ändrats sedan senaste commit'), a => a[0], S.ps), then: []}, 0); const b = S.blocks.at(-1); b.y = y; return b; }, solve = b => run(b.steps[b.step][0].raw);
+      solve(put(0)); o.top = S.score; // högst upp: dubbla poängen
+      const low = put(S.H - 1); tick(.05); o.landed = low.landed; o.streak = S.streak; const before = S.score; solve(low); o.half = S.score - before;
+      S.streak = 9; S.cleared = 0; solve(put(0)); o.charges = S.charges;
+      put(); put(); run('clear'); o.cleared = S.blocks.length; o.left = S.charges; put(); run('clear'); o.none = S.blocks.length;
+      S.blocks.slice().forEach(remove); S.score = 555; const b = put(0); b.y = -5; S.H = b.h - 10; tick(.05); o.mode = mode;
+      const hs = JSON.parse(localStorage.getItem('term-highscores')); o.hs = hs.map(x => x.s); o.entry = hs.find(x => x.s === 555); o.shell = S.ps ? 'ps' : 'bash';
+      return o;
+    });
+    assert.strictEqual(r.top, 20); assert.deepStrictEqual([r.landed, r.streak, r.half], [true, 0, 5]);
+    assert.deepStrictEqual([r.charges, r.cleared, r.left, r.none], [1, 0, 0, 1], 'clear utan laddning tömmer bara loggen');
+    assert.strictEqual(r.mode, 'over'); assert.deepStrictEqual(r.hs, [1000, 900, 800, 700, 600, 555, 500, 400, 300, 200]); assert.deepStrictEqual([r.entry.p, r.entry.sh, r.entry.l], ['git', r.shell, 1]);
+    assert.match(await p.innerText('#screen'), /Plats 6 på din topplista/);
+  }],
+  ['quizets bästa resultat sparas bara när det är bättre', async (p, {sh}) => {
+    const play = n => p.evaluate(n => { prefs.pack = 'git'; quiz(); Q.right = n; Q.i = Q.qs.length; quizEnd(); return JSON.parse(localStorage.getItem('term-quiz') ?? '{}'); }, n);
+    const key = `git-${sh}`; assert.deepStrictEqual(await play(0), {}); assert.strictEqual((await play(5))[key].r, 5); assert.strictEqual((await play(3))[key].r, 5); assert.strictEqual((await play(9))[key].r, 9);
+    await p.keyboard.press('Escape'); await p.reload(); await p.evaluate(() => setKind('quiz')); assert.match(await p.innerText('[data-pack=git]'), /bäst 9 av/);
+  }],
+  ['kraschen sitter kvar efter omladdning, fel steg börjar om och rätt steg lagar datorn', async (p, {sh, cmd}) => {
+    await cmd('start'); await cmd(sh === 'ps' ? 'format c:' : 'rm -rf / --no-preserve-root'); await p.reload(); await p.waitForSelector('#crashin');
+    const say = async s => { await p.fill('#crashin', s); await p.press('#crashin', 'Enter'); }, step = () => p.evaluate(() => JSON.parse(localStorage.getItem('term-crash'))?.step);
+    await say('boot usb'); await say('select disk 0'); assert.strictEqual(await step(), 2); await say('select disk 1'); assert.strictEqual(await step(), 0);
+    for (const s of ['boot usb', 'select disk 0', 'create partition primary', sh === 'ps' ? 'New-LocalUser du' : 'useradd du']) await say(s);
+    assert.strictEqual(await p.evaluate(() => localStorage.getItem('term-crash')), null); await p.waitForSelector('.crash', {state: 'detached', timeout: 5000});
+    assert.deepStrictEqual(await p.evaluate(() => [mode, document.activeElement.id]), ['menu', 'cmd']);
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];
