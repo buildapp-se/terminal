@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -763,6 +763,30 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
   assert.strictEqual(ignoreRule(gi, 'a/rot.txt'), null);
 }
 
+// ---------- ledtråd, ? i sökrutan och Ctrl+R ----------
+{
+  assert.deepStrictEqual(['git switch dark-mode', 'git -C x push', 'npx wrangler deploy', 'ls -a'].map(r => nameOf(r, false)), ['git switch', 'git', 'npx wrangler', 'ls']);
+  assert.strictEqual(nameOf('Set-Location musik', true), 'Set-Location');
+
+  const ex = (raw, ps = false) => { const r = explainLine(raw, ps); return {...r, d: Object.fromEntries(r.list)}; };
+  let r = ex('$ rm -rf node_modules && npm install 2>&1', true);
+  assert.strictEqual(r.ps, false, '&& läses som bash även när du kör PowerShell');
+  assert.match(r.d['-rf'], /^recursive.*force/); assert.strictEqual(r.d.node_modules, null); assert.match(r.d['2>&1'], /samma väg/);
+  assert.strictEqual(r.risk.rule, 'core.filesystem:rm-rf-general');
+  // inget gissas: spelets egna mappnamn, kommandonamn som argument och flaggor lånade från git -C
+  assert.strictEqual(ex('docker run server').d.server, null); assert.strictEqual(ex('echo rm').d.rm, null);
+  assert.doesNotMatch(ex('git switch -C x').d['-C'], /mappen/); assert.strictEqual(ex('constructor toString').miss, 2);
+  assert.strictEqual(ex('gh issue close 8').d['8'], null); assert.match(ex('gh pr merge 8').d['8'], /pull requesten/);
+  r = ex('gci -rec -fo'); assert.ok(r.ps); assert.match(r.d.gci, /alias för Get-ChildItem/); assert.match(r.d['-rec'], /undermappar/);
+  assert.match(ex('ssh-keygen -t ed25519', true).d['-t'], /type/); assert.match(ex('PORT=3000 node x').d['PORT=3000'], /bara för kommandot efter/);
+  assert.strictEqual(ex('! gh auth login').line, 'gh auth login'); assert.strictEqual(ex('PS C:\\x> ls').line, 'ls'); assert.strictEqual(ex('$HOME').line, '$HOME');
+  assert.throws(() => explainLine('echo "hej', false));
+
+  const H = ['git log', 'ls', 'Git diff', 'git log'];
+  assert.strictEqual(findBack(H, 'git', 3, false), 3); assert.strictEqual(findBack(H, 'git', 2, false, 'git log'), -1, 'samma rad en gång till hoppas över');
+  assert.strictEqual(findBack(H, 'git', 2, true, 'git log'), 2); assert.strictEqual(findBack(H, 'x', 3, false), -1); assert.strictEqual(findBack([], 'x', -1, false), -1);
+}
+
 // ---------- världen utanför den rena delen (OUT, sample, gitWorld, changes, petTip) ----------
 // Hela sidans skript körs mot en DOM-attrapp som svarar på allt, så att spelets egna funktioner testas utan webbläsare.
 {
@@ -770,7 +794,7 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
   /** @type {any} */
   const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
   const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
-    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
+    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
     + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = [b]; run(raw); mode = "menu"; return lines; }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
   const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);
@@ -896,6 +920,11 @@ assert.strictEqual(similar('a'.repeat(120) + 'b'.repeat(10) + '\nk1\nk2\nk3\n', 
     git('git clone https://github.com/octocat/budget.git'); S.cwd = ['projekt', 'budget']; git('git reset --hard'); git('git switch dark-mode');
     assert.ok('README.md' in S.fs.projekt.budget); assert.ok('.git' in S.fs.projekt.budget);
   }
+
+  // Ledtråd: halva poängen för ett fallande block, samma som förut för ett landat, noll med hjälpkortet
+  S = w.ps(false); S.H = 100;
+  const blk = o => ({steps: [1], y: 0, ...o});
+  assert.deepStrictEqual([{}, {hinted: true}, {hinted: true, landed: true}, {hinted: true, helped: true}].map(o => w.points(blk(o), 1, 1)), [20, 10, 5, 0]);
 
   // Varje svar i varje paket genom run() i en ny runda: blocket löses utan fel och något skrivs ut
   const el = {querySelector: () => ({}), remove: noop, classList: {add: noop, remove: noop}, style: {}};

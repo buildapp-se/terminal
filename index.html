@@ -34,7 +34,7 @@ html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font:13px/1.4 var(--ui);overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 svg{display:block}
-.win{display:flex;flex-direction:column;height:100dvh}
+.win{position:relative;display:flex;flex-direction:column;height:100dvh}
 
 .titlebar{height:35px;flex:none;display:flex;align-items:center;gap:6px;padding-left:8px;background:var(--bg);border-bottom:1px solid var(--border);color:var(--dim)}
 .titlebar img{width:16px;height:16px;margin-right:4px}
@@ -74,6 +74,7 @@ html.alarm::after{content:'';position:fixed;inset:0;z-index:99;pointer-events:no
 .side textarea.q{resize:none;font:inherit;field-sizing:content} /* växer med texten som i VS Code, så platshållaren inte klipps */
 .hit{display:block;width:100%;text-align:left;padding:3px 12px 3px 22px}.hit:hover{background:#2A2D2E}
 .hit code{display:block;font:12px/1.5 var(--mono);color:var(--yellow);white-space:pre-wrap}.hit small{display:block;color:var(--faint);font-size:12px}
+#hits>p:not(.note),#hits .parts{padding:0 20px}#hits .parts{grid-template-columns:minmax(0,1fr);margin:.6em 0}#hits .parts dt{font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}#hits .parts dd{margin-bottom:.4em}
 #hits pre{padding:4px 22px;font:12px/1.5 var(--mono);white-space:pre-wrap}
 .note{padding:8px 20px;color:var(--faint);font-size:12px}
 .btn{display:block;width:calc(100% - 24px);margin:6px 12px;padding:4px;border-radius:2px;background:var(--accent);color:#fff;text-align:center}.btn:hover{background:#026EC1}
@@ -123,6 +124,7 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 #cmd{position:absolute;inset:0;width:100%;font:inherit;background:transparent;border:0;outline:0;color:transparent;caret-color:transparent}
 #cmd::selection{background:#264F78;color:transparent}
 #mirror{white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden}
+.seek #ps1{display:none}
 .cur{background:var(--fg);color:var(--bg)}
 .blur .cur{background:none;outline:1px solid var(--fg)}
 .play .cur,.menu-on .cur{animation:blink 1.06s step-end infinite}
@@ -134,6 +136,7 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .blk p{color:#E7E7E7}
 
 .blk .prog{color:var(--c);font-size:12px;margin-top:.2em}
+.blk .tip{color:var(--yellow);font-size:13px;margin-top:.25em}.blk.landed .tip{display:none}
 .blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}
 .blk.landed{border-color:#4A4A4A;--c:#6E6E6E}
 .blk.landed p{color:var(--dim)}
@@ -184,6 +187,8 @@ kbd{font:inherit;color:var(--yellow)}
 .status>button:hover{background:#2A2D2E}
 
 .term{position:relative}
+.keys{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;min-height:45px;background:var(--bg);border-top:1px solid var(--border)} /* lika hög som statusraden den täcker, så brunnen inte ändrar höjd när tangentbordet fälls upp */
+.keys[hidden]{display:none}.keys button{flex:1;min-width:0;font:14px var(--mono);border-right:1px solid var(--border)}.keys button:active{background:#37373D}
 .pet{position:absolute;right:12px;bottom:26px;width:56px;height:56px;padding:0;z-index:4;cursor:pointer}
 .pet svg{display:block;width:100%;height:100%;transform:scale(var(--s,1));transform-origin:50% 100%;overflow:visible}
 .pet:hover svg{transform:scale(var(--s,1)) rotate(-4deg)}
@@ -284,7 +289,7 @@ kbd{font:inherit;color:var(--yellow)}
         <div class="term" id="term">
           <div class="well" id="well"><div class="screen" id="screen"></div></div>
           <div class="log" id="log" aria-live="polite"></div>
-          <div class="prompt"><span id="ps1"></span><span class="cmdbox"><span id="mirror"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Skriv kommando"></span></div>
+          <div class="prompt"><span id="ps1"></span><span class="cmdbox"><span id="mirror"></span><span class="sr" id="found" role="status"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Skriv kommando"></span></div>
           <div class="bubble" id="bubble" role="status" hidden></div><button type="button" class="pet" id="pet"></button>
         </div>
       </div>
@@ -299,6 +304,7 @@ kbd{font:inherit;color:var(--yellow)}
   </div>
 
   <div class="pop" id="pop" role="menu" hidden></div>
+  <div class="keys" id="keys" role="toolbar" aria-label="Tangenter som telefonens tangentbord saknar" hidden><button type="button" data-key="Tab">Tab</button><button type="button" data-key="ArrowUp" aria-label="Pil upp, förra kommandot">&#8593;</button><button type="button" data-key="Escape">Esc</button><button type="button" data-key="c" data-ctrl="1" aria-label="Ctrl+C">^C</button><button type="button" data-key="-">-</button><button type="button" data-key="/">/</button><button type="button" data-key="|">|</button><button type="button" data-key="~">~</button></div>
   <footer class="status">
     <span class="remote"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m2 6 3 3-3 3M14 4l-3 3 3 3"/></svg></span>
     <button type="button" class="hide" data-do="scm"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="5" cy="3.5" r="1.5"/><circle cx="5" cy="12.5" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5v6M11 7c0 3-6 2-6 4"/></svg><span id="branch">main</span></button>
@@ -1190,39 +1196,104 @@ for (const k of Object.keys(GLOSS)) if (/^(wrangler|firebase)\b/.test(k)) GLOSS[
 const POOLNAME = {d: 'namnet på mappen', f: 'namnet på filen', log: 'loggfilen', py: 'Python-filen som körs', js: 'JavaScript-filen som körs', b: 'namnet på grenen', nb: 'namnet på den nya grenen', repo: 'namnet på repot', msg: 'meddelandet, i citattecken eftersom det har mellanslag',
   word: 'ordet du söker efter', user: 'användarnamnet på GitHub', pkg: 'paketet som installeras', proj: 'id:t på Firebase-projektet'};
 const POOLOF = Object.fromEntries(Object.entries(POOLS).flatMap(([k, vs]) => vs.map(v => [v, k])));
+const HASSUB = new Set(['git', 'gh', 'npm', 'npx', 'uv', 'winget', 'wrangler', 'firebase']); // program med underkommandon
+// Det agenter ofta ber om men spelet inte har block för. Bara för ? i sökrutan: Bit tipsar om flaggor ur GLOSS, och ska inte tipsa om --force.
+const GLOSSMORE = {
+  'npm i -g': 'global: för hela datorn, inte bara projektet', 'npm install -g': 'global: för hela datorn, inte bara projektet', 'npm i -D': 'paketet behövs bara under utvecklingen', 'npm install -D': 'paketet behövs bara under utvecklingen',
+  'npm install --save-dev': 'paketet behövs bara under utvecklingen', 'npm ci': 'installera exakt versionerna i package-lock.json, och börja med att ta bort node_modules', 'npm uninstall': 'ta bort paketet ur projektet', 'npm run build': 'skriptet build, som brukar bygga den färdiga sidan',
+  'git rebase': 'flytta grenens commits så att de börjar från en annan commit', 'git clean': 'ta bort filer som git inte följer', 'git clean -f': 'force: utan den vägrar git ta bort något', 'git clean -d': 'directories: ta bort mappar också', 'git clean -n': 'visa bara vad som skulle tas bort',
+  'git cherry-pick': 'hämta en enda commit från en annan gren', 'git revert': 'gör en ny commit som tar tillbaka en gammal', 'git push --force': 'skriv över grenen på GitHub, även andras commits', 'git push -f': 'force: skriv över grenen på GitHub, även andras commits',
+  'git push --force-with-lease': 'skriv över grenen på GitHub, men vägra om någon annan har pushat under tiden', 'git switch -C': 'skapa grenen och byt till den, och flytta den hit om den redan finns', 'git worktree': 'flera mappar med var sin gren ur samma repo',
+  'gh issue': 'kommandon för issues', 'gh pr checkout': 'hämta grenen i en pull request och byt till den', 'gh pr view': 'visa en pull request', 'gh run': 'kommandon för körningar i GitHub Actions',
+  'curl -f': 'fail: ge ett fel i stället för att spara serverns felsida', 'curl -S': 'show-error: visa fel även med -s', 'ls -t': 'time: nyast först', 'chmod 777': 'alla får läsa, ändra och köra', 'mkdir -p': 'parents: skapa även mapparna på vägen dit',
+};
+const GLOSSPS = Object.fromEntries(Object.keys(GLOSS).filter(k => /^[A-Z][a-z]+-[A-Z]/.test(k)).map(k => [k.toLowerCase(), k])); // PowerShell bryr sig inte om skiftläge
 const NUMS = {ping: 'antal paket', nc: 'portnumret', 'Test-NetConnection': 'portnumret', gh: 'numret på pull requesten', head: 'antal rader', tail: 'antal rader', kill: 'processens id, PID', 'Get-Content': 'antal rader', 'Select-Object': 'antal', 'Stop-Process': 'processens id, PID', 'Get-NetTCPConnection': 'portnumret'};
 
 // Delar upp ett svar i [del, förklaring]. Förklaringen är null om ordlistan saknar delen.
-function parts(raw, ps = false) {
+// any: raden är inklistrad utifrån, inte ett av spelets svar. Då gäller bara det ordlistan säger om just det kommandot: spelets egna namn
+// (demo, server) och flaggor lånade från ett kommando längre upp (git -C i git switch -C) blir okända i stället för gissningar.
+function parts(raw, ps = false, any = false) {
   const out = [];
   let path = [], toFile = false;
-  for (const t of tokenize(raw, ps)) {
-    const look = k => { for (let i = path.length; i > 0; i--) { const g = GLOSS[path.slice(0, i).join(' ') + ' ' + k]; if (g) return g; } return GLOSS[k]; };
+  const toks = tokenize(raw, ps);
+  for (let i = 0; i < toks.length; i++) {
+    let t = toks[i];
+    if (any) {
+      if (/^[012]$/.test(t) && /^>>?$/.test(toks[i + 1]) && new RegExp(`(^|\\s)${t}>`).test(raw)) { // 2>&1 och 2>/dev/null: tokenize delar dem vid >
+        const op = t + toks[i + 1], to = toks[i + 2] ?? '', what = t === '2' ? 'felmeddelandena' : 'utskriften';
+        i += 2;
+        out.push([op + to, to === '&1' ? 'felmeddelandena går samma väg som den vanliga utskriften' : /^(\/dev\/null|\$null)$/i.test(to) ? `${what} kastas` : to ? `${what} hamnar i filen ${to}` : null]);
+        continue;
+      }
+      if (!path.length && !toFile && !OPS.has(t)) {
+        const env = !ps && /^([A-Za-z_]\w*)=/.exec(t);
+        if (env) { out.push([t, `variabeln ${env[1]} får ett värde${toks[i + 1] && !OPS.has(toks[i + 1]) ? ', bara för kommandot efter' : ''}`]); continue; }
+        if (t === 'sudo') { out.push([t, 'kör resten som administratör (root)']); continue; }
+        const real = ps && GLOSSPS[(PSALIAS[t.toLowerCase()] ?? t).split(' ')[0].toLowerCase()];
+        if (real) { path = [real]; out.push([t, (real.toLowerCase() === t.toLowerCase() ? '' : `alias för ${PSALIAS[t.toLowerCase()].includes(' ') ? 'en form av ' : ''}${real}: `) + GLOSS[real]]); continue; }
+      }
+      const name = ps && path[0] && GLOSSPS[path[0].toLowerCase()] === path[0] && /^-[a-z]/i.test(t) && psparam(path[0].toLowerCase(), t.slice(1).toLowerCase());
+      if (name) { out.push([t, GLOSS[GLOSSPS[`${path[0]} -${name}`.toLowerCase()]] ?? null]); continue; }
+    }
+    const look = k => {
+      const full = [...path, k].join(' ');
+      if (any && GLOSSMORE[full]) return GLOSSMORE[full];
+      if (any && HASSUB.has(path[0]) && !/^(--\w|-R$)/.test(k)) return GLOSS[full] ?? (/^([.~*$]|HEAD|origin\b)/.test(k) ? GLOSS[k] : undefined);
+      for (let i = path.length; i > 0; i--) { const g = GLOSS[path.slice(0, i).join(' ') + ' ' + k]; if (g) return g; }
+      return !any || /^([.~*$]|--hard$)/.test(k) ? GLOSS[k] : undefined;
+    };
     let d;
     if (OPS.has(t)) { d = GLOSS[t] || 'kör kommandona efter varandra'; toFile = t[0] === '>'; path = []; }
     else if (!path.length && !toFile) { d = GLOSS[t]; path = [t]; }
-    else if (toFile) d = POOLOF[t] || GLOSS[t] ? 'filen som utskriften hamnar i' : null;
+    else if (toFile) d = any || POOLOF[t] || GLOSS[t] ? 'filen som utskriften hamnar i' : null;
     else if (path.join() === 'npx' && t === 'firebase-tools') { d = GLOSS[t]; path = ['firebase']; } // paketet heter inte som kommandot
     else if (look(t)) { d = look(t); if (!t.startsWith('-') && GLOSS[path.join(' ') + ' ' + t]) path.push(t); }
     else if (/^-\d+$/.test(t) && NUMS[path[0]]) d = `${NUMS[path[0]]}: ${t.slice(1)}`;
-    else if (/^\d+$/.test(t) && NUMS[path[0]]) d = NUMS[path[0]];
+    else if (/^\d+$/.test(t) && NUMS[path[0]] && !(any && path[0] === 'gh' && path[1] !== 'pr')) d = NUMS[path[0]];
     else if (/^--?[\w-]+=/.test(t)) d = look(t.split('=')[0]);
     else if (/^-[A-Za-z]+$/.test(t) || (path[0] === 'tar' && /^[xzvf]+$/.test(t))) {
       const ls = [...t.replace(/^-/, '')].map(l => look('-' + l));
       d = ls.every(Boolean) ? ls.join('. ') : null;
     }
-    else if (POOLOF[t]) d = POOLNAME[POOLOF[t]];
-    else if (FSKIND[t]) d = `${FSKIND[t]} ${t}`;
-    else if (t.split('/').every(p => POOLOF[p])) d = t.split('/').map(p => `${POOLNAME[POOLOF[p]]} ${p}`).join(', sedan ');
+    else if (!any && POOLOF[t]) d = POOLNAME[POOLOF[t]];
+    else if (!any && FSKIND[t]) d = `${FSKIND[t]} ${t}`;
+    else if (!any && t.split('/').every(p => POOLOF[p])) d = t.split('/').map(p => `${POOLNAME[POOLOF[p]]} ${p}`).join(', sedan ');
     else if (t.startsWith('~/')) d = `~/ är din hemmapp, sedan ${t.slice(2)}`;
     else if (t.startsWith('$HOME/')) d = `$HOME är din hemmapp, sedan ${t.slice(6)}`;
-    else if (/^https:\/\/github\.com\/|^git@github\.com:/.test(t)) d = 'adressen till repot på GitHub';
+    else if (!any && /^https:\/\/github\.com\/|^git@github\.com:/.test(t)) d = 'adressen till repot på GitHub';
     else if (/^https?:\/\//.test(t)) d = 'webbadressen';
     else if (/^\w+@[\w.]+:/.test(t)) d = `användaren ${t.split('@')[0]} på servern ${t.split('@')[1].split(':')[0]}, i mappen ${t.split(':')[1]}`;
     else if (/^\w+@[\w.]+$/.test(t)) d = `användaren ${t.split('@')[0]} på servern ${t.split('@')[1]}`;
     out.push([t, d || null]);
   }
   return out;
+}
+
+// Sökrutans ?: en rad som en agent bad dig köra, del för del. Skalet är det där ordlistan kan flest delar, vid lika ditt eget.
+// Kastar tokenize fel (citattecken som inte stängs) i båda skalen får sidan felet.
+function explainLine(raw, ps) {
+  const line = raw.trim().replace(/^(\$\s+|!\s*|PS( [^>]*)?>\s*)/, '');
+  // && och sudo finns inte i PowerShell 5.1, Verb-Substantiv och $env: inte i bash
+  const only = /&&|\|\||\bsudo\s|\/dev\/|\bkill\s+-\d|\b(ba|z)?sh\s*$|^\s*[A-Za-z_]\w*=/.test(line) ? [false] : /(^|[|;({]\s*)[A-Z][a-z]+-[A-Z]\w+|\$env:/i.test(line) ? [true] : [ps, !ps];
+  let fail = null, best = null;
+  for (const sh of only) try {
+    const list = parts(line, sh, true), miss = list.filter(p => !p[1]).length;
+    if (!best || miss < best.miss) best = {line, ps: sh, list, miss, risk: danger(line)};
+  } catch (e) { fail = e; }
+  if (!best) throw fail;
+  return best;
+}
+// Första klicket på ett block, eller hint: bara kommandots namn, med underkommandot där namnet ensamt inte säger något (git switch, npx wrangler)
+function nameOf(raw, ps) {
+  const [c, sub] = tokenize(raw, ps);
+  return HASSUB.has(c) && sub && !sub.startsWith('-') ? `${c} ${sub}` : c;
+}
+// Ctrl+R: närmaste äldre rad från plats i och bakåt som innehåller texten, -1 om ingen. PSReadLine skiljer inte på stora och små bokstäver.
+function findBack(hist, q, i, ps, skip = null) {
+  const low = s => (ps ? s.toLowerCase() : s);
+  for (; i >= 0; i--) if (low(hist[i]).includes(low(q)) && hist[i] !== skip) return i;
+  return -1;
 }
 
 // ---------- låtsasfilsystemet ----------
@@ -2242,7 +2313,7 @@ function pathspec(sub, files, cwd, fs, index, ps, head) {
 /** @param {Date} [t] */
 const isoDay = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 // Tabellerna slås upp med det spelaren skriver. Utan prototyp blir toString och constructor vanliga okända ord.
-for (const o of [PACKS, POOLS, VALS, LONGFLAG, ...Object.values(LONGFLAG), NOOP, SIGS, PSDROP, PSALIAS, PSPARAMALIAS, ...Object.values(PSPARAMALIAS), PSPARAMS, PSPOS, GLOSS, POOLNAME, NUMS, POOLOF, PROGS, FSKIND, PSOP, PSCMD]) Object.setPrototypeOf(o, null);
+for (const o of [PACKS, POOLS, VALS, LONGFLAG, ...Object.values(LONGFLAG), NOOP, SIGS, PSDROP, PSALIAS, PSPARAMALIAS, ...Object.values(PSPARAMALIAS), PSPARAMS, PSPOS, GLOSS, GLOSSPS, GLOSSMORE, POOLNAME, NUMS, POOLOF, PROGS, FSKIND, PSOP, PSCMD]) Object.setPrototypeOf(o, null);
 /* pure:end */
 
 // ---------- spelet ----------
@@ -2413,6 +2484,7 @@ function start() {
 }
 // Ny värld: filsystemet, mappen, git och en tom logg. Spelet och quizet börjar båda här.
 function fresh() {
+  seekEnd(false);
   if (editing) stopEdit(); // osparad text hör till förra världen: Ctrl+S skrev annars in den i den nya
   well.querySelectorAll('.blk').forEach(e => e.remove());
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
@@ -2497,8 +2569,8 @@ function release(b, lane) {
   toLane(el, lane, S.lanes);
   const risk = b.steps.map(s => danger(s[0].raw)).find(Boolean); // dcg hade stoppat svaret: syns innan man skriver
   el.innerHTML = `<span class="tag">${PACKS[b.pack].tag}</span>${risk ? `<span class="risk" title="${esc(risk.rule ? 'dcg hade stoppat Claude här' : 'farligt, fast dcg släpper igenom det')}">⚠</span>` : ''}<button class="hlp" tabindex="-1" aria-label="hjälp för blocket">?</button><p>${esc(b.text)}</p>` +
-    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + '<code class="ans"></code>';
-  el.addEventListener('click', () => help(b));
+    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + '<p class="tip" hidden></p><code class="ans"></code>';
+  el.addEventListener('click', () => tip(b));
   well.append(el);
   Object.assign(b, {el, lane, step: 0, landed: false, h: el.offsetHeight});
   b.y = -b.h;
@@ -2555,8 +2627,8 @@ function remove(b) {
 function points(b, combo, level) {
   if (b.helped) return 0; // hjälpkort eller sökning: blocket räknas, men ger inga poäng
   const base = 10 * level * b.steps.length;
-  if (b.landed) return Math.round(base / 2); // ingen kombo på missade block, annars lönar det sig att vänta
-  return Math.round(base * (2 - Math.max(0, b.y) / S.H)) * combo;
+  if (b.landed) return Math.round(base / 2); // ingen kombo på missade block, annars lönar det sig att vänta. En ledtråd halverar inte en gång till: svaret syns redan
+  return Math.round(base * (2 - Math.max(0, b.y) / S.H) / (b.hinted ? 2 : 1)) * combo;
 }
 
 // ---------- terminalen ----------
@@ -3193,7 +3265,7 @@ function explain(u, bad, msgs) {
   const mi = u.findIndex(t => /^-[a-z]*m$/.test(t));
   if (c === 'git' && sub === 'commit' && mi > 0 && u.slice(mi + 2).some(t => !t.startsWith('-'))) msgs.push('# meddelandet har mellanslag: sätt citattecken runt det, git commit -m "fixa menyn"');
   // Allt du skrev stämmer men något saknas: markera inget rött, de rätta orden är inte felet
-  else if (near && !wrong.length && u.length < near.length) return msgs.push('# rätt kommando, men en flagga eller ett argument saknas. Klicka på blocket för hjälp.');
+  else if (near && !wrong.length && u.length < near.length) return msgs.push('# rätt kommando, men en flagga eller ett argument saknas. Klicka två gånger på blocket för hela svaret.');
   (wrong.length ? wrong : u.length > 1 ? u.slice(1) : u).forEach(t => bad.add(t));
 }
 
@@ -3223,6 +3295,12 @@ function run(raw) {
     out('# PowerShell 5.1 har inte && och ||. Skriv ; mellan kommandona. && kom i PowerShell 7.', 'cmt');
     return fail();
   }
+  // hint: spelets eget ord, som start. Ledtråd för det fallande blocket närmast botten som inte har fått någon
+  if (segs.length === 1 && segs[0].join(' ').toLowerCase() === 'hint') {
+    const b = S.blocks.filter(x => !x.landed && !x.helped && x.hintAt !== x.step).sort((x, y) => y.y - x.y)[0];
+    echo(raw, new Set());
+    return b && mode === 'play' ? tip(b) : out(`# inget block att ge ledtråd för just nu.${S.blocks.length ? ` ${S.ps ? 'Get-Help' : 'man'} visar hela svaret.` : ''}`, 'cmt');
+  }
   // man, och Get-Help/help/man i PowerShell, öppnar hjälpkortet som ett klick:
   // utan namn för blocket närmast botten, med namn för blocket vars svar börjar med det kommandot
   const [h, ...hw] = segs.length === 1 ? segs[0] : [], [name, extra] = hw.filter(t => !t.startsWith('-')); // Get-Help ls -Examples: växlarna spelar ingen roll här
@@ -3249,7 +3327,7 @@ function run(raw) {
     const c0 = S.ps ? seg[0].toLowerCase() : seg[0];
     if (['clear', 'cls', 'clear-host'].includes(seg[0].toLowerCase()) && seg.length === 1) { clearCmd(); continue; }
     if (c0 === 'exit') { echo(raw, bad); return mode === 'play' ? gameOver() : menu(); }
-    if (c0 === 'help') { msgs.push(`# Skriv kommandot som blocket beskriver. ${S.ps ? '; mellan kommandon' : '&& eller flera argument'} rensar flera block.\n# man visar hjälpkortet för blocket närmast botten (0 poäng för det blocket). ↑ hämtar förra kommandot, Esc pausar, exit avslutar, ${S.ps ? 'cls' : 'clear'} tömmer brunnen om du har en laddning.`); continue; }
+    if (c0 === 'help') { msgs.push(`# Skriv kommandot som blocket beskriver. ${S.ps ? '; mellan kommandon' : '&& eller flera argument'} rensar flera block.\n# hint ger kommandots namn för blocket närmast botten (halva poängen).\n# man visar hjälpkortet för blocket närmast botten (0 poäng för det blocket). ↑ hämtar förra kommandot, Esc pausar, exit avslutar, ${S.ps ? 'cls' : 'clear'} tömmer brunnen om du har en laddning.`); continue; }
     for (const u of units(seg, S.ps)) { const e0 = errs; try { // finally: $? säger om kommandot gick bra, för nästa echo $?
       const key = canon(u, S.ps), b = target(key), killing = kills(key, S.ps);
       if (killing && S.env['?killed'] && !b) { errs++; msgs.push(killing); continue; } // node 4821 är redan borta i den här rundan
@@ -3288,7 +3366,7 @@ function run(raw) {
       notes.push(...(said ?? (r || b.pack === 'fs' ? [QUIET] : sample(u, S.ps)))); // rätt svar ser ut som på riktigt
       typed += u.join(' ').length; // CPM räknar bara det som löste något
       if (++b.step === b.steps.length) hits.push(b);
-      else if (b.step < b.steps.length) { b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').textContent = sig() + show(b.steps[b.step][0].raw); b.h = b.el.offsetHeight; } }
+      else if (b.step < b.steps.length) { b.el.querySelector('.tip').hidden = true; b.h = b.el.offsetHeight; b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').textContent = sig() + show(b.steps[b.step][0].raw); b.h = b.el.offsetHeight; } }
       if (b.then?.length) { const [next, ...rest] = b.then; b.then = null; release(Object.assign(next, {then: rest}), b.lane); }
     } finally { S.env['?'] = errs > e0 || (!S.ps && u.join(' ') === 'false') ? '1' : '0'; } }
     prevOk = errs === errsBefore && !(!S.ps && seg.join(' ') === 'false');
@@ -3321,14 +3399,17 @@ function run(raw) {
   }
   if (n > 1) { out(`# kombo x${n}`, 'hot'); sfx('combo', n); if (n > 2) petSay(`Kombo x${n}! Flera block med samma Enter: ; kör kommandona efter varandra.`, 'nytt'); } else if (n || progressed) sfx('clear');
   if (progressed) S.stuck = 0;
-  petFeed(hits.reduce((s, b) => s + (b.helped ? 0 : b.steps.length), 0), S.lastU);
+  // Block med ledtråd ger halv mat: två sådana steg blir en bit, den udda halvan väntar till nästa
+  S.half = (S.half || 0) + hits.reduce((s, b) => s + (b.hinted && !b.helped ? b.steps.length : 0), 0);
+  petFeed(hits.reduce((s, b) => s + (b.helped || b.hinted ? 0 : b.steps.length), 0) + Math.floor(S.half / 2), S.lastU);
+  S.half %= 2;
 
   const lv = S.start + Math.floor(S.cleared / 10);
   if (lv > S.level) { S.level = lv; out(`# nivå ${lv}: tempot ökar`, 'hot'); petSay(`Nivå ${lv}! Blocken faller fortare nu, och svårare kommandon kan dyka upp.`, 'nytt'); sfx('levelUp'); music(); setTimeout(boss, 700); }
   if (errs) fail(errs); // varje fel räknas, så att ett makro med ; inte lönar sig
   if (errs && !progressed) {
     petFeel('sad', 1200);
-    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; petSay('Kört fast? Klicka på ett block, så visar hjälpkortet svaret. Blocket ger 0 poäng, men du lär dig kommandot.', 'tips', 10000); }
+    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; petSay('Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn och kan ändå få halva poängen. Klicka igen för hela svaret.', 'tips', 10000); }
   }
   stats();
 }
@@ -3399,7 +3480,7 @@ function menu() {
     </div><div>
     <h2># så funkar det</h2>
     ${quizKind ? '<p>Tio frågor om paketets kommandon: välj kommandot till en uppgift, välj vad ett kommando gör, och para ihop fyra åt gången. Ingen tid, ingen brunn. Efteråt ser du hur många rätt du fick och vilka du ska öva på.</p>' : ''}
-    <p${quizKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block för hjälp. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen.</p>
+    <p${quizKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block, eller skriv <span class="hot">hint</span>, för en ledtråd (halva poängen), och en gång till för hela svaret. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen.</p>
     ${matchMedia('(pointer:coarse)').matches ? '<p class="hot">Spelas bäst med tangentbord.</p>' : ''}
     <h2># topplista</h2>
     ${scores.length ? `<table class="scores">${scores.map((s, i) => `<tr><td>${i + 1}.</td><td>${fmt(s.s)} p</td><td>nivå ${esc(s.l)}</td><td>${esc(s.c)} CPM</td><td class="dim">${esc(PACKS[s.p]?.name ?? '')}</td><td class="dim">${shName(s.sh)}</td><td class="dim">${new Date(s.d + 'T12:00').toLocaleDateString('sv-SE', {day: 'numeric', month: 'short'})}</td></tr>`).join('')}</table>` : '<p class="dim">Inga resultat än.</p>'}
@@ -3483,6 +3564,7 @@ function setPack(k) {
 }
 
 function gameOver() {
+  seekEnd(false);
   mode = 'over';
   document.body.className = '';
   const entry = {s: S.score, l: S.level, c: cpm(), p: S.pack, sh: S.ps ? 'ps' : 'bash', d: isoDay()};
@@ -3503,6 +3585,20 @@ function gameOver() {
   screen.hidden = false;
 }
 
+// Första klicket på ett block, och kommandot hint: kommandots namn, för halva poängen. Andra klicket öppnar hjälpkortet.
+// Ett landat block visar redan svaret, så där finns ingen ledtråd att ge.
+function tip(b) {
+  if (mode !== 'play') return;
+  if (b.landed || b.helped || b.hintAt === b.step) return help(b);
+  b.hinted = true; b.hintAt = b.step;
+  const raw = b.steps[b.step][0].raw, name = nameOf(raw, S.ps), all = name === raw, p = b.el.querySelector('.tip');
+  p.textContent = all ? name : `${name} …`;
+  p.hidden = false;
+  b.h = b.el.offsetHeight;
+  out(`# ledtråd: ${all ? `${name}, det är hela kommandot` : `kommandot börjar med ${name}`}. Blocket ger halva poängen. Klicka igen för hela svaret (0 poäng).`, 'cmt');
+  cmd.focus();
+}
+
 // Hjälpkortet: pausar och visar svaret del för del. Blocket ger då 0 poäng.
 function help(b) {
   if (mode !== 'play') return;
@@ -3517,7 +3613,7 @@ function help(b) {
     ${step.length > 1 ? `<p class="dim">godkänns också: ${step.slice(1, 3).map(a => esc(show(a.raw))).join(' · ')}</p>` : ''}
     <p class="cmt"># ${esc(b.why)}</p>
     <p class="dim"># blocket ger 0 poäng nu, resten av rundan räknas som vanligt</p>
-    <p class="dim"># samma ruta: klicka på blocket, eller skriv ${S.ps ? 'Get-Help' : 'man'} och Enter (${S.ps ? 'Get-Help' : 'man'} ${esc(tokenize(step[0].raw, S.ps)[0])} för just det kommandot)${S.ps ? ', help och man fungerar också' : ''}</p>
+    <p class="dim"># samma ruta: klicka två gånger på blocket, eller skriv ${S.ps ? 'Get-Help' : 'man'} och Enter (${S.ps ? 'Get-Help' : 'man'} ${esc(tokenize(step[0].raw, S.ps)[0])} för just det kommandot)${S.ps ? ', help och man fungerar också' : ''}</p>
     <div class="actions"><button data-act="resume"><kbd>Esc</kbd> fortsätt</button></div>`;
   screen.scrollTop = 0;
 }
@@ -3529,6 +3625,7 @@ function share() {
 
 function pause(on) {
   if (on && mode === 'play') {
+    seekEnd(false);
     mode = 'pause';
     screen.innerHTML = '<p class="cmt"># pausad</p><div class="actions"><button data-act="resume"><kbd>Esc</kbd> fortsätt</button><button data-act="quit"><kbd>Ctrl+C</kbd> avsluta</button></div>';
     screen.hidden = false;
@@ -3546,9 +3643,64 @@ function pause(on) {
 // Egen blockmarkör: inputfältet är osynligt och spegeln ritar texten med markören där den står
 function sync() {
   const v = cmd.value, i = cmd.selectionStart ?? v.length;
+  if (seek) {
+    const m = seek.i < 0 ? '' : hist[seek.i], q = `${esc(v.slice(0, i))}<span class="cur">${esc(v[i] ?? ' ')}</span>${esc(v.slice(i + 1))}`;
+    mirror.innerHTML = S.ps ? `${esc(m)}\n<span class="dim">${seek.miss ? 'failed-' : ''}bck-i-search:</span> ${q}` : `<span class="dim">(${seek.miss ? 'failed ' : ''}reverse-i-search)\`</span>${q}<span class="dim">':</span> ${esc(m)}`;
+    $('#found').textContent = !v ? '' : seek.miss ? 'ingen träff' : m;
+    return;
+  }
   mirror.innerHTML = `${esc(v.slice(0, i))}<span class="cur">${esc(v[i] ?? ' ')}</span>${esc(v.slice(i + 1))}`;
 }
-cmd.addEventListener('input', sync);
+cmd.addEventListener('input', () => { if (seek) seekTo(cmd.value); sync(); });
+// Ctrl+R som i bash och PSReadLine: raden i #cmd är sökordet medan seek finns, spegeln visar träffen
+/** @type {{i: number, q: string, miss: boolean, draft: string} | null} */
+let seek = null;
+function seekTo(q, older = false) {
+  if (!seek) return;
+  // Längre sökord fortsätter från träffen, ändrat sökord börjar om från det senaste
+  const from = seek.i < 0 ? hist.length - 1 : older ? seek.i - 1 : seek.q && q.startsWith(seek.q) ? seek.i : hist.length - 1;
+  const i = q ? findBack(hist, q, from, S.ps, older ? hist[seek.i] : null) : -1;
+  seek = {q, miss: !!q && i < 0, i: i >= 0 || !q ? i : seek.i, draft: seek.draft};
+}
+// keep: träffen hamnar på raden (Enter, Esc, pilar), annars kommer den halvskrivna raden tillbaka (Ctrl+G, paus)
+function seekEnd(keep) {
+  if (!seek) return;
+  const {i, draft: line} = seek;
+  seek = null;
+  if (keep && i >= 0) { cmd.value = hist[i]; hpos = i; draft = line; } else cmd.value = line;
+  term.classList.remove('seek');
+  cmd.setAttribute('aria-label', 'Skriv kommando');
+  $('#found').textContent = '';
+  cmd.setSelectionRange(cmd.value.length, cmd.value.length);
+  sync();
+}
+// Radredigering i #cmd. Sant om tangenten är klar här.
+function lineKey(e) {
+  const k = e.key.toLowerCase(), ctrl = e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey; // AltGr är Ctrl+Alt
+  if (ctrl && k === 'r') {
+    if (S.vim || S.agent) return true;
+    if (seek) seekTo(cmd.value, true);
+    else {
+      seek = {i: -1, q: '', miss: false, draft: cmd.value};
+      cmd.value = '';
+      term.classList.toggle('seek', !S.ps); // bash byter ut prompten, PSReadLine skriver sökordet på raden under
+      cmd.setAttribute('aria-label', 'Sök bakåt i historiken');
+    }
+    sync();
+    return true;
+  }
+  if (seek && ctrl && k === 'g') { seekEnd(false); return true; }
+  if (seek && k === 'escape') { seekEnd(true); return true; }
+  if (seek && k === 'enter') { seekEnd(true); return !cmd.value.trim(); } // inget hittat: en tom rad ska inte starta rundan
+  if (seek && (/^(arrow|home|end|tab)/.test(k) || (ctrl && /^[aeuc]$/.test(k)))) seekEnd(true); // tangenten gäller sedan raden
+  if (!ctrl || !/^[aeu]$/.test(k)) return false;
+  const v = cmd.value, at = cmd.selectionEnd ?? v.length;
+  if (k === 'u') { cmd.value = v.slice(at); cmd.setSelectionRange(0, 0); }
+  else cmd.setSelectionRange(...(k === 'a' ? [0, 0] : [v.length, v.length]));
+  if (S.ps && !S.keysTold) { S.keysTold = true; petSay('Ctrl+A, Ctrl+E och Ctrl+U är bash. I riktiga Windows PowerShell markerar Ctrl+A hela raden, Home och End flyttar till början och slutet, och Esc tömmer raden.', 'tips', 10000); }
+  sync();
+  return true;
+}
 // Tab: bash fyller i så långt det är entydigt och listar träffarna vid andra Tab. PowerShell bläddrar bland träffarna.
 /** @type {any} */
 let tabbed = null; // {out} efter en ifyllnad, {base, list, i, out} medan PowerShell bläddrar
@@ -4264,7 +4416,7 @@ const VIEWS = {
       <p class="note">Två mappar syns inte här. Dolda saker hittar du med ${ps ? 'Get-ChildItem -Force' : 'ls -a'}.</p>`];
   },
   search: () => ['Search', `<input id="q" class="q" placeholder="Sök kommandon" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Sök kommandon">
-    ${S && mode === 'pause' ? '<p class="note">Du söker mitt i en runda, så blocken som faller nu ger 0 poäng.</p>' : '<p class="note">Skriv vad du vill göra, som "radera mapp" eller "commit".</p>'}<div id="hits"></div>`],
+    ${S && mode === 'pause' ? '<p class="note">Du söker mitt i en runda, så blocken som faller nu ger 0 poäng.</p>' : '<p class="note">Skriv vad du vill göra, som "radera mapp" eller "commit".</p>'}<p class="note">Börja med ? och klistra in ett kommando, så förklaras varje del. Inget körs.</p><div id="hits"></div>`],
   scm: () => {
     const {staged, work: ch} = S ? repoChanges() : {staged: [], work: []}, log = S ? logOf(S.commits) : [];
     // VS Code visar en ny stagad fil som A (added), en otrackad som U
@@ -4620,6 +4772,7 @@ function boss() {
   if (!x) return;
   S.asked.add(x.key ?? /** @type {any} */ (x).it.text);
   mode = 'boss';
+  seekEnd(false);
   plainPrompt();
   try { snd()?.stop(); } catch {}
   screen.innerHTML = `<p class="hot"># bossfråga: rätt svar ger en clear-laddning</p>${askHTML(x)}`;
@@ -4753,12 +4906,22 @@ const EGGS = {
 };
 // Vardagsord och engelska till orden uppgifterna använder, så att "radera mapp" hittar "Ta bort mappen"
 const SYN = {radera: 'bort', delete: 'bort', remove: 'bort', ta: '', ny: 'skapa', nytt: 'skapa', create: 'skapa', new: 'skapa', folder: 'mapp', directory: 'mapp', file: 'fil', byt: 'namn', rename: 'namn'};
-function palette() {
+function palette(sign = '>') {
   DO.search();
   const q = $('#q');
   if (!q) return;
-  q.value = '>';
-  hits('>');
+  q.value = sign;
+  hits(sign);
+}
+function explainHTML(raw) {
+  if (!raw) return '<p class="note">Klistra in kommandot efter frågetecknet, till exempel det som agenten bad dig köra. Inget körs här.</p>';
+  let r;
+  try { r = explainLine(raw, S?.ps ?? isPS()); } catch (e) { return `<p class="note">Ett citattecken (${esc(e.message)}) stängs aldrig, så raden är inte hel. Kopiera hela kommandot.</p>`; }
+  // Raderar disken: samma lista som spelets låtsaskrasch, som DANGER inte täcker helt
+  const risk = WIPE.test(r.line) ? {why: 'det här raderar hela disken eller allt på den, utan att fråga.', safer: 'kör det inte. Fråga agenten vad den vill uppnå.'} : r.risk;
+  return `<p class="cmt"># läst som ${r.ps ? 'PowerShell' : 'bash'}, inget körs</p>${risk ? `<p class="err">⚠ ${esc(risk.why)}</p><p>Säkrare: ${esc(risk.safer)}</p>` : ''}
+    <dl class="parts">${r.list.map(([p, d]) => `<dt>${esc(p)}</dt><dd${d ? '' : ' class="dim"'}>${esc(d ?? (/^-/.test(p) ? 'okänd flagga för spelet' : 'okänt för spelet, ofta ett namn eller ett värde'))}</dd>`).join('')}</dl>
+    <p class="dim">${risk ? '' : 'Ingen varning i spelets lista, men det betyder inte att kommandot är ofarligt. '}${r.miss ? 'Fråga agenten om delarna som är okända innan du kör.' : ''}</p>`;
 }
 function hits(q) {
   const k = q.trim().toLowerCase(), box = $('#hits');
@@ -4768,6 +4931,7 @@ function hits(q) {
     const found = all.filter(([n]) => n.toLowerCase().includes(f));
     return void (box.innerHTML = found.length ? found.map(([n, kb, a]) => `<button type="button" class="hit" data-item="${esc(a)}">${esc(n)}<small>${esc(kb)}</small></button>`).join('') : '<p class="note">Inga kommandon matchar.</p>');
   }
+  if (k.startsWith('?')) return void (box.innerHTML = explainHTML(q.trim().slice(1).trim())); // inklistrat kommando: förklaras, körs aldrig
   if (!k) return void (box.innerHTML = '');
   const ps = S?.ps ?? isPS(), words = k.split(/\s+/).map(w => (Object.hasOwn(SYN, w) ? SYN[w] : w)).filter(Boolean);
   const found = TASKS.filter(t => !ps || t[5]).map(t => fill(t, a => a[0], ps))
@@ -4782,8 +4946,9 @@ Uppgifter faller som block. Skriv kommandot som blocket ber om och tryck Enter i
 
 ## så spelar du
 - flera kommandon på en rad rensar flera block: && i bash, ; i PowerShell
-- klicka på ett block, eller skriv man (Get-Help i PowerShell), för hjälpkortet (blocket ger då 0 poäng)
-- ↑ hämtar förra kommandot, Esc pausar, exit avslutar
+- klicka på ett block, eller skriv hint, för kommandots namn (blocket ger då halva poängen)
+- klicka en gång till, eller skriv man (Get-Help i PowerShell), för hjälpkortet med hela svaret (0 poäng)
+- ↑ hämtar förra kommandot, Ctrl+R söker i historiken, Esc pausar, exit avslutar
 - ny nivå ger en bossfråga ur quizet på buildapp.se/ai: rätt svar ger en clear-laddning
 - clear (cls i PowerShell) tömmer brunnen när du har en laddning, en per 10 rätt i rad
 
@@ -4792,6 +4957,7 @@ bash finns på Linux och Mac, och i Git Bash på Windows. PowerShell är Windows
 
 ## fastnat?
 Sök (Ctrl+P) hittar kommandot för det du vill göra. Skriv "radera mapp" eller "commit".
+Bad en agent dig köra något? Sök på ? och kommandot, så förklaras varje del och farliga kommandon får en varning. Inget körs.
 Svårt att hitta ~, | eller $ på tangentbordet? Help, Svåra tecken. ~ är AltGr + ¨ och sedan mellanslag.`;
 
 // S finns även i menyn (fri lek) och efter rundan, så det är läget som säger om en runda pågår
@@ -4812,8 +4978,16 @@ const DO = {
     const q = $('#q');
     if (!q) return;
     q.oninput = () => hits(q.value);
+    q.onpaste = e => { // fältet är en rad och slår annars ihop raderna utan mellanrum: cd x och npm i blev cd xnpm i
+      const text = e.clipboardData?.getData('text') ?? '';
+      if (!/[\r\n]/.test(text.trim())) return;
+      e.preventDefault();
+      q.setRangeText(text.trim().replace(/\s*[\\`]\r?\n\s*/g, ' ').replace(/\s*[\r\n]+\s*/g, ' ; '), q.selectionStart, q.selectionEnd, 'end');
+      hits(q.value);
+    };
     q.focus();
   },
+  explain: () => palette('?'),
   scm: icon => openSide('scm', icon),
   run: icon => openSide('run', icon),
   ext: icon => openSide('ext', icon),
@@ -4824,6 +4998,9 @@ const DO = {
   keys: () => sheet('keys', pre(`# kortkommandon
 Enter       kör kommandot
 ↑ ↓         förra och nästa kommando
+Ctrl+R      sök bakåt i historiken, igen för en äldre träff, Enter kör
+Ctrl+A, Ctrl+E  början och slutet av raden (bash)
+Ctrl+U      töm raden till vänster om markören (bash)
 Esc         pausa och fortsätt, Ctrl+C i pausen avslutar
 Ctrl+C      kopiera markerad text, annars avbryt raden
 Ctrl+P      sök kommandon
@@ -4894,12 +5071,12 @@ Byggt med Claude Code. Inga riktiga filer kom till skada.`)}<p><a href="https://
 const MENUS = {
   File: [['Ny runda', 'Enter', 'start'], ['Spara', 'Ctrl+S', 'save'], ['Öppna mapp…', '', 'explorer'], 0, ['Avsluta', 'exit', 'quit']],
   Edit: [['Ångra', 'Ctrl+Z', '# Ctrl+Z ångrar inte i terminalen. rm har ingen papperskorg.'], ['Kopiera', 'Ctrl+C', '# Markera text och tryck Ctrl+C. Utan markering betyder Ctrl+C avbryt, som i en riktig terminal.'], 0, ['Sök', 'Ctrl+F', 'search']],
-  Selection: [['Markera allt', 'Ctrl+A', '# I bash hoppar Ctrl+A till början av raden och Ctrl+E till slutet. I rutan här markerar den allt.'], ['Lägg till markör', 'Alt+klick', '# Flera markörer finns i redigeraren, inte i terminalen. Flera terminaler i samma fönster heter tmux. Det är en annan dag.']],
+  Selection: [['Markera allt', 'Ctrl+A', '# I bash hoppar Ctrl+A till början av raden och Ctrl+E till slutet, och så gör kommandoraden här. I riktiga PowerShell markerar Ctrl+A allt.'], ['Lägg till markör', 'Alt+klick', '# Flera markörer finns i redigeraren, inte i terminalen. Flera terminaler i samma fönster heter tmux. Det är en annan dag.']],
   View: [['Utforskaren', 'Ctrl+Shift+E', 'explorer'], ['Sök', 'Ctrl+Shift+F', 'search'], ['Källkontroll', '', 'scm'], 0, ['Helskärm', 'F11', 'fullscreen'], ['Zen-läge', '', 'zen']],
   Go: [['Gå till fil…', 'Ctrl+P', 'search'], ['Gå till rad…', 'Ctrl+G', '# Rad 42. Det är alltid rad 42.'], ['Tillbaka', 'Alt+←', '# cd - tar dig tillbaka till förra mappen i bash. cd .. går upp en nivå.']],
   Run: [['Starta felsökning', 'F5', 'run'], ['Kör utan felsökning', 'Enter', 'start']],
   Terminal: [['Ny terminal', '', 'start'], ['Dela terminal', '', '# Två terminaler, dubbelt så många block. Nej.'], ['Döda terminal', 'exit', 'quit']],
-  Help: [['README', '', 'readme'], ['Kortkommandon', '', 'keys'], ['Svåra tecken', '~ | $', 'chars'], 0, ['Rapportera problem', '', 'issue'], ['Om', '', 'about']],
+  Help: [['README', '', 'readme'], ['Kortkommandon', '', 'keys'], ['Svåra tecken', '~ | $', 'chars'], ['Förklara ett kommando', '?', 'explain'], 0, ['Rapportera problem', '', 'issue'], ['Om', '', 'about']],
 };
 const pop = $('#pop');
 function openMenu(btn) {
@@ -4935,11 +5112,13 @@ document.addEventListener('keydown', e => {
 });
 
 const typing = e => !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete');
+let upRow = 0; // pil upp i rad: efter många tipsar Bit om Ctrl+R
 let lastKey = 0; // när förra tangenten trycktes: bossfrågan ska inte besvaras av en bokstav mitt i ett ord
 cmd.addEventListener('keydown', e => {
   try { snd()?.init?.(); } catch {} // ljud som inte kan starta får aldrig stoppa tangenterna
   const k = e.key, gap = e.timeStamp - lastKey;
   lastKey = e.timeStamp;
+  if (k !== 'ArrowUp') upRow = 0;
   if (e.ctrlKey && k === ',' && mode !== 'shell' && mode !== 'over') { e.preventDefault(); return settings(); }
   if (mode === 'shell') {
     if (k === 'Enter') { setShell(prefs.shell); menu(); }
@@ -4947,6 +5126,8 @@ cmd.addEventListener('keydown', e => {
     else if (!typing(e)) return;
     return e.preventDefault();
   }
+  if (['play', 'menu', 'quiz', 'quizover'].includes(mode) && lineKey(e)) return e.preventDefault();
+  if (inRound() && e.ctrlKey && !e.shiftKey && k.toLowerCase() === 'r') return e.preventDefault(); // bossfrågan eller pausen kom emellan: Ctrl+R får inte ladda om bort rundan
   if (k === 'P' && e.ctrlKey && e.shiftKey && mode !== 'shell') { e.preventDefault(); return palette(); }
   if (/^[pf]$/i.test(k) && e.ctrlKey && mode !== 'shell') { e.preventDefault(); return DO.search(); } // Ctrl+P, Ctrl+F, Ctrl+Shift+P/F
   if (k.toLowerCase() === 'e' && e.ctrlKey && e.shiftKey && mode !== 'shell') { e.preventDefault(); return DO.explorer(); }
@@ -5000,6 +5181,7 @@ cmd.addEventListener('keydown', e => {
   else if (k === 'ArrowUp' || k === 'ArrowDown') {
     e.preventDefault();
     if (hpos === hist.length) draft = cmd.value; // den halvskrivna raden kommer tillbaka med pil ner, som i bash
+    if (k === 'ArrowUp' && ++upRow > 5 && !S.seekTold && !S.vim && !S.agent) { S.seekTold = true; petSay('Letar du längre bak? Ctrl+R söker i historiken: skriv en bit av kommandot, Enter kör det. Fungerar i riktiga bash och PowerShell också.', 'tips', 10000); }
     hpos = Math.max(0, Math.min(hist.length, hpos + (k === 'ArrowUp' ? -1 : 1)));
     cmd.value = hpos === hist.length ? draft : hist[hpos];
     cmd.setSelectionRange(cmd.value.length, cmd.value.length);
@@ -5016,6 +5198,27 @@ cmd.addEventListener('keydown', e => {
   sync();
 });
 
+// Telefonens tangentbord täcker sidan utan att ändra dess höjd; visualViewport säger hur mycket. Raden läggs nederst och hela
+// fönstret lyfts, så att den hamnar precis ovanför tangentbordet med kommandoraden synlig ovanför sig.
+const keys = $('#keys'), win = $('.win'), vv = window.visualViewport;
+function fitKeys() {
+  const over = vv && innerWidth <= 700 && vv.scale < 1.05 && document.activeElement === cmd ? win.offsetHeight - vv.height : 0, up = over > 120; // adressfältet är lägre än så
+  keys.hidden = !up;
+  win.style.transform = up ? `translateY(${-Math.max(0, Math.round(over - (vv?.pageTop ?? 0)))}px)` : '';
+}
+vv?.addEventListener('resize', fitKeys);
+vv?.addEventListener('scroll', fitKeys);
+cmd.addEventListener('focus', fitKeys);
+cmd.addEventListener('blur', fitKeys);
+keys.addEventListener('mousedown', e => e.preventDefault()); // fokus stannar i #cmd, annars fälls tangentbordet ner
+keys.addEventListener('click', e => {
+  const b = /** @type {HTMLElement} */ (e.target).closest('button'), key = b?.dataset.key;
+  if (!key) return;
+  const went = cmd.dispatchEvent(new KeyboardEvent('keydown', {key, ctrlKey: !!b.dataset.ctrl, bubbles: true, cancelable: true})); // samma väg som en riktig tangent
+  if (!went || key.length > 1 || b.dataset.ctrl || cmd.readOnly) return;
+  cmd.setRangeText(key, cmd.selectionStart ?? cmd.value.length, cmd.selectionEnd ?? cmd.value.length, 'end');
+  cmd.dispatchEvent(new Event('input'));
+});
 window.addEventListener('blur', () => pause(true));
 window.addEventListener('resize', resized);
 $('#sound').addEventListener('click', () => { setSound(!soundOn); cmd.focus(); });
