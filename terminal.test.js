@@ -1039,6 +1039,11 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     for (const c of ['Get-Content notes.txt -Tail 0', 'Get-Content notes.txt -TotalCount 0', 'gc notes.txt -Head 0']) assert.strictEqual(p.out(c), '', c);
     for (const c of ['head notes.txt', 'tail notes.txt', 'tail -n +1 notes.txt', 'tail -n +0 notes.txt', 'cat notes.txt | tail', 'cat notes.txt | tail -n +0', 'tail -n 99 notes.txt']) assert.strictEqual(b.out(c), all, c);
     assert.strictEqual(p.out('Get-Content notes.txt'), all); assert.strictEqual(b.out('cat notes.txt | tail -n +2'), 'lär dig terminalen\nring mormor'); assert.strictEqual(b.out('cat notes.txt | tail -n 1'), 'ring mormor'); }
+  // Sökvägar utanför repot (avläst i git 2.55): git add .. la en namnlös fil i världen, git mv notes.txt .. flyttade ut filen
+  for (const ps of [false, true]) for (const [c, f] of [['add ..', '..: '], ['add ~', '~: '], ['rm ../recept', '../recept: '], ['restore ..', '..: '], ['checkout -- ..', '..: '], ['reset ..', '..: '], ['mv ../recept x', ''], ['mv notes.txt ..', '']]) {
+    S = w.ps(ps); const said = go('git ' + c); assert.ok(said.startsWith('fatal: ' + f) && said.includes(`is outside repository at '${ps ? 'C:/Users/du' : '/home/du'}/projekt'`), c + ': ' + said);
+    assert.deepStrictEqual([S.fs, S.index], [WORLD, WORLD], c);
+  }
   // [ utan ] är vanlig text (bash 5.3), ett filnamn med [ går att använda, [ab] och [!ab] är klasser
   S = w.ps(false); for (const [f, v] of [['a1', ''], ['b1', ''], ['c1', ''], ['x[1', '']]) S.fs.projekt[f] = v;
   assert.match(go('ls ['), /ls: cannot access '\[': No such file or directory/); assert.match(go('cat foo['), /cat: 'foo\[': No such file or directory|cat: foo\[: No such file or directory/);

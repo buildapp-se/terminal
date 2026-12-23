@@ -4187,6 +4187,8 @@ function gitWorld(u) {
     return names.length ? names : [...new Set((u[1] === 'add' ? [S.fs, S.index] : [S.index]).flatMap(x => leaves(treeAt(x, cwd), [])).filter(p => !p.includes('.git')).map(p => p.join('/')))].filter(p => re.test(p));
   };
   const args = u.slice(2).filter(t => !t.startsWith('-')).flatMap(t => { const hit = isGlob(t) && ['add', 'rm', 'restore', 'checkout'].includes(u[1]) ? wild(t) : []; return hit.length ? hit : [t]; });
+  const far = ['add', 'rm', 'mv', 'restore', 'reset', 'checkout'].includes(u[1]) && args.find(f => { const p = resolve(cwd, f); return !R.every((k, i) => k === p[i]); });
+  if (far) throw new Error(`fatal: ${u[1] === 'mv' ? '' : far + ': '}'${far}' is outside repository at '${where(R, S.ps).replace(/\\/g, '/')}'`);
   const rel = (/** @type {string[]} */ p) => p.slice(R.length).join('/');
   if (u[1] === 'commit') return commit(u, R);
   const known = (/** @type {string} */ f) => [S.fs, S.index, S.base].some(t => look(t, resolve(cwd, f), S.ps).node !== undefined);
