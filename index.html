@@ -4320,11 +4320,13 @@ function gitWorld(u) {
   // restore och checkout -- f: filen som den står i index. restore --staged: tillbaka i index som i HEAD, filen rörs inte.
   const files = u[1] === 'restore' || (u[1] === 'checkout' && (u.includes('--') || !REMOTE.includes(args[0]) && !S.branches.has(args[0])));
   if (files) { const bad = pathspec(u[1], args, cwd, S.fs, S.index, S.ps, stagedOnly(u) ? S.base : undefined); if (bad) throw new Error(bad); }
+  let back = 0; // filerna som skrevs tillbaka
   if (files) for (const f of args) {
-    const p = resolve(cwd, f), dir = look(S.fs, p.slice(0, -1), S.ps).node;
-    if (u.includes('--staged') || u.includes('-S')) { place(S.index, p, look(S.base, p, S.ps).node); S.unmerged.delete(p.join('/')); }
-    else { const was = look(S.index, p, S.ps).node; if (typeof was === 'string' && typeof dir === 'object') own(dir, p.at(-1), was); }
+    const p = resolve(cwd, f);
+    if (u.includes('--staged') || u.includes('-S')) { place(S.index, p, look(S.base, p, S.ps).node); for (const k of [...S.unmerged]) if ((k + '/').startsWith(p.join('/') + '/')) S.unmerged.delete(k); }
+    else { const {node: was, real} = look(S.index, p, S.ps); for (const q of leaves(was, real)) { const v = look(S.index, q, S.ps).node; if (!q.includes('.git') && look(S.fs, q, S.ps).node !== v) { place(S.fs, q, v); back++; } } }
   }
+  if (files && u[1] === 'checkout') return u.includes('--') ? '' : `Updated ${back} path${back === 1 ? '' : 's'} from the index`;
   // stash: lägg undan det stagade och det ändrade (inte otrackat), filerna blir som i HEAD. pop lägger tillbaka det, ostagat.
   // Varje fil sparas med hur den såg ut i HEAD (was), så att pop kan slå ihop den med det som stagats under tiden.
   if (u[1] === 'stash') {

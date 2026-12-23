@@ -999,6 +999,14 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   S = w.ps(true); go('Move-Item notes.txt TODO.MD -Force'); assert.ok(!('TODO.MD' in S.fs.projekt) && /mjölk/.test(S.fs.projekt['todo.md']), 'filen byter inte skiftläge');
   // Spara i editorn när filen hunnit bli en mapp
   S = w.ps(false); w.save('projekt/notes.txt', 'ny'); assert.strictEqual(S.fs.projekt['notes.txt'], 'ny'); go('rm notes.txt', 'mkdir -p notes.txt/kvar'); w.save('projekt/notes.txt', 'nyare'); assert.deepStrictEqual(S.fs.projekt['notes.txt'], {kvar: {}});
+  // git restore och checkout -- på . och på mappar hämtar varje fil ur index, även när mappen är borta (git 2.55); förut hände ingenting
+  for (const ps of [false, true]) for (const c of ['git restore .', 'git restore spel', 'git checkout -- .', 'git checkout spel']) {
+    S = w.ps(ps); const was = structuredClone(S.fs.projekt.spel); go(ps ? 'Remove-Item spel -Recurse' : 'rm -r spel');
+    const said = go(c); assert.deepStrictEqual(S.fs.projekt.spel, was, c); assert.match(said, c === 'git checkout spel' ? /^Updated 2 paths from the index/ : /^# \(inget svar/, c);
+    S.fs.projekt.spel['spel.py'] = 'x'; S.fs.projekt.spel.egen = 'ospårad'; go(c); assert.strictEqual(S.fs.projekt.spel['spel.py'], was['spel.py'], c); assert.strictEqual(S.fs.projekt.spel.egen, 'ospårad', c);
+    assert.match(go('git checkout notes.txt'), /^Updated 0 paths from the index/);
+  }
+  assert.match(go('git status'), /spel\/egen/); assert.doesNotMatch(go('git status'), /deleted|modified/);
   // [ utan ] är vanlig text (bash 5.3), ett filnamn med [ går att använda, [ab] och [!ab] är klasser
   S = w.ps(false); for (const [f, v] of [['a1', ''], ['b1', ''], ['c1', ''], ['x[1', '']]) S.fs.projekt[f] = v;
   assert.match(go('ls ['), /ls: cannot access '\[': No such file or directory/); assert.match(go('cat foo['), /cat: 'foo\[': No such file or directory|cat: foo\[: No such file or directory/);
