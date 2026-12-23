@@ -959,6 +959,15 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
 
   // ---------- genomläsningen 2026-12-23: fria kommandon som kraschade, tappade filer eller svarade fel ----------
   const go = (...lines) => lines.map(l => w.play(null, l).map(x => x[1]).join('\n')).at(-1), isDir = f => typeof S.fs.projekt[f] === 'object';
+  // Ord som finns på varje objekt i JavaScript är vanliga ord. En fil som heter constructor stoppade varje kommando efter den, och git add la x på alla objekt.
+  for (const ps of [false, true]) for (const word of ['constructor', 'toString', '__proto__', 'valueOf']) {
+    S = w.ps(ps);
+    for (const c of ['', '-v ', 'echo $', '$', 'ping ', 'Test-Connection ', 'Get-Command ', 'where.exe ', 'code ', 'type ']) assert.doesNotMatch(go(c === '-v ' ? word + ' -v' : c + word), /native code|\[object|is not a function/, c + word);
+    S.fs.projekt[word + '.' + word] = 'x'; go('code ' + word + '.' + word);
+    S = w.ps(ps); go('mkdir __proto__'); go(ps ? 'New-Item __proto__/lackt' : 'touch __proto__/lackt'); go('git add __proto__/lackt'); go('git add .');
+    assert.strictEqual(/** @type {any} */ ({}).lackt, undefined, 'git add ändrar inte alla objekt');
+    assert.match(go('git status'), /new file: +__proto__\/lackt/);
+  }
   // Utan argument, eller med en adress utan http://: ett svar, ingen krasch (texterna avlästa i git 2.55, gh, npm och OpenSSH)
   for (const ps of [false, true]) {
     S = w.ps(ps);

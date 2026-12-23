@@ -1519,7 +1519,7 @@ function expand(t, cwd, ps, env) {
     return K === 'HOME' ? 'C:\\Users\\du' : K === 'PWD' ? where(cwd, true) : K === '?' ? (env['?'] === '1' ? 'False' : 'True') : K === 'TRUE' ? 'True' : K === 'FALSE' ? 'False' : '';
   });
   return t.replace(/^~(?=\/|$)/, '/home/du').replace(/\$\{?(\w+|\?)\}?/g, (m, k) =>
-    k === 'PWD' ? where(cwd, false) : k === '?' ? env['?'] ?? '0' : k in env ? env[k] ?? '' : ENV0.bash[k] ?? '');
+    k === 'PWD' ? where(cwd, false) : k === '?' ? env['?'] ?? '0' : Object.hasOwn(env, k) ? env[k] ?? '' : ENV0.bash[k] ?? '');
 }
 // Jokertecken i sista ledet av en sökväg: *.txt, spel/*.py. Dolda namn bara när mönstret själv börjar med punkt.
 const isGlob = t => /[*?[]/.test(t);
@@ -2319,7 +2319,7 @@ function pathspec(sub, files, cwd, fs, index, ps, head) {
 /** @param {Date} [t] */
 const isoDay = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 // Tabellerna slås upp med det spelaren skriver. Utan prototyp blir toString och constructor vanliga okända ord.
-for (const o of [PACKS, POOLS, VALS, LONGFLAG, ...Object.values(LONGFLAG), NOOP, SIGS, PSDROP, PSALIAS, PSPARAMALIAS, ...Object.values(PSPARAMALIAS), PSPARAMS, PSPOS, GLOSS, GLOSSPS, GLOSSMORE, POOLNAME, NUMS, POOLOF, PROGS, FSKIND, PSOP, PSCMD]) Object.setPrototypeOf(o, null);
+for (const o of [PACKS, POOLS, VALS, LONGFLAG, ...Object.values(LONGFLAG), NOOP, SIGS, PSDROP, PSALIAS, PSPARAMALIAS, ...Object.values(PSPARAMALIAS), PSPARAMS, PSPOS, GLOSS, GLOSSPS, GLOSSMORE, POOLNAME, NUMS, POOLOF, PROGS, FSKIND, PSOP, PSCMD, ENV0.ps, ENV0.bash, WINPATH]) Object.setPrototypeOf(o, null);
 /* pure:end */
 
 // ---------- spelet ----------
@@ -3159,7 +3159,7 @@ const OUT = {
     : "=== Deploying to 'buildapp-demo'...\n\ni  deploying hosting\n✔  hosting[buildapp-demo]: release complete\n\n✔  Deploy complete!\n\nHosting URL: https://buildapp-demo.web.app",
   'firebase emulators:start': 'i  emulators: Starting emulators: auth, firestore, hosting\n✔  All emulators ready! It is now safe to connect your app.\ni  View Emulator UI at http://127.0.0.1:4000/',
 };
-Object.setPrototypeOf(OUT, null);
+for (const o of [OUT, VERS, MISSING, IPS, NAMES]) Object.setPrototypeOf(o, null);
 // Projektets historik när rundan börjar, senaste först. Grenarna i POOLS.b finns på GitHub, så git switch hittar dem.
 const SEEDLOG = [['3f9c2a1', 'lägg till sök'], ['8b1d0e4', 'fixa menyn'], ['1a2b3c4', 'första versionen']];
 // Vad grenarna på GitHub har utöver main: en commit var med en ny fil, så att switch, merge och diff har något att visa. main är den som git pull hämtar, en gång per runda.
@@ -3878,6 +3878,7 @@ let sideView = null, edTab = 'stats', edFile = null;
 const openDirs = new Set(['projekt']);
 const CHEV = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="m6 4 4 4-4 4"/></svg>';
 const FILEICON = {md: ['M&#8595;', '#519ABA'], js: ['JS', '#CBCB41'], json: ['{}', '#CBCB41'], py: ['py', '#4B8BBE'], sh: ['$', '#89E051'], html: ['&lt;&gt;', '#E37933'], css: ['#', '#519ABA'], yml: ['!', '#A074C4'], env: ['&#9881;', '#E5C07B'], gitignore: ['&#9670;', '#E44D26']};
+Object.setPrototypeOf(FILEICON, null); // en fil kan heta x.constructor
 const fileIcon = n => { const [t, c] = FILEICON[n.split('.').pop().toLowerCase()] || ['&#8801;', '#A0A0A0']; return `<span class="ic" style="color:${c}">${t}</span>`; };
 const codeLines = lines => lines.map((l, i) => `<span class="ln">${i + 1}</span><span>${l}</span>`).join('');
 const mdLine = l => (/^#/.test(l) ? `<span class="mdh">${esc(l)}</span>` : /^\s*- /.test(l) ? esc(l).replace('-', '<span class="br">-</span>') : esc(l));
@@ -4124,7 +4125,7 @@ const treeAt = (t, p) => { const n = look(t, p, S.ps).node; return n && typeof n
 // Lägger en kopia av v på sökvägen p i trädet t (filsystemet, index eller HEAD), eller tar bort den när v saknas
 function place(t, p, v) {
   let n = t;
-  for (const k of p.slice(0, -1)) { if (!n[k] || typeof n[k] !== 'object') own(n, k, {}); n = n[k]; }
+  for (const k of p.slice(0, -1)) { if (!Object.hasOwn(n, k) || typeof n[k] !== 'object') own(n, k, {}); n = n[k]; }
   if (v === undefined) delete n[p.at(-1)]; else own(n, p.at(-1), structuredClone(v));
 }
 const hasFile = n => typeof n === 'string' || (!!n && Object.values(n).some(hasFile));
