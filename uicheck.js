@@ -13,6 +13,12 @@ const CHECKS = [
     await p.evaluate(() => out('# landade')); assert.ok(!await end(), 'en ny rad rycker inte undan texten');
     await cmd('git status'); assert.ok(await end(), 'nytt kommando följer med ner');
   }],
+  ['Enter till ett halvskrivet kommando när rundan tar slut hoppar inte över resultatet', async (p, {cmd}) => {
+    await cmd('start'); await p.keyboard.type('cd ser'); await p.evaluate(() => { S.score = 40; gameOver(); });
+    await p.keyboard.type('ver', {delay: 60}); await p.keyboard.press('Enter');
+    assert.strictEqual(await p.evaluate(() => mode), 'over'); assert.strictEqual(await p.evaluate(() => $('#shared').textContent), '', 'd i kommandot delar inte');
+    await p.waitForTimeout(900); await p.keyboard.press('Enter'); assert.strictEqual(await p.evaluate(() => mode), 'play', 'efter en paus startar Enter');
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];

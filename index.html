@@ -3597,9 +3597,11 @@ function setPack(k) {
   stats();
 }
 
+let overAt = 0; // när rundan tog slut: tangenter mitt i ett kommando ska inte starta nästa
 function gameOver() {
   seekEnd(false);
   mode = 'over';
+  overAt = performance.now();
   document.body.className = '';
   const entry = {s: S.score, l: S.level, c: cpm(), p: S.pack, sh: S.ps ? 'ps' : 'bash', d: isoDay()};
   const scores = scoresLoad();
@@ -5259,6 +5261,7 @@ cmd.addEventListener('keydown', e => {
     return;
   }
   if (mode === 'over') {
+    if ((gap < 400 || e.timeStamp - overAt < 800) && (typing(e) || k === 'Enter')) return e.preventDefault(); // Enter till det halvskrivna kommandot startade en ny runda, så resultatet syntes aldrig
     if (k === 'Enter') start(); else if (k === 'd') share(); else if (k === 'Escape') menu(); else if (!typing(e)) return;
     return e.preventDefault();
   }
