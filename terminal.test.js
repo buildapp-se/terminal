@@ -784,7 +784,18 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   assert.strictEqual(ex('! gh auth login').line, 'gh auth login'); assert.strictEqual(ex('PS C:\\x> ls').line, 'ls'); assert.strictEqual(ex('$HOME').line, '$HOME');
   assert.throws(() => explainLine('echo "hej', false));
 
+  // 2> är felmeddelanden, 1> utskriften, men echo 2 > f skriver tvåan i filen; variabel utan kommando efter; oavgjort läses i ditt skal
+  assert.match(ex('npm test 2> fel.txt').d['2>fel.txt'], /^felmeddelandena hamnar i filen/); assert.match(ex('npm test 1>/dev/null').d['1>/dev/null'], /^utskriften kastas/);
+  assert.deepStrictEqual(ex('echo 2 > f').list.map(p => p[0]), ['echo', '2', '>', 'f']); assert.ok(ex('head -2 f').list.length === 3);
+  assert.doesNotMatch(ex('PORT=3000').d['PORT=3000'], /efter/); assert.doesNotMatch(ex('A=1 && ls').d['A=1'], /efter/);
+  assert.deepStrictEqual([ex('git status', true).ps, ex('git status', false).ps], [true, false]);
+  assert.match(ex('ls | constructor').list[1][1], /pipe/); assert.strictEqual(ex('git log master').d.master, null);
+
   const H = ['git log', 'ls', 'Git diff', 'git log'];
+  assert.strictEqual(findBack(H, 'git log', 2, false), 0);
+  // similar räknar dubbletter: tre lika rader mot en är en tredjedel; ignoreRule hoppar över kommentarer
+  assert.strictEqual(similar('aaaa\naaaa\naaaa\n', 'aaaa\n'), 33); assert.strictEqual(similar('aaaa\n', 'aaaa\naaaa\naaaa\n'), 33);
+  assert.strictEqual(ignoreRule('#a.txt\n\n', '#a.txt'), null);
   assert.strictEqual(findBack(H, 'git', 3, false), 3); assert.strictEqual(findBack(H, 'git', 2, false, 'git log'), -1, 'samma rad en gång till hoppas över');
   assert.strictEqual(findBack(H, 'git', 2, true, 'git log'), 2); assert.strictEqual(findBack(H, 'x', 3, false), -1); assert.strictEqual(findBack([], 'x', -1, false), -1);
 }
