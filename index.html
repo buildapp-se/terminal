@@ -2243,11 +2243,13 @@ function rev(/** @type {string} */ ref, /** @type {any} */ g) {
   return chain && n < chain.length ? chain.slice(n) : null;
 }
 const badRev = (/** @type {string} */ ref) => new Error(`fatal: ambiguous argument '${ref}': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'`);
+// Adressen och mappen i git clone, utan flaggorna och deras värden
+const cloneArgs = (/** @type {string[]} */ u) => u.slice(2).filter((t, i, a) => !t.startsWith('-') && !/^(-b|--branch|--depth|-o|--origin)$/.test(a[i - 1] ?? ''));
 function gitRefs(u, g, inRepo = true) {
   if (u[0] !== 'git') return;
   if (u[1] === '-C') u = ['git', ...u.slice(3)];
   else if (u.includes('-C') && !['commit', 'branch', 'rebase'].includes(u[1])) throw new Error("error: unknown switch `C'"); // -C gäller git bara före underkommandot
-  const sub = u[1], args = u.slice(2).filter(t => !t.startsWith('-')), n = args[0], br = g.branches;
+  const sub = u[1], args = sub === 'clone' ? cloneArgs(u) : u.slice(2).filter(t => !t.startsWith('-')), n = args[0], br = g.branches;
   if (!inRepo && NEEDREPO.has(sub)) throw new Error('fatal: not a git repository (or any of the parent directories): .git');
   const fresh = x => { if (br.has(x)) throw new Error(`fatal: a branch named '${x}' already exists`); br.add(x); };
   const onGH = x => !g.gone?.has(x) && (REMOTE.includes(x) || !!g.origin?.has(x)); // grenarna på GitHub: de från början och de du skickat dit, utom de som tagits bort med push --delete
@@ -4375,7 +4377,7 @@ function gitWorld(u) {
     return mod.length ? ['Unstaged changes after reset:', ...mod.map(([p, st]) => `${st}       ${p.join('/')}`)].join('\n') : '';
   }
   if (u[1] === 'clone' && args[0]) {
-    const name = cloneName(args), repo = {'.git': {HEAD: 'ref: refs/heads/main'}, 'README.md': `# ${name}\n`}, base = look(S.base, cwd, S.ps).node; // ponytail: HEAD för alla repon i ett träd
+    const name = cloneName(cloneArgs(u)), repo = {'.git': {HEAD: 'ref: refs/heads/main'}, 'README.md': `# ${name}\n`}, base = look(S.base, cwd, S.ps).node; // ponytail: HEAD för alla repon i ett träd
     if (Object.hasOwn(here, name)) throw new Error(`fatal: destination path '${name}' already exists and is not an empty directory.`);
     own(here, name, repo);
     if (base && typeof base === 'object') for (const t of [S.base, S.index]) place(t, [...cwd, name], repo); // klonen är redan committad: git status där inne är ren
@@ -4398,7 +4400,7 @@ function gitOk(b) {
         const to = S.refs.get(args[0]) ?? S.origin.get(args[0]), way = to && inTheWay(repoOf(S.cwd) ?? S.cwd, to[0].tree ?? WORLD);
         if (S.merge || S.unmerged.size || way && (way.clash.length || way.stray.length)) return false;
       }
-      if (u[0] === 'git' && u[1] === 'clone' && args[0] && here && Object.hasOwn(here, cloneName(args))) return false;
+      if (u[0] === 'git' && u[1] === 'clone' && args[0] && here && Object.hasOwn(here, cloneName(cloneArgs(u)))) return false;
       if (u[0] === 'git' && (['add', 'restore'].includes(u[1]) || (u[1] === 'checkout' && u.includes('--'))) && pathspec(u[1], args, gitCwd(u), S.fs, S.index, S.ps, stagedOnly(u) ? S.base : undefined)) return false; // filen måste finnas, som i riktig git
       if (u[0] === 'git' && u[1] === 'blame' && typeof look(S.base, resolve(gitCwd(u), args.at(-1)), S.ps).node !== 'string') return false; // blame läser det som är committat
     }

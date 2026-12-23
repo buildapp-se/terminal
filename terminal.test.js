@@ -970,4 +970,6 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   S = w.ps(false);
   assert.match(go('wget'), /^wget: missing URL/); assert.match(go('wget example.com'), /http:\/\/example\.com\nResolving example\.com\.\.\.[^]*Saving to: 'index\.html'/);
   assert.match(go('wget https://example.com/a/data.json'), /Saving to: 'data\.json'/);
+  // git clone: värdet efter --depth och -b är inte adressen (mappen hette https://github.com/a/b)
+  for (const [c, d] of [['--depth 1 https://github.com/a/b', 'b'], ['-b dev https://github.com/a/c.git', 'c'], ['https://github.com/a/b.git --depth 1 egen', 'egen']]) { assert.match(go('git clone ' + c), new RegExp(`^Cloning into '${d}'`), c); assert.ok(isDir(d), c); }
 }
