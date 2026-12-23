@@ -1022,6 +1022,17 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     S = w.ps(ps); assert.match(go('git rm *.log'), /^rm 'app\.log'/); assert.ok(!('app.log' in S.fs.projekt));
   }
   S = w.ps(true); S.fs.projekt['notes.txt'] = 'ny'; go('git add NOTES.TXT'); assert.match(go('git status'), /Changes to be committed:[^]*modified: +notes\.txt/); assert.doesNotMatch(go('git status'), /NOTES\.TXT/);
+  // .gitignore gäller också för git status och git add (avläst i git 2.55): otrackade filer den nämner syns inte och läggs inte till, -f går förbi. Världens .env är redan spårad.
+  for (const ps of [false, true]) {
+    S = w.ps(ps); S.fs.projekt.node_modules = {a: 'x'}; S.fs.projekt.spel.node_modules = {b: 'x'};
+    assert.match(go('git status'), /nothing to commit, working tree clean/);
+    go('git add .'); assert.match(go('git status'), /working tree clean/);
+    assert.match(go('git add node_modules'), /^The following paths are ignored by one of your \.gitignore files:\nnode_modules\nhint: Use -f if you really want to add them\./); assert.match(go('git status'), /working tree clean/);
+    S.fs.projekt['z.txt'] = 'z'; go('git add z.txt node_modules'); assert.match(go('git status'), /new file: +z\.txt/);
+    S.fs.projekt.spel['ny.txt'] = 'x'; go('git add spel'); assert.match(go('git status'), /spel\/ny\.txt/); assert.doesNotMatch(go('git status'), /node_modules/);
+    go('git add -f node_modules'); assert.match(go('git status'), /new file: +node_modules\/a/);
+    S = w.ps(ps); S.fs.projekt['.env'] = 'API_KEY=ny'; assert.match(go('git status'), /modified: +\.env/); go('git add .env'); assert.match(go('git status'), /Changes to be committed:[^]*\.env/);
+  }
   // [ utan ] är vanlig text (bash 5.3), ett filnamn med [ går att använda, [ab] och [!ab] är klasser
   S = w.ps(false); for (const [f, v] of [['a1', ''], ['b1', ''], ['c1', ''], ['x[1', '']]) S.fs.projekt[f] = v;
   assert.match(go('ls ['), /ls: cannot access '\[': No such file or directory/); assert.match(go('cat foo['), /cat: 'foo\[': No such file or directory|cat: foo\[: No such file or directory/);

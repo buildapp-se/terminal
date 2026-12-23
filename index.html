@@ -4145,11 +4145,13 @@ function place(t, p, v) {
 const hasFile = n => typeof n === 'string' || (!!n && Object.values(n).some(hasFile));
 // Filerna under x som sökvägar, i bokstavsordning (en fil ger sig själv)
 const leaves = (/** @type {any} */ x, /** @type {string[]} */ at) => (typeof x === 'string' ? [at] : Object.entries(x ?? {}).sort(([a], [b]) => a.localeCompare(b)).flatMap(([k, v]) => leaves(v, [...at, k])));
+// Om repots .gitignore nämner filen p (från repots rot). ponytail: bara .gitignore i roten.
+const ignored = (/** @type {string[]} */ R, /** @type {string[]} */ p) => { const t = look(S.fs, [...R, '.gitignore'], S.ps).node; return typeof t === 'string' && !!ignoreRule(t, p.join('/')); };
 // Vad git status visar för repot, från repots rot: staged (HEAD mot index) och work (index mot filerna, U = otrackad).
 // Tomma mappar syns inte, git sparar bara filer. Källkontrollen visar projekt när du står utanför alla repon.
 function repoChanges(root = repoOf(S.cwd) ?? ['projekt']) {
   // En mapp som lagts till eller tagits bort blir en rad per fil, som git listar dem; bara en otrackad mapp står som mapp (budget/)
-  const each = (from, to, folder) => ([p, st]) => { const t = st === 'D' ? from : to, n = look(t, [...root, ...p], S.ps).node; return typeof n !== 'object' || folder && st === 'U' ? (hasFile(n) ? [[p, st]] : []) : leaves(n, p).map(q => [q, st]); };
+  const each = (from, to, folder) => ([p, st]) => { const t = st === 'D' ? from : to, n = look(t, [...root, ...p], S.ps).node; return folder && st === 'U' ? (leaves(n, p).some(q => !ignored(root, q)) ? [[p, st]] : []) : typeof n !== 'object' ? [[p, st]] : leaves(n, p).map(q => [q, st]); };
   return {root, staged: changes(treeAt(S.base, root), treeAt(S.index, root)).flatMap(each(S.base, S.index, false)), work: changes(treeAt(S.index, root), treeAt(S.fs, root)).flatMap(each(S.index, S.fs, true))};
 }
 // Sökvägen to sedd från mappen from, som git status skriver den: ../notes.txt från en undermapp
@@ -4286,7 +4288,14 @@ function gitWorld(u) {
     if (bad) throw new Error(bad);
     const under = (/** @type {string[]} */ q) => paths.some(p => p.every((k, i) => k === q[i]));
     if (only) { for (const [p, st] of repoChanges(R).work) { const q = [...R, ...p]; if (st !== 'U' && under(q)) place(S.index, q, look(S.fs, q, S.ps).node); } }
-    else for (const p of paths) place(S.index, p, look(S.fs, p, S.ps).node);
+    else {
+      // Otrackade filer som .gitignore nämner hoppas över, och nämns de själva säger git ifrån men lägger till resten. -f går förbi.
+      const skip = u.includes('-f') || u.includes('--force') ? [] : paths.flatMap(p => leaves(look(S.fs, p, S.ps).node, p)).filter(q => !q.includes('.git') && ignored(R, q.slice(R.length)) && look(S.index, q, S.ps).node === undefined);
+      for (const p of paths) place(S.index, p, look(S.fs, p, S.ps).node);
+      for (const q of skip) { place(S.index, q, undefined); prune(S.index, q, R); }
+      const named = paths.filter(p => p.length > R.length && skip.some(q => p.every((k, i) => k === q[i])) && ignored(R, [...p.slice(R.length), ...(typeof look(S.fs, p, S.ps).node === 'object' ? [''] : [])]));
+      if (named.length) throw new Error(['The following paths are ignored by one of your .gitignore files:', ...named.map(rel), 'hint: Use -f if you really want to add them.'].join('\n'));
+    }
     for (const k of [...S.unmerged]) if (paths.some(p => (k + '/').startsWith(p.join('/') + '/'))) S.unmerged.delete(k); // git add säger att konflikten är löst
     return '';
   }
