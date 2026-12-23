@@ -74,7 +74,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   omöjligheter ger gits egna fel (`gitRefs`, ren och testad) och räknas som fel även när blocket matchar.
   `S.index` är staging: commit tar bara det stagade (`-a` stagar kända filer), `git stash`/`pop`/`list`
   (pop slår ihop med en fil som stagats under tiden, `merge3`; en konflikt ligger i `S.unmerged` tills `git add`),
-  `git reset` (`--soft`, `--hard`, `HEAD~n` via `back`, `origin/main`). Varje commit sparar sitt träd och sin förälder (`par`; `other` i en merge-commit). Sedan 2026-12-23 har varje gren en egen kedja: `S.commits` (den du står på), `S.refs` (lokala), `S.origin` (GitHub, `GHWORK` ger grenarna där en commit var); `rev` läser refs, `logOf` historiken, `checkoutTree` byter filerna, `merge`, `push` och `pull` ligger bredvid `gitWorld`.
+  `git reset` (`--soft`, `--hard`, `HEAD~n` via `back`, `origin/main`). Varje commit sparar sitt träd och sin förälder (`par`; `other` i en merge-commit). Sedan 2026-12-23 har varje gren en egen kedja: `S.commits` (den du står på), `S.refs` (lokala), `S.origin` (GitHub, `GHWORK` ger grenarna där en commit var); `rev` läser refs, `logOf` historiken, ett repo inuti ett annat rörs aldrig av det yttre (`isRepo`, `swap`), `gitPipe` skickar git-utskriften genom `piped`, `checkoutTree` byter filerna, `merge`, `push` och `pull` ligger bredvid `gitWorld`.
   `gitOk(b)` provkör ett blocks git-kommandon innan det dras. Commit utan något stagat löser ändå blocket
   (rundan börjar rent) men skriver gits text och tipset om `git add`. `S.commits` börjar med `SEEDLOG`.
   `git status` och `branch` i `OUT` läser `S`, `git log` och `show` ligger i `gitWorld`; källkontrollen visar Staged Changes.

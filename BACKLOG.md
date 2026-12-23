@@ -222,3 +222,15 @@ Varje rad reproducerades med ett rött test i `terminal.test.js` före rättning
 - [x] `[P2]` `git add ..` la en namnlös post i spelets index, och `git mv notes.txt ..` flyttade filen ut ur repot (`64690ab`).
 - [x] `[P2]` Fel sorts värde i `term-pet` (till exempel `5`) stoppade hela sidan (`99dbaf8`).
 - [ ] `[P3]` Sett men inte rättat: `git log <fil>` filtrerar inte på filen, `git stash -u` lämnar otrackade filer kvar, `head -n -1` läses som `head -n 1`, `firebase use` utan projekt svarar "Now using project use", och `git status` listar filerna i världens ordning i stället för bokstavsordning.
+
+## Runda 5, granskning 2026-12-23 (dagens 16 commits lästa mot `756ee75`)
+
+Varje rad har ett test i `terminal.test.js` som är rött mot `a941b94`. Förlagorna är avlästa i git 2.55.
+
+- [x] `[P1]` En klon i projekt försvann när man sedan körde `git pull`, `git switch` eller `git merge` i projekt, och `git pull` skrev `delete mode 100644 b/.git/HEAD`. Kom med den nya grenmodellen (`d445079`); `git reset --hard HEAD~1` gjorde det redan före i dag. Ett repo inuti ett annat jämförs, byts och återställs nu aldrig av det yttre (`isRepo`, `swap`).
+- [x] `[P2]` `git log --author Du`, `--grep fixa`, `--since "2 days ago"` och `-S API` gav `fatal: ambiguous argument` (kom med `d445079`). Ordet efter flaggan är ett värde (`LOGVAL`). `--max-count 1` med mellanslag begränsar också.
+- [x] `[P2]` `git log --oneline | head -2` visade alla commits (kom med `d445079`). Git i ett rör går nu genom samma `piped` som filkommandona, så `grep`, `wc -l`, `Select-Object` och `Select-String` fungerar efter git, även efter `git status` och `git branch`.
+- [x] `[P2]` Första `git push -u origin main` i ett eget repo (`git init`) skrev som om GitHub redan hade grenen. Nu `[new branch]`, och en push utan `-u` säger att upstream saknas. `gh repo create --push` räknas som första pushen.
+- [x] `[P2]` `git init` och `git add .` i hemmappen la allt i en mapp som hette `undefined` (fanns före i dag).
+- [x] `[P3]` Blocket "Slå ihop grenen" drogs även när git skulle vägra (något stagat, eller en halvfärdig merge), så rätt svar räknades som fel.
+- [ ] `[P3]` Sett men inte rättat, lika före i dag: `git log > fil` skriver ingen fil, `git switch -C` och `--create` tas inte, `git checkout HEAD -- fil` och `git restore --source` ger pathspec-fel, `--author` och `--grep` filtrerar inte, och en klon i projekt syns inte som otrackad i `git status` (git visar `?? b/`).
