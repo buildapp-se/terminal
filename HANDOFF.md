@@ -153,3 +153,9 @@ Testerna från grenen `compute/2026-12-02` (syntaxfel, komplettering, merge3) ä
 ## Session: kvotpass 2026-12-23 (gren `kvot/2026-12-23`, worktree `C:\dev\_wt\terminal-1223a`), klar
 
 Omfång: arbetslistan i `aifabriken/runs/2026-12-23-kvotbatch/uppgifter/terminal.md`. Gjort: egen svensk `404.html`, tester för `OUT`, `sample`, `gitWorld`, `changes` och `petTip` plus varje svar i varje paket (hela skriptet mot en DOM-attrapp), och en ny git-modell där varje gren har egna commits och filer (switch, merge med konflikt och `--abort`, push, pull, diff mot gren, `git show` med rename och `origin/main`). Inte gjort: `noImplicitAny` (488 rader bara i `pure`, krockar med utkast-PR #1). Detaljer, val och förenklingar i BACKLOG under "Kvotpass 2026-12-23". Verifierat: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `stallcheck.js`, skripten i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot-terminal\` (`branch.cjs` och `p404.cjs` röda live före, gröna lokalt; `diffgit.cjs` jämför slumpade flöden med riktig git 2.55).
+
+## Session: kvotpass 2, 2026-12-23 (gren `kvot2/2026-12-23`, worktree `C:\dev\_wt\terminal-1223b`), klar
+
+reviewedAt: 2026-12-23
+
+Omfång: de fem godkända förslagen från 2026-12-02 och granskningsraderna. Gjort: ledtråd för halva poängen, `?` förklarar ett inklistrat kommando, Ctrl+R/A/E/U, tangentrad på telefon, `tools/shell-check.mjs`. Detaljer, val och det som är kvar i BACKLOG under "Kvotpass 2, 2026-12-23", mätningar i `CONTEXT.md` (Audits). Verifierat: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `tools/shell-check.mjs`, `stallcheck.js` (fs, git, vett), `feat.cjs` och `a11y.cjs` i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot2-terminal\` lokalt och live. Pushat till `main` (`0b58671`) och live 2026-12-23, Pages-körningen 51234545583. Inte provat: riktig telefon, skärmläsare. Utkast-PR #1 rör samma `index.html` och krockar mer nu.
