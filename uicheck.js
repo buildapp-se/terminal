@@ -30,6 +30,11 @@ const CHECKS = [
     assert.match(await p.innerText('#screen'), /# kortkommandon/); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'cmd');
     await p.click('[data-menu=File]'); assert.strictEqual(await at(), 'File', 'med mus markeras ingen rad');
   }],
+  ['paket och nivå som väljs med pilarna syns', async p => {
+    const seen = s => p.evaluate(s => { const e = $(s), r = e.getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every(y => e.contains(document.elementFromPoint(r.left + Math.min(12, r.width / 2), y))); }, s);
+    for (const k of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp']) { await p.keyboard.press(k); assert.ok(await seen('[data-pack][aria-pressed=true]'), k); }
+    await p.keyboard.press('ArrowRight'); assert.ok(await seen('#lv'), 'nivån');
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];
