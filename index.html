@@ -2064,7 +2064,8 @@ The item at ${full(a0)} has children and the Recurse parameter was not specified
 }
 
 // Rör: första kommandot körs mot filsystemet, resten filtrerar dess rader. Ett filter vi inte kan ger null, som förut.
-function piped(fs, cwd, key, ps, env = {}) {
+/** @param {string[]} [src] raderna från första ledet, när något annat än filsystemet skrev dem (git) */
+function piped(fs, cwd, key, ps, env = {}, src) {
   /** @type {string[][]} */
   const stages = [[]];
   for (const t of key) t === '|' ? stages.push([]) : stages[stages.length - 1].push(t);
@@ -2095,7 +2096,7 @@ function piped(fs, cwd, key, ps, env = {}) {
     walk(node, start === '.' ? [] : start.split(/[\\/]/));
     return {cwd, out: out.length ? ['', ...out, ''] : [], note: NONE};
   }
-  const r = fake(fs, cwd, first, ps, env);
+  const r = src ? {out: src} : fake(fs, cwd, first, ps, env);
   if (!r) return null;
   let lines = !ps && c === 'ls' ? r.out.flatMap(l => l.split(/ {2,}/)) : c === 'sls' ? r.out.filter(Boolean) : r.out; // ls i en pipe skriver ett namn per rad
   const hs = l => parseFloat(l) * ({K: 1, M: 1024, G: 1048576}[l.match(/^[\d.]+([KMG])/)?.[1]] ?? 1);
@@ -3376,7 +3377,7 @@ function run(raw) {
       if (r?.out.some(l => l.includes('skatten!')) && key.some(t => /skatt\.txt$/i.test(t))) treasure(); // cat, Get-Content, less
       // git före utskriften, som visar commitens hash. Gits fel (okänd gren, grenen finns redan) är fel, även för ett block.
       let g;
-      try { g = gitWorld(u); } catch (e) { errs++; msgs.push(e.message); continue; }
+      try { g = gitPipe(u, gitWorld(u)); } catch (e) { errs++; msgs.push(e.message); continue; }
       if (killing) S.env['?killed'] = true; // port 3000 är ledig resten av rundan: lsof, netstat och PORTS visar det
       // Det världen svarade vinner över den påhittade utskriften i OUT; tom utskrift med note (inga träffar) visar noten
       const said = g !== undefined ? (g ? g.split('\n') : [QUIET]) : r && (r.out.length ? r.out : r.note ? [r.note] : null);
@@ -3899,9 +3900,12 @@ const mdLine = l => (/^#/.test(l) ? `<span class="mdh">${esc(l)}</span>` : /^\s*
 const node = path => path.split('/').reduce((n, k) => (n && typeof n === 'object' && Object.hasOwn(n, k) ? n[k] : undefined), S?.fs ?? WORLD);
 
 // Vad git skulle visa som ändrat: jämför låtsasfilsystemet med hur det såg ut från början
+// Ett repo inuti ett annat (en klon i projekt) är sitt eget: det yttre jämför, byter och återställer aldrig filerna i det (avläst i git 2.55).
+const isRepo = (/** @type {any} */ x) => typeof x === 'object' && !!x && Object.hasOwn(x, '.git');
 function changes(a, b, path = []) {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => k !== '.git').flatMap(k => {
     const p = [...path, k];
+    if (Object.hasOwn(a, k) && isRepo(a[k]) && (!Object.hasOwn(b, k) || typeof b[k] !== 'object' || isRepo(b[k]))) return []; // rm -rf b/.git: då är b en vanlig mapp igen
     if (!Object.hasOwn(b, k)) return [[p, 'D']];
     if (!Object.hasOwn(a, k)) return [[p, 'U']];
     if (typeof a[k] === 'object' && typeof b[k] === 'object') return changes(a[k], b[k], p);
@@ -3969,7 +3973,7 @@ function commitHead(/** @type {any} */ c) {
 // Filerna som skiljer träden a och b, [sökväg, före, efter] i bokstavsordning
 const treeDiff = (/** @type {any} */ a, /** @type {any} */ b) => {
   const txt = (/** @type {any} */ t, /** @type {string[]} */ p) => { const n = look(t, p, S.ps).node; return typeof n === 'string' ? n : undefined; };
-  return changes(a, b).flatMap(([p, st]) => leaves(look(st === 'D' ? a : b, p, S.ps).node, p)).map(p => /** @type {[string[], string | undefined, string | undefined]} */ ([p, txt(a, p), txt(b, p)]))
+  return changes(a, b).flatMap(([p, st]) => { const n = look(st === 'D' ? a : b, p, S.ps).node; return isRepo(n) ? [] : leaves(n, p); }).map(p => /** @type {[string[], string | undefined, string | undefined]} */ ([p, txt(a, p), txt(b, p)]))
     .sort((x, y) => (x[0].join('/') < y[0].join('/') ? -1 : 1));
 };
 // Samma sak som rader [sökväg, U, M eller D], som i repoChanges
@@ -4094,8 +4098,10 @@ function merge(/** @type {string} */ n, /** @type {string[]} */ R, noff = false)
 }
 // git push mot GitHub i världen. Det git vägrar skrivs ut med ett tips men stoppar inte blocket, som commit utan något stagat.
 // Ger undefined för en gren du inte har: blocket "Skicka grenen {b}" får sin utskrift ur OUT.
-function push(/** @type {string[]} */ u, /** @type {string[]} */ args) {
-  const b = !args[1] || args[1] === 'HEAD' ? S.branch : args[1], mine = S.refs.get(b), old = S.origin.get(b);
+function push(/** @type {string[]} */ u, /** @type {string[]} */ args, /** @type {string[]} */ R) {
+  // Ett repo du gjort själv med git init är nytt för GitHub: första pushen skapar grenen, sedan har .git en HEAD som i en klon (tracking)
+  const dot = look(S.fs, [...R, '.git'], S.ps).node, own = typeof dot === 'object' && !Object.hasOwn(dot, 'HEAD');
+  const b = !args[1] || args[1] === 'HEAD' ? S.branch : args[1], mine = S.refs.get(b), old = own ? undefined : S.origin.get(b);
   if (!mine || u.includes('--tags')) return;
   const set = u.includes('-u') || u.includes('--set-upstream'), up = set ? `branch '${b}' set up to track 'origin/${b}'.` : '', to = 'To github.com:du/projekt.git';
   const force = u.some(t => /^(-f|--force|--force-with-lease)$/.test(t)), id = mine[0].id;
@@ -4104,6 +4110,7 @@ function push(/** @type {string[]} */ u, /** @type {string[]} */ args) {
   const ff = !old || hasCommit(logOf(mine), old[0]);
   if (!ff && !force) return `${to}\n ! [rejected]        ${b} -> ${b} (non-fast-forward)\nerror: failed to push some refs to 'github.com:du/projekt.git'\nhint: Updates were rejected because the tip of your current branch is behind\nhint: its remote counterpart.\n# GitHub har commits som du inte har, till exempel den du skrev om med --amend eller tog bort med reset. git pull hämtar dem.`;
   S.origin.set(b, [...mine]); S.gone.delete(b);
+  if (own) dot.HEAD = 'ref: refs/heads/main';
   return !old ? [`remote: Create a pull request for '${b}' on GitHub by visiting:\nremote:      https://github.com/du/projekt/pull/new/${b}\n${to}\n * [new branch]      ${b} -> ${b}`, up].filter(Boolean).join('\n')
     : [`${to}\n ${ff ? ' ' : '+'} ${old[0].id}${ff ? '..' : '...'}${id}  ${b} -> ${b}${ff ? '' : ' (forced update)'}`, up].filter(Boolean).join('\n');
 }
@@ -4120,12 +4127,22 @@ function pull(/** @type {string[]} */ args, /** @type {string[]} */ R) {
   if (!hasCommit(logOf(S.commits), theirs[0]) && !hasCommit(logOf(theirs), S.commits[0])) return 'hint: You have divergent branches and need to specify how to reconcile them.\nfatal: Need to specify how to reconcile divergent branches.\n# Både du och GitHub har nya commits. git merge origin/' + b + ' slår ihop dem.';
   return got + merge('origin/' + b, R);
 }
+// Mapparna i x som är egna repon
+const repos = (/** @type {any} */ x, /** @type {string[]} */ at = []) => Object.entries(x).flatMap(([k, v]) => (k === '.git' || typeof v !== 'object' ? [] : isRepo(v) ? [[...at, k]] : repos(v, [...at, k])));
+// Trädet t blir to i repot R, men repon inuti R står kvar som de är
+function swap(/** @type {any} */ t, /** @type {string[]} */ R, /** @type {any} */ to) {
+  const kept = repos(treeAt(t, R)).map(p => /** @type {[string[], any]} */ ([[...R, ...p], structuredClone(look(t, [...R, ...p], S.ps).node)]));
+  const plain = repos(to).filter(p => typeof look(t, [...R, ...p], S.ps).node === 'object'); // .git borttaget: mappen är din, bara .git ska inte komma tillbaka
+  place(t, R, to);
+  for (const p of repos(treeAt(t, R))) place(t, plain.some(q => q.join('/') === p.join('/')) ? [...R, ...p, '.git'] : [...R, ...p], undefined);
+  for (const [p, v] of kept) place(t, p, v);
+}
 // Filerna i repot R som i HEAD, men otrackade filer får vara kvar (som git stash och reset --hard). Ger det som försvann.
 function clean(R) {
   const {staged, work} = repoChanges(R), fresh = structuredClone(treeAt(S.base, R)), dotgit = treeAt(S.fs, R)['.git'];
   for (const [p] of changes(treeAt(S.index, R), treeAt(S.fs, R)).filter(c => c[1] === 'U')) place(fresh, p, look(S.fs, [...R, ...p], S.ps).node); // även tomma mappar
   if (dotgit) own(fresh, '.git', dotgit);
-  place(S.fs, R, fresh); place(S.index, R, treeAt(S.base, R)); S.unmerged.clear();
+  swap(S.fs, R, fresh); swap(S.index, R, treeAt(S.base, R)); S.unmerged.clear();
   if (typeof look(S.fs, S.cwd, S.ps).node !== 'object') S.cwd = [...R];
   return [...new Set([...staged, ...work.filter(c => c[1] !== 'U')].map(([p]) => p.join('/')))];
 }
@@ -4138,13 +4155,14 @@ function repoOf(cwd) {
 const treeAt = (t, p) => { const n = look(t, p, S.ps).node; return n && typeof n === 'object' ? n : {}; };
 // Lägger en kopia av v på sökvägen p i trädet t (filsystemet, index eller HEAD), eller tar bort den när v saknas
 function place(t, p, v) {
+  if (!p.length) { const all = structuredClone(v ?? {}); for (const k of Object.keys(t)) delete t[k]; for (const k of Object.keys(all)) own(t, k, all[k]); return; } // git init i hemmappen: trädet självt
   let n = t;
   for (const k of p.slice(0, -1)) { if (!Object.hasOwn(n, k) || typeof n[k] !== 'object') own(n, k, {}); n = n[k]; }
   if (v === undefined) delete n[p.at(-1)]; else own(n, p.at(-1), structuredClone(v));
 }
 const hasFile = n => typeof n === 'string' || (!!n && Object.values(n).some(hasFile));
-// Filerna under x som sökvägar, i bokstavsordning (en fil ger sig själv)
-const leaves = (/** @type {any} */ x, /** @type {string[]} */ at) => (typeof x === 'string' ? [at] : Object.entries(x ?? {}).sort(([a], [b]) => a.localeCompare(b)).flatMap(([k, v]) => leaves(v, [...at, k])));
+// Filerna under x som sökvägar, i bokstavsordning (en fil ger sig själv), utan dem i repon längre in
+const leaves = (/** @type {any} */ x, /** @type {string[]} */ at) => (typeof x === 'string' ? [at] : Object.entries(x ?? {}).sort(([a], [b]) => a.localeCompare(b)).flatMap(([k, v]) => (isRepo(v) ? [] : leaves(v, [...at, k]))));
 // Om repots .gitignore nämner filen p (från repots rot). ponytail: bara .gitignore i roten.
 const ignored = (/** @type {string[]} */ R, /** @type {string[]} */ p) => { const t = look(S.fs, [...R, '.gitignore'], S.ps).node; return typeof t === 'string' && !!ignoreRule(t, p.join('/')); };
 // Vad git status visar för repot, från repots rot: staged (HEAD mot index) och work (index mot filerna, U = otrackad).
@@ -4168,8 +4186,10 @@ const cloneName = args => args[1] ?? args[0].split('/').at(-1).replace(/\.git$/,
 // Ett påhittat objekt-id i gits längd (40 hexsiffror), som Dropped refs/stash@{0} (…) skriver
 const hex40 = () => Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
 // git ändrar också världen: clone ger en mapp, init ett repo, commit en rad i källkontrollen, grenarna i gitRefs.
+const LOGVAL = /^(--(author|committer|grep|since|until|after|before|skip|max-count|date)|-[nSGL])$/; // git log --author Du: ordet efter hör till flaggan, det är ingen gren
 // Ger utskriften när den beror på hur världen såg ut före kommandot (undefined: OUT svarar) och kastar gits riktiga fel.
 function gitWorld(u) {
+  if (u[0] === 'gh' && u.includes('--push') && repoOf(S.cwd)) push(['-u'], [], repoOf(S.cwd)); // gh repo create --push skickar grenen, så nästa git push har inget nytt
   if (u[0] !== 'git') return;
   const stop = u.findIndex(t => OPS.has(t)); // git log | head: bara git-delen
   if (stop > 0) u = u.slice(0, stop);
@@ -4186,7 +4206,7 @@ function gitWorld(u) {
     const names = S.ps ? [] : glob(S.fs, cwd, t, false), re = globRe(t, false);
     return names.length ? names : [...new Set((u[1] === 'add' ? [S.fs, S.index] : [S.index]).flatMap(x => leaves(treeAt(x, cwd), [])).filter(p => !p.includes('.git')).map(p => p.join('/')))].filter(p => re.test(p));
   };
-  const args = u.slice(2).filter(t => !t.startsWith('-')).flatMap(t => { const hit = isGlob(t) && ['add', 'rm', 'restore', 'checkout'].includes(u[1]) ? wild(t) : []; return hit.length ? hit : [t]; });
+  const args = u.slice(2).filter((t, i, a) => !t.startsWith('-') && !(u[1] === 'log' && LOGVAL.test(a[i - 1] ?? ''))).flatMap(t => { const hit = isGlob(t) && ['add', 'rm', 'restore', 'checkout'].includes(u[1]) ? wild(t) : []; return hit.length ? hit : [t]; });
   const far = ['add', 'rm', 'mv', 'restore', 'reset', 'checkout'].includes(u[1]) && args.find(f => { const p = resolve(cwd, f); return !R.every((k, i) => k === p[i]); });
   if (far) throw new Error(`fatal: ${u[1] === 'mv' ? '' : far + ': '}'${far}' is outside repository at '${where(R, S.ps).replace(/\\/g, '/')}'`);
   const rel = (/** @type {string[]} */ p) => p.slice(R.length).join('/');
@@ -4219,7 +4239,7 @@ function gitWorld(u) {
     const body = (/** @type {any} */ c) => { const f = stat || patch && !c.other ? commitFiles(c, R) : []; return f.length ? (one ? '\n' : '\n\n') + (stat ? diffStat(f) : f.flatMap(x => x[1])).join('\n') : ''; };
     const text = (/** @type {any} */ c) => (one ? `${c.id}${deco(c)} ${c.msg}` : commitHead(c)) + body(c);
     if (u[1] === 'show') { const c = rev(args[0] ?? 'HEAD', S)?.[0]; if (!c) throw badRev(args[0]); return text(c); }
-    const max = u.map(t => /^-(?:n|-max-count=)?(\d+)$/.exec(t)?.[1]).find(Boolean) ?? (u.includes('-n') ? args.find(t => /^\d+$/.test(t)) : undefined);
+    const max = u.map(t => /^-(?:n|-max-count=)?(\d+)$/.exec(t)?.[1]).find(Boolean) ?? /^\d+$/.exec(u[u.findIndex(t => t === '-n' || t === '--max-count') + 1])?.[0];
     const not = range ? logOf(rev(revs[0], S)) : [];
     const list = u.includes('--all') ? logOf(S.commits, ...S.refs.values(), ...S.origin.values()) : logOf(rev(revs.at(-1) ?? 'HEAD', S)).filter(c => !hasCommit(not, c));
     return list.slice(0, max === undefined ? Infinity : +max).map(text).join(one ? '\n' : '\n\n');
@@ -4269,7 +4289,7 @@ function gitWorld(u) {
     const w = Math.max(...rows.map(r => r[1].length)), nw = String(rows.length).length;
     return rows.map((r, i) => `${r[0]} (${r[1].padEnd(w)} ${r[2]} ${String(i + 1).padStart(nw)}) ${r[3]}`).join('\n');
   }
-  if (u[1] === 'push') return push(u, args);
+  if (u[1] === 'push') return push(u, args, R);
   if (typeof here !== 'object') return;
   if (u[1] === 'pull') return pull(args, R);
   if (u[1] === 'merge' && u.includes('--abort')) {
@@ -4402,13 +4422,13 @@ function gitWorld(u) {
     else {
       if (ref) S.commits.splice(0, S.commits.length, ...rev(ref, S));
       const T = S.commits[0].tree ?? WORLD;
-      if (typeof look(T, R, S.ps).node === 'object') place(S.base, R, treeAt(T, R)); // en klon finns inte i commitens träd
+      if (typeof look(T, R, S.ps).node === 'object') swap(S.base, R, treeAt(T, R)); // en klon finns inte i commitens träd
       if (!u.includes('--soft')) { S.merge = null; S.unmerged.clear(); }
       if (u.includes('--hard')) {
         const gone = clean(R);
         return `HEAD is now at ${S.commits[0].id} ${S.commits[0].msg}` + (gone.length ? `\n# Borta för gott: ${gone.join(', ')}. Det som aldrig committades kan git inte ta tillbaka.` : '');
       }
-      if (!u.includes('--soft')) place(S.index, R, treeAt(S.base, R));
+      if (!u.includes('--soft')) swap(S.index, R, treeAt(S.base, R));
     }
     const mod = repoChanges(R).work.filter(c => c[1] !== 'U');
     return mod.length ? ['Unstaged changes after reset:', ...mod.map(([p, st]) => `${st}       ${p.join('/')}`)].join('\n') : '';
@@ -4426,6 +4446,13 @@ function gitWorld(u) {
     return `${again ? 'Reinitialized existing' : 'Initialized empty'} Git repository in ${[S.ps ? 'C:/Users/du' : '/home/du', ...cwd].join('/')}/.git/`;
   }
 }
+// git log | head: git-utskriften g genom resten av röret, som filsystemets kommandon
+function gitPipe(/** @type {string[]} */ u, /** @type {string | undefined} */ g) {
+  const at = u.indexOf('|');
+  if (u[0] !== 'git' || at < 0) return g;
+  const lines = (g === undefined ? sample(u.slice(0, at), S.ps) : g ? g.split('\n') : []).filter(l => !l.startsWith('# '));
+  return piped(S.fs, S.cwd, canon(u, S.ps, S.ps), S.ps, S.env, lines)?.out.join('\n') ?? g;
+}
 // Går blockets git att köra i världen som den är nu? Grenarna provkörs på en kopia, clone vill ha en ledig mapp.
 function gitOk(b) {
   const g = {branch: S.branch, branches: new Set(S.branches), gone: new Set(S.gone), commits: S.commits, refs: S.refs, origin: S.origin, ps: S.ps}, here = look(S.fs, S.cwd, S.ps).node;
@@ -4433,7 +4460,8 @@ function gitOk(b) {
     for (const st of b.steps) {
       const u = tokenize(st[0].raw, S.ps), args = u.slice(2).filter(t => !t.startsWith('-'));
       gitRefs(u, g, !!repoOf(gitCwd(u)));
-      if (u[0] === 'git' && /^(switch|checkout)$/.test(u[1]) && !u.includes('--')) { // ocommittade filer eller en halvfärdig merge får inte stå i vägen
+      if (u[0] === 'git' && /^(switch|checkout|merge)$/.test(u[1]) && !u.includes('--')) { // ocommittade filer eller en halvfärdig merge får inte stå i vägen
+        if (u[1] === 'merge' && repoChanges(repoOf(S.cwd) ?? S.cwd).staged.length) return false;
         const to = S.refs.get(args[0]) ?? S.origin.get(args[0]), way = to && inTheWay(repoOf(S.cwd) ?? S.cwd, to[0].tree ?? WORLD);
         if (S.merge || S.unmerged.size || way && (way.clash.length || way.stray.length)) return false;
       }

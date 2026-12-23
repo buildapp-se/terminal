@@ -1054,4 +1054,39 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   S = w.ps(true); assert.doesNotMatch(go('ls ['), /regular expression/);
   // git clone: värdet efter --depth och -b är inte adressen (mappen hette https://github.com/a/b)
   for (const [c, d] of [['--depth 1 https://github.com/a/b', 'b'], ['-b dev https://github.com/a/c.git', 'c'], ['https://github.com/a/b.git --depth 1 egen', 'egen']]) { assert.match(go('git clone ' + c), new RegExp(`^Cloning into '${d}'`), c); assert.ok(isDir(d), c); }
+  // ---------- runda 5, 2026-12-23: granskningen av dagens ändringar (allt avläst i git 2.55) ----------
+  for (const ps of [false, true]) {
+    // En klon i projekt är ett eget repo: pull, switch, merge och reset --hard i projekt raderade den
+    const clone = 'git clone https://github.com/a/b.git', whole = {'.git': {HEAD: 'ref: refs/heads/main'}, 'README.md': '# b\n'};
+    for (const c of [['git pull'], ['git switch dark-mode'], ['git switch dark-mode', 'git switch main'], ['git merge origin/dark-mode'], ['git reset --hard HEAD~1'], ['git stash']]) {
+      S = w.ps(ps); go(clone); if (c[0] === 'git stash') S.fs.projekt['notes.txt'] = 'ny';
+      const said = go(...c); assert.deepStrictEqual(S.fs.projekt.b, whole, c.join()); assert.doesNotMatch(said, / b\//, c.join());
+      S.cwd = ['projekt', 'b']; assert.match(go('git status'), /working tree clean/, 'klonen är fortfarande ren: ' + c.join());
+    }
+    S = w.ps(ps); go(clone); S.fs.projekt['notes.txt'] = 'ny'; go('git commit -am y');
+    assert.doesNotMatch(go('git show --stat'), / b\//); go('git switch dark-mode', 'git switch main'); assert.deepStrictEqual(S.fs.projekt.b, whole);
+    delete S.fs.projekt.b; go('git reset --hard HEAD~1'); assert.ok(!('b' in S.fs.projekt), 'en raderad klon kommer inte tillbaka');
+    S = w.ps(ps); go(clone); delete S.fs.projekt.b['.git']; S.fs.projekt.b.egen = 'x'; go('git reset --hard'); assert.deepStrictEqual(S.fs.projekt.b, {'README.md': '# b\n', egen: 'x'}, 'utan .git är klonen en vanlig mapp');
+    // Orden efter --author, --grep, --since och -S är värden, inga grenar
+    S = w.ps(ps);
+    for (const c of ['--author Du', '--grep fixa', '--since "2 days ago"', '-S API']) assert.match(go('git log --oneline ' + c), /^3f9c2a1 /, c);
+    assert.match(go('git log nope'), /ambiguous argument 'nope'/); assert.strictEqual(go('git log --oneline --max-count 1').split('\n').filter(l => /^[0-9a-f]{7} /.test(l)).length, 1);
+    // git i ett rör: resten av röret får raderna
+    const said = c => go(c).split('\n# rätt kommando')[0];
+    assert.strictEqual(said(`git log --oneline | ${ps ? 'Select-Object -First 2' : 'head -2'}`).split('\n').length, 2);
+    assert.strictEqual(said(`git branch -a | ${ps ? 'Select-String' : 'grep'} dark`), '  remotes/origin/dark-mode');
+    S.fs.projekt['notes.txt'] = 'ny'; assert.strictEqual(said(`git status | ${ps ? 'Select-String' : 'grep'} modified`), '        modified:   notes.txt');
+    // Eget repo med git init: första pushen skapar grenen på GitHub, förut "Everything up-to-date"
+    S = w.ps(ps); go('mkdir ny', 'cd ny', 'git init'); S.fs.projekt.ny.f = 'x'; go('git add .', 'git commit -m start');
+    assert.match(go('git push'), /has no upstream branch/); assert.match(go('git push -u origin main'), /\[new branch\] +main -> main\nbranch 'main' set up to track/);
+    assert.match(go('git push'), /^Everything up-to-date/); assert.match(go('git status'), /up to date with 'origin\/main'/);
+    S = w.ps(ps); go('mkdir ny', 'cd ny', 'git init'); S.fs.projekt.ny.f = 'x'; go('git add .', 'git commit -m start', 'gh repo create ny --public --source=. --push');
+    assert.match(go('git push'), /^Everything up-to-date/);
+    // git init i hemmappen: git add . la allt i en mapp som hette undefined
+    S = w.ps(ps); S.cwd = []; go('git init', 'git add .'); for (const t of [S.fs, S.index, S.base]) assert.ok(!Object.hasOwn(t, 'undefined'));
+    S.fs.x = '1'; assert.match(go('git add .', 'git status'), /new file: +x$/m); go('git reset --hard'); assert.ok('projekt' in S.fs && !('undefined' in S.fs));
+    // Blocket "Slå ihop grenen" dras inte när git skulle vägra
+    const mb = {pack: 'git', steps: [[{raw: 'git merge a'}]]};
+    S = w.ps(ps); go('git branch a'); assert.ok(w.can(mb)); S.fs.projekt['notes.txt'] = 'ny'; go('git add notes.txt'); assert.ok(!w.can(mb));
+  }
 }
