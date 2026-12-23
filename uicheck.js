@@ -75,6 +75,14 @@ const CHECKS = [
       assert.strictEqual(rows, 1, `${width} px`); assert.ok(right <= width, `knapparna ryms i ${width} px`);
     }
   }],
+  ['rätt eller fel syns efter svaret, även när frågan är lång', async (p, {cmd}) => {
+    const seen = () => p.evaluate(() => { const e = [...screen.children].find(x => /^(Rätt!|Fel\.|\d av \d)/.test(x.textContent)), r = e.getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every(y => e.contains(document.elementFromPoint(r.left + 12, y))); });
+    await p.evaluate(() => { const long = 'ett långt svar '.repeat(12); prefs.kind = 'quiz'; quiz(); Q.qs[0].options = [long, long, long, long]; quizShow(); });
+    await cmd('a'); assert.ok(await seen());
+    await p.evaluate(() => { Q.i = Q.qs.findIndex(q => q.pairs); Q.qs[Q.i].pairs.forEach(x => { x.why += ' lång'.repeat(60); x.text += ' lång'.repeat(20); }); quizShow(); });
+    for (const [d, c] of (await p.evaluate(() => Q.qs[Q.i].order)).entries()) await cmd(`${c + 1}${'abcd'[d]}`);
+    assert.ok(await seen(), 'para ihop');
+  }],
 ];
 (async () => {
   const b = await chromium.launch(), bad = [];

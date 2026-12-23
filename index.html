@@ -161,7 +161,7 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .screen{container-type:inline-size}@container (min-width:1000px){.cols{grid-template-columns:auto minmax(0,64ch)}} /* terminalens bredd, inte fönstrets: Bits panel tar 270 px */
 .screen p{max-width:76ch}
 .opts{display:flex;flex-direction:column;align-items:flex-start}.opts.row{height:auto;flex-direction:row;flex-wrap:wrap;gap:0 2ch}
-.opt,#lv{scroll-margin:12px 0 56px} /* den fasta raden Enter starta täcker annars valet */
+.opt,#lv,.screen>p,.screen>dl{scroll-margin:12px 0 56px} /* den fasta raden Enter starta täcker annars valet */
 .opt{min-height:24px;padding:1px 6px;margin-left:-6px;text-align:left;white-space:pre}
 .opt[aria-pressed=true]{background:#264F78;color:#fff}
 .opt:hover{background:#2A2D2E}
@@ -3802,6 +3802,13 @@ function askHTML(q) {
     <div class="opts qz">${q.options.map((o, i) => `<button class="opt" data-qa="${i}">[${'abcd'[i]}] ${esc(o)}</button>`).join('')}</div>
     <p class="dim">${mode === 'boss' ? `tryck ${q.options.map((_, i) => 'abcd'[i]).join(', ')}` : `skriv ${q.options.map((_, i) => 'abcd'[i]).join(', ')} och Enter, eller klicka`}</p>`;
 }
+// Svaret läggs under frågan. Vid långa frågor hamnade det under kanten, bakom raden med Enter nästa: rulla fram det, resultatraden sist så att den säkert syns
+function reveal(html) {
+  const above = screen.lastElementChild;
+  screen.insertAdjacentHTML('beforeend', html);
+  screen.lastElementChild?.previousElementSibling?.scrollIntoView({block: 'nearest'});
+  above?.nextElementSibling?.scrollIntoView({block: 'nearest'});
+}
 // Markerar rätt och fel alternativ och visar förklaringen
 function answerHTML(q, i, msg) {
   screen.querySelectorAll('[data-qa]').forEach(b => { b.disabled = true; b.classList.toggle('ok', +b.dataset.qa === q.answer); b.classList.toggle('no', +b.dataset.qa === i && i !== q.answer); });
@@ -3847,7 +3854,7 @@ function quizAnswer(i) {
   const right = i === q.answer;
   if (right) { Q.right++; petFeed(1); } else { Q.missed.push(q.it); petFeel('sad', 1200); }
   sfx(right ? 'combo' : 'error', 2);
-  screen.insertAdjacentHTML('beforeend', answerHTML(q, i) + '<div class="actions"><button data-act="quizNext"><kbd>Enter</kbd> nästa</button><button data-act="menu"><kbd>Esc</kbd> meny</button></div>');
+  reveal(answerHTML(q, i) + '<div class="actions"><button data-act="quizNext"><kbd>Enter</kbd> nästa</button><button data-act="menu"><kbd>Esc</kbd> meny</button></div>');
 }
 function quizPick(i) {
   const q = Q.qs[Q.i];
@@ -3878,7 +3885,7 @@ function quizMatch(d) {
   Q.right += first;
   petFeed(first);
   Q.missed.push(...q.pairs.filter((_, i) => q.miss.has(i)));
-  screen.insertAdjacentHTML('beforeend', `<p class="hot">${first} av ${q.pairs.length} rätt på första försöket</p>
+  reveal(`<p class="hot">${first} av ${q.pairs.length} rätt på första försöket</p>
     <dl class="parts">${q.pairs.map(x => `<dt>${esc(x.cmd)}</dt><dd>${esc(x.why)}</dd>`).join('')}</dl>
     <div class="actions"><button data-act="quizNext"><kbd>Enter</kbd> nästa</button><button data-act="menu"><kbd>Esc</kbd> meny</button></div>`);
 }
@@ -4885,7 +4892,7 @@ function bossAnswer(i) {
   const right = i === x.answer;
   if (right && S.charges < 3) S.charges++;
   sfx(right ? 'combo' : 'error', 2);
-  screen.insertAdjacentHTML('beforeend', answerHTML(x, i, right ? `Rätt! +1 clear${S.charges === 3 ? ' (max 3)' : ''}` : '') + '<div class="actions"><button data-act="bossEnd"><kbd>Enter</kbd> fortsätt</button></div>');
+  reveal(answerHTML(x, i, right ? `Rätt! +1 clear${S.charges === 3 ? ' (max 3)' : ''}` : '') + '<div class="actions"><button data-act="bossEnd"><kbd>Enter</kbd> fortsätt</button></div>');
   stats();
 }
 function bossEnd() {
