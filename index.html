@@ -1014,6 +1014,8 @@ const DANGER = [
     why: 'reset tömmer hela databasen och bygger upp den på nytt.', safer: 'kolla vilken databas projektet är kopplat till, och ta en kopia först.'},
   {rule: null, re: /\bdocker\b.*\s(volume\s+(rm|prune)\b|down\b.*\s(-v|--volumes)(\s|$))/, ex: ['docker volume prune', 'docker compose down -v'],
     why: 'volymerna är där databaser i Docker sparar sin data, och den följer med bort.', safer: 'docker volume ls först. docker compose down utan -v behåller datan.'},
+  {rule: null, re: /\s--(dangerously-skip-permissions|dangerously-bypass-approvals-and-sandbox)\b/, ex: ['claude --dangerously-skip-permissions'],
+    why: 'agenten kör då varje kommando utan att fråga dig, även sådana som tar bort filer.', safer: 'kör utan flaggan och godkänn kommandon efter hand, eller håll dig till en container utan något viktigt i.'},
   {rule: null, re: /\bdocker\s+system\s+prune\b/, ex: ['docker system prune -a'],
     why: 'docker system prune tar bort stoppade containrar, nätverk och avbilder på en gång.', safer: 'docker system df först, så ser du vad som tar plats.'},
   {rule: null, re: /\bgh\s+repo\s+delete\b/, ex: ['gh repo delete test --yes'],
@@ -1243,10 +1245,34 @@ const GLOSSMORE = {
   'git push --force-with-lease': 'skriv över grenen på GitHub, men vägra om någon annan har pushat under tiden', 'git switch -C': 'skapa grenen och byt till den, och flytta den hit om den redan finns', 'git worktree': 'flera mappar med var sin gren ur samma repo',
   'gh issue': 'kommandon för issues', 'gh pr checkout': 'hämta grenen i en pull request och byt till den', 'gh pr view': 'visa en pull request', 'gh run': 'kommandon för körningar i GitHub Actions',
   'curl -f': 'fail: ge ett fel i stället för att spara serverns felsida', 'curl -S': 'show-error: visa fel även med -s', 'ls -t': 'time: nyast först', 'chmod 777': 'alla får läsa, ändra och köra', 'mkdir -p': 'parents: skapa även mapparna på vägen dit',
+  'pnpm': 'pakethanterare för Node, som npm', 'pnpm install': 'hämta paketen som står i package.json', 'pnpm add': 'lägg till ett paket i projektet', 'pnpm dev': 'skriptet dev i package.json, brukar starta sidan lokalt', 'pnpm build': 'skriptet build, som brukar bygga den färdiga sidan', 'pnpm run': 'kör ett skript ur package.json',
+  'yarn': 'pakethanterare för Node, som npm', 'yarn install': 'hämta paketen som står i package.json', 'yarn add': 'lägg till ett paket i projektet', 'yarn dev': 'skriptet dev i package.json, brukar starta sidan lokalt', 'yarn build': 'skriptet build, som brukar bygga den färdiga sidan',
+  'bun': 'kör JavaScript och hämtar paket, ett snabbare alternativ till node och npm', 'bun install': 'hämta paketen som står i package.json', 'bun add': 'lägg till ett paket i projektet', 'bun run': 'kör ett skript ur package.json eller en fil', 'bun dev': 'skriptet dev i package.json, brukar starta sidan lokalt',
+  'pip': 'hämtar paket till Python', 'pip install': 'hämta och installera paket', 'pip install -r': 'requirements: läs listan med paket ur en fil', 'pip install requirements.txt': 'filen med listan över paket', 'pip install -U': 'upgrade: hämta senaste versionen',
+  'python -m': 'module: kör en modul som program', 'python venv': 'skapa en egen miljö för projektets paket, i mappen som står efter', 'python3 -m': 'module: kör en modul som program', 'python3 venv': 'skapa en egen miljö för projektets paket, i mappen som står efter',
+  'source': 'kör filen i skalet du står i, så att variablerna finns kvar efteråt', 'uv sync': 'installera exakt de paket som projektet har låst',
+  'docker': 'kör program i containrar, avskilda från resten av datorn', 'docker build': 'bygg en avbild ur en Dockerfile', 'docker build -t': 'tag: namnet på avbilden', 'docker run': 'starta en ny container ur en avbild', 'docker run -p': 'port: datorns port, kolon, containerns port', 'docker run -d': 'detached: i bakgrunden', 'docker run -it': 'interaktivt: du får en terminal i containern', 'docker run --rm': 'ta bort containern när den är klar', 'docker run -v': 'volume: koppla en mapp på datorn till en mapp i containern', 'docker run -e': 'environment: sätt en miljövariabel',
+  'docker ps': 'lista containrar som körs', 'docker ps -a': 'all: även de som har stannat', 'docker logs': 'visa vad containern har skrivit ut', 'docker logs -f': 'follow: fortsätt visa nya rader', 'docker exec': 'kör ett kommando i en container som redan är igång', 'docker exec -it': 'interaktivt: du får en terminal i containern', 'docker stop': 'stanna containern', 'docker rm': 'ta bort containern', 'docker rmi': 'ta bort avbilden', 'docker volume': 'kommandon för volymer, där containrar sparar data', 'docker volume rm': 'ta bort volymen och datan i den', 'docker volume prune': 'ta bort volymer som ingen container använder',
+  'docker compose': 'flera containrar som beskrivs i en fil, compose.yaml', 'docker compose up': 'skapa och starta allt i filen', 'docker compose up -d': 'detached: i bakgrunden', 'docker compose up --build': 'bygg om avbilderna först', 'docker compose down': 'stanna och ta bort containrarna', 'docker compose down -v': 'volumes: ta bort datan i volymerna också', 'docker compose logs': 'visa vad containrarna har skrivit ut', 'docker compose logs -f': 'follow: fortsätt visa nya rader',
+  'claude': 'startar Claude Code, en AI-agent i terminalen', 'claude --dangerously-skip-permissions': 'agenten kör allt utan att fråga om lov', 'claude --continue': 'fortsätt på senaste samtalet i mappen', 'claude -c': 'continue: fortsätt på senaste samtalet i mappen', 'claude --resume': 'välj ett tidigare samtal att fortsätta på', 'claude -r': 'resume: välj ett tidigare samtal att fortsätta på', 'claude -p': 'print: svara en gång och avsluta', 'claude mcp': 'kommandon för MCP-servrar, verktyg som agenten kan använda', 'claude mcp add': 'lägg till en server: namnet först, sedan kommandot som startar den', 'claude mcp add --': 'här slutar flaggorna, resten är serverns eget kommando', 'claude update': 'uppdatera till senaste versionen',
+  'codex': 'startar Codex, OpenAI:s AI-agent i terminalen',
+  'npx create-next-app@latest': 'skapa ett nytt Next.js-projekt, i mappen som står efter', 'npx prettier': 'formaterar kod', 'npx prettier --write': 'skriv ändringarna i filerna, i stället för att bara visa dem', 'npx eslint': 'letar fel i JavaScript', 'npx eslint --fix': 'rätta det som går att rätta automatiskt',
+  'npx playwright': 'styr webbläsare i tester', 'npx playwright install': 'ladda ner webbläsarna som testerna styr', 'npx playwright test': 'kör testerna',
+  'vercel': 'publicerar sidor hos Vercel', 'vercel --prod': 'production: till den riktiga adressen, inte en förhandsvisning', 'prisma': 'databasverktyg för Node', 'prisma generate': 'bygg om koden som pratar med databasen', 'prisma migrate': 'kommandon för ändringar av databasens tabeller', 'prisma migrate dev': 'skapa ändringen och kör den mot utvecklingsdatabasen', 'prisma migrate dev --name': 'namnet på ändringen', 'prisma migrate deploy': 'kör ändringarna som väntar, brukar vara mot den riktiga databasen', 'prisma migrate reset': 'töm databasen och bygg upp den på nytt', 'prisma studio': 'visa databasen i webbläsaren',
+  'supabase': 'databas och inloggning som tjänst', 'supabase start': 'starta en lokal kopia, kräver Docker', 'supabase stop': 'stanna den lokala kopian', 'supabase db': 'kommandon för databasen', 'supabase db push': 'kör ändringarna mot den kopplade databasen, inte den lokala', 'supabase db reset': 'töm databasen och bygg upp den på nytt', 'supabase login': 'logga in',
+  'git log --graph': 'rita grenarna', 'git diff --cached': 'samma som --staged: det som är stagat', 'git stash -u': 'untracked: ta med nya filer också', 'git rebase -i': 'interactive: välj vad som ska hända med varje commit', 'git rebase --continue': 'gå vidare när konflikten är löst', 'git rebase --abort': 'avbryt, allt blir som före', 'git pull --rebase': 'lägg dina commits ovanpå dem från GitHub, i stället för en merge',
+  'git config': 'ändra gits inställningar', 'git config --global': 'för alla repon på datorn', 'git config user.email': 'adressen som står på dina commits', 'git config user.name': 'namnet som står på dina commits', 'git worktree add': 'skapa en mapp till för en gren', 'git worktree remove': 'ta bort mappen', 'git push --tags': 'skicka taggarna också', 'gh run watch': 'följ körningen tills den är klar', 'gh run list': 'lista de senaste körningarna',
+  'chmod 600': 'bara du får läsa och ändra, som ssh kräver för nycklar', 'chmod 644': 'du får ändra, alla får läsa', 'ssh-keygen ed25519': 'nyckeltypen som rekommenderas i dag', 'ssh-keygen -C': 'comment: en kommentar i nyckeln, ofta din mejladress',
+  'export': 'gör variabeln synlig för program du startar härifrån', 'unzip': 'packa upp en zip-fil här', 'code': 'öppna i VS Code', 'xargs': 'gör om raderna från förra kommandot till argument', 'xargs -r': 'gör inget om det inte kom några rader', 'findstr': 'visar rader som innehåller ett ord, Windows variant av grep', 'iex': 'Invoke-Expression: kör texten som kommer in som ett kommando', 'Invoke-Expression': 'kör texten som kommer in som ett kommando',
+  'brew': 'pakethanterare för Mac', 'brew install': 'hämta och installera', 'brew upgrade': 'uppdatera det som är installerat', 'apt': 'pakethanterare i Ubuntu och Debian', 'apt update': 'hämta listan över vilka versioner som finns', 'apt upgrade': 'uppdatera det som är installerat', 'apt install': 'hämta och installera', 'apt install -y': 'yes: svara ja på frågorna', 'apt remove': 'avinstallera',
+  'Set-ExecutionPolicy': 'bestämmer vilka skript PowerShell får köra', 'Set-ExecutionPolicy -Scope': 'för vem det ska gälla', 'Set-ExecutionPolicy CurrentUser': 'bara din användare', 'Set-ExecutionPolicy RemoteSigned': 'egna skript får köras, nedladdade måste vara signerade', 'Set-ExecutionPolicy Bypass': 'allt får köras, utan varningar',
+  'find -exec': 'kör kommandot efter på det som hittas', 'find -delete': 'ta bort allt som hittas', 'wrangler d1 create': 'skapa en ny databas', 'wrangler delete': 'ta bort workern', 'firebase init': 'gör mappen till ett Firebase-projekt',
 };
 const GLOSSPS = Object.fromEntries(Object.keys(GLOSS).filter(k => /^[A-Z][a-z]+-[A-Z]/.test(k)).map(k => [k.toLowerCase(), k])); // PowerShell bryr sig inte om skiftläge
 const NUMS = {ping: 'antal paket', nc: 'portnumret', 'Test-NetConnection': 'portnumret', gh: 'numret på pull requesten', head: 'antal rader', tail: 'antal rader', kill: 'processens id, PID', 'Get-Content': 'antal rader', 'Select-Object': 'antal', 'Stop-Process': 'processens id, PID', 'Get-NetTCPConnection': 'portnumret'};
 
+// Ett ord är ett underkommando när ordlistan har något under det. Annars är det ett värde (f i find -type f), och nästa flagga hör till kommandot före
+const ISSUB = full => [GLOSS, GLOSSMORE].some(g => Object.keys(g).some(k => k.startsWith(full + ' ') || k.startsWith(full.replace(/^npx /, '') + ' ')));
 // Delar upp ett svar i [del, förklaring]. Förklaringen är null om ordlistan saknar delen.
 // any: raden är inklistrad utifrån, inte ett av spelets svar. Då gäller bara det ordlistan säger om just det kommandot: spelets egna namn
 // (demo, server) och flaggor lånade från ett kommando längre upp (git -C i git switch -C) blir okända i stället för gissningar.
@@ -1275,17 +1301,24 @@ function parts(raw, ps = false, any = false) {
     }
     const look = k => {
       const full = [...path, k].join(' ');
-      if (any && GLOSSMORE[full]) return GLOSSMORE[full];
+      const more = any && (GLOSSMORE[full] ?? GLOSSMORE[full.replace(/^npx /, '')]);
+      if (more) return more;
       if (any && HASSUB.has(path[0]) && !/^(--\w|-R$)/.test(k)) return GLOSS[full] ?? (/^([.~*$]|HEAD|origin\b)/.test(k) ? GLOSS[k] : undefined);
       for (let i = path.length; i > 0; i--) { const g = GLOSS[path.slice(0, i).join(' ') + ' ' + k]; if (g) return g; }
       return !any || /^([.~*$]|--hard$)/.test(k) ? GLOSS[k] : undefined;
     };
+    if (any && !toFile && !OPS.has(t)) {
+      if (path.join() === 'npx' && GLOSSMORE[t]) { path = [t]; out.push([t, GLOSSMORE[t]]); continue; }
+      if ((path.join() === 'xargs' || toks[i - 1] === '-exec') && GLOSS[t]) { path = [t]; out.push([t, GLOSS[t]]); continue; } // kommandot som xargs och find -exec kör
+      if (toks.includes('-exec') && /^(\{\}|\+|\\?;)$/.test(t)) { out.push([t, t === '{}' ? 'byts mot det som hittas' : t === '+' ? 'alla på en gång' : 'slut på kommandot, ett i taget']); continue; }
+      if (path.join(' ') === 'git log' && /^-\d+$/.test(t)) { out.push([t, `bara de ${t.slice(1)} senaste`]); continue; }
+    }
     let d;
     if (OPS.has(t)) { d = GLOSS[t] || 'kör kommandona efter varandra'; toFile = t[0] === '>'; path = []; }
-    else if (!path.length && !toFile) { d = GLOSS[t]; path = [t]; }
+    else if (!path.length && !toFile) { d = GLOSS[t] ?? (any ? GLOSSMORE[t] : undefined); path = [t]; }
     else if (toFile) d = any || POOLOF[t] || GLOSS[t] ? 'filen som utskriften hamnar i' : null;
     else if (path.join() === 'npx' && t === 'firebase-tools') { d = GLOSS[t]; path = ['firebase']; } // paketet heter inte som kommandot
-    else if (look(t)) { d = look(t); if (!t.startsWith('-') && GLOSS[path.join(' ') + ' ' + t]) path.push(t); }
+    else if (look(t)) { d = look(t); const full = path.join(' ') + ' ' + t; if (!t.startsWith('-') && (any ? ISSUB(full) : GLOSS[full])) path.push(t); }
     else if (/^-\d+$/.test(t) && NUMS[path[0]]) d = `${NUMS[path[0]]}: ${t.slice(1)}`;
     else if (/^\d+$/.test(t) && NUMS[path[0]] && !(any && path[0] === 'gh' && path[1] !== 'pr')) d = NUMS[path[0]];
     else if (/^--?[\w-]+=/.test(t)) d = look(t.split('=')[0]);
@@ -1312,7 +1345,7 @@ function parts(raw, ps = false, any = false) {
 function explainLine(raw, ps) {
   const line = raw.trim().replace(/^(\$\s+|!\s*|PS( [^>]*)?>\s*)/, '');
   // && och sudo finns inte i PowerShell 5.1, Verb-Substantiv och $env: inte i bash
-  const only = /&&|\|\||\bsudo\s|\/dev\/|\bkill\s+-\d|\b(ba|z)?sh\s*$|^\s*[A-Za-z_]\w*=/.test(line) ? [false] : /(^|[|;({]\s*)[A-Z][a-z]+-[A-Z]\w+|\$env:/i.test(line) ? [true] : [ps, !ps];
+  const only = /&&|\|\||\bsudo\s|\/dev\/|\bkill\s+-\d|\b(ba|z)?sh\s*$|^\s*[A-Za-z_]\w*=/.test(line) ? [false] : /(^|[|;({]\s*)[A-Z][a-z]+-[A-Z]\w+|\$env:|^[\w.]+\\\w/i.test(line) ? [true] : [ps, !ps];
   let fail = null, best = null;
   for (const sh of only) try {
     const list = parts(line, sh, true), miss = list.filter(p => !p[1]).length;

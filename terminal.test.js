@@ -784,6 +784,12 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   assert.match(ex('ssh-keygen -t ed25519', true).d['-t'], /type/); assert.match(ex('PORT=3000 node x').d['PORT=3000'], /bara för kommandot efter/);
   assert.strictEqual(ex('! gh auth login').line, 'gh auth login'); assert.strictEqual(ex('PS C:\\x> ls').line, 'ls'); assert.strictEqual(ex('$HOME').line, '$HOME');
   assert.throws(() => explainLine('echo "hej', false));
+  // vanliga rader från en agent: alla flaggor och underkommandon förklaras, bara namn och värden är okända
+  for (const [line, names] of Object.entries({'docker compose up -d': [], 'docker run -p 3000:3000 app': ['3000:3000', 'app'], 'pnpm install': [], 'yarn add react': ['react'], 'pip install -r requirements.txt': [], 'python -m venv .venv': ['.venv'],
+    'git pull --rebase': [], 'git log --oneline -10': [], 'git stash -u': [], 'npx prisma migrate dev --name init': ['init'], 'npx wrangler d1 create db': ['db'], 'find . -type f -exec rm {} +': [], 'ls | xargs rm -f': [], 'sudo apt install -y ffmpeg': ['ffmpeg'],
+    'claude --dangerously-skip-permissions': [], 'ssh-keygen -t ed25519 -C "a@b.se"': [], 'Set-ExecutionPolicy -Scope CurrentUser RemoteSigned': [], '.venv\\Scripts\\activate': ['.venv\\Scripts\\activate']}))
+    assert.deepStrictEqual(ex(line).list.filter(p => !p[1]).map(p => p[0]), names, line);
+  assert.ok(ex('claude --dangerously-skip-permissions').risk); assert.strictEqual(ex('docker compose down').risk, null);
 
   // 2> är felmeddelanden, 1> utskriften, men echo 2 > f skriver tvåan i filen; variabel utan kommando efter; oavgjort läses i ditt skal
   assert.match(ex('npm test 2> fel.txt').d['2>fel.txt'], /^felmeddelandena hamnar i filen/); assert.match(ex('npm test 1>/dev/null').d['1>/dev/null'], /^utskriften kastas/);
