@@ -27,6 +27,9 @@ const KNOWN = [
   [/Sort-Object Count/, 'alla antal är 1, och ordningen mellan lika är inte bestämd i PowerShell 5.1', s => s.replace(/ 1 2026.*/, '')],
 ];
 
+// Svar som inte går att köra i världen som den ser ut från början: musik är inte tom och ligger i projekt, todo.md finns redan, och sed har bara en typisk utskrift.
+const NOTHERE = /^(rmdir|rm -d|Remove-Item) musik$|^(cd|Set-Location) \S+\/musik$|^(Rename|Move)-Item notes\.txt todo\.md$|^sed /;
+
 // PowerShell 5.1 läser UTF-8 utan BOM som Windows-1252, så där får filerna en BOM
 const write = (dir, tree, bom) => { mkdirSync(dir, {recursive: true}); for (const [n, v] of Object.entries(tree)) typeof v === 'string' ? writeFileSync(join(dir, n), bom + v + '\n') : write(join(dir, n), v, bom); };
 const text = b => (b[0] === 0xFF && b[1] === 0xFE ? b.toString('utf16le') : b.toString('utf8')).replace(/^\uFEFF|\r|\0/g, '').trimEnd(); // > i PowerShell 5.1 skriver UTF-16, och >> gör det även i en UTF-8-fil (nollor mellan tecknen), vilket spelet inte visar
@@ -55,7 +58,8 @@ for (const ps of [false, true]) {
         r = {cwd, out: out.join('\n')};
         break;
       } catch { /* nästa mapp */ }
-      if (!r) { skipped++; continue; }
+      if (!r && NOTHERE.test(raw)) { skipped++; continue; }
+      if (!r) { bad++; console.log(`${ps ? 'PS>' : '$'} ${raw}\n  spelet svarar inte i någon mapp`); continue; } // räknades förut som överhoppat: en trasig fake gav "ok av 0 svar"
       n++;
       const home = mkdtempSync(join(tmpdir(), 'skal-'));
       try {
@@ -84,5 +88,5 @@ for (const ps of [false, true]) {
     }
   }
 }
-console.log(`${bad ? `${bad} avvikelser` : 'ok: inga oväntade avvikelser'} av ${n} svar, ${known} med kända skillnader, ${skipped} överhoppade (inte i SAFE, farliga eller inte körbara i spelet)`);
+console.log(`${bad ? `${bad} avvikelser` : 'ok: inga oväntade avvikelser'} av ${n} svar, ${known} med kända skillnader, ${skipped} överhoppade (inte i SAFE, farliga eller i NOTHERE)`);
 process.exit(bad ? 1 : 0);
