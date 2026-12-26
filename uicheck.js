@@ -107,6 +107,13 @@ const CHECKS = [
     const key = `git-${sh}`; assert.deepStrictEqual(await play(0), {}); assert.strictEqual((await play(5))[key].r, 5); assert.strictEqual((await play(3))[key].r, 5); assert.strictEqual((await play(9))[key].r, 9);
     await p.keyboard.press('Escape'); await p.reload(); await p.evaluate(() => setKind('quiz')); assert.match(await p.innerText('[data-pack=git]'), /bäst 9 av/);
   }],
+  ['full eller spärrad lagring: resultatet säger att det inte sparades', async p => {
+    const text = () => p.innerText('#screen');
+    const play = () => p.evaluate(() => { prefs.pack = 'git'; start(); S.score = 500; gameOver(); }), quizDone = () => p.evaluate(() => { quiz(); Q.right = 5; quizEnd(); });
+    await play(); assert.doesNotMatch(await text(), /kunde inte sparas/); await quizDone(); assert.doesNotMatch(await text(), /kunde inte sparas/);
+    await p.evaluate(() => { localStorage.clear(); Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+    await play(); assert.match(await text(), /kunde inte sparas/); await quizDone(); assert.match(await text(), /kunde inte sparas/);
+  }],
   ['kraschen sitter kvar efter omladdning, fel steg börjar om och rätt steg lagar datorn', async (p, {sh, cmd}) => {
     await cmd('start'); await cmd(sh === 'ps' ? 'format c:' : 'rm -rf / --no-preserve-root'); await p.reload(); await p.waitForSelector('#crashin');
     const say = async s => { await p.fill('#crashin', s); await p.press('#crashin', 'Enter'); }, step = () => p.evaluate(() => JSON.parse(localStorage.getItem('term-crash'))?.step);

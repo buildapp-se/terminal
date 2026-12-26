@@ -412,7 +412,8 @@ for (const d of DANGER) {
   for (const t of [d.why, d.safer]) assert.ok(!t.includes('—') && !/(^|[^.\d])\d+\.\d+(?![.\d])/.test(t), 'svensk text: ' + t);
 }
 for (const s of ['git push --force-with-lease', 'git push origin main', 'rm fil.txt', 'rm -i notes.txt', 'git restore --staged fil.txt', 'git restore -S .', 'git clean -n', 'git reset --soft HEAD~1',
-  'git stash', 'git stash list', 'Remove-Item fil.txt', 'curl -o install.sh https://example.com/install.sh', 'chmod 755 run.sh', 'git checkout main', 'git branch test', 'ls -r', 'grep -rf mönster .'])
+  'git stash', 'git stash list', 'Remove-Item fil.txt', 'curl -o install.sh https://example.com/install.sh', 'chmod 755 run.sh', 'git checkout main', 'git branch test', 'ls -r', 'grep -rf mönster .', 'git push -u origin test', 'git push --follow-tags', 'git push origin main:test', 'git checkout -b fix', 'git switch main', 'find . -name "*.js"', 'ls *', 'rm *.log',
+  'npx wrangler d1 execute db --command "DELETE FROM users WHERE id = 1"', 'npx wrangler deploy', 'firebase deploy', 'docker compose down', 'curl -s https://example.com | head', 'bash deploy.sh', 'cp -r src dest', 'del fil.txt'])
   assert.strictEqual(danger(s), null, `${s} är inte farligt`);
 assert.ok(TASKS.some(t => [].concat(t[3]).flat().some(a => danger(a))), 'minst ett svar i TASKS får varning');
 for (const [, , text] of PET_STAGES) assert.ok(!text.includes('—') && !/(^|[^.\d])\d+\.\d+(?![.\d])/.test(text), 'svensk text: inga tankstreck, decimalkomma: ' + text);
@@ -807,9 +808,13 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   /** @type {any} */
   const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
   const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
-    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
+    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {bossQuestion, OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on) { prefs.shell = on ? "ps" : "bash"; fresh(); return S; },'
     + 'can: b => (b.pack === "fs" ? doable(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }, save(f, v) { edFile = f; editing = {tab: "file", text: ""}; saveEdit(v); }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
+  // bossfrågan läser ett annat repos fil: saknad, tom, trasig eller i nytt format ger en fråga ur paketet, aldrig en fryst runda
+  { const ask = q => { if (q === undefined) delete globalThis.QUIZZES; else globalThis.QUIZZES = q; w.ps(false); try { return w.bossQuestion(); } finally { delete globalThis.QUIZZES; } };
+    for (const q of [undefined, null, [], [{}], [{steps: [{q: 'x'}]}], [{steps: [{q: 'x', options: ['a', 'b']}]}], [{steps: [{pairs: [['a', 'b']]}]}]]) { const x = ask(q); assert.ok(x.options.length > 1 && x.options[x.answer], JSON.stringify(q)); }
+    assert.strictEqual(ask([{steps: [{q: 'x', options: ['a', 'b'], answer: 1, why: 'y'}]}]).ask, 'x'); }
   // giltig JSON av fel sort i lagringen: sidan startar ändå (5 i term-pet stoppade hela skriptet)
   for (const v of ['5', '"x"', '[]', '{}', '{"bits":"x"}', '{', 'null']) assert.doesNotThrow(() => boot(dom, dom, {getItem: k => (k === 'term-pet' ? v : null), setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom), v);
   const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);

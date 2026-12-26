@@ -366,8 +366,8 @@ const TASKS = [
   ['fs', 1, 'Starta servern {js} med node', 'node {js}', 'node kör JavaScript utanför webbläsaren. En server står sedan kvar och väntar på besök.', '='],
   ['fs', 1, 'Gå till din hemmapp', ['cd', 'cd ~'], '~ är din hemmapp. cd utan argument går också dit.', ["Set-Location ~", "Set-Location $HOME"], "~ och $HOME är din hemmapp. cd utan något efter fungerar bara i PowerShell 7."],
   ['fs', 2, 'Ta bort filen {f}', 'rm {f}', 'rm = remove. Det finns ingen papperskorg, filen är borta direkt.', "Remove-Item {f}", "rm och del är alias för Remove-Item. Ingen papperskorg här heller."],
-  ['fs', 2, 'Byt namn på {f} till {f2}', 'mv {f} {f2}', 'mv = move. Att byta namn är att flytta filen till ett nytt namn.', ["Rename-Item {f} {f2}", "Move-Item {f} {f2}"], "Rename-Item byter namn. Move-Item och mv fungerar också."],
-  ['fs', 2, 'Kopiera {f} till {f2}', 'cp {f} {f2}', 'cp = copy.', "Copy-Item {f} {f2}", "cp och copy är alias för Copy-Item."],
+  ['fs', 2, 'Byt namn på {f} till {f2}', 'mv {f} {f2}', 'mv = move. Att byta namn är att flytta filen till ett nytt namn. Finns det redan en fil med det namnet skrivs den över utan fråga, mv -n låter bli.', ["Rename-Item {f} {f2}", "Move-Item {f} {f2}"], "Rename-Item byter namn. Move-Item och mv fungerar också. Finns namnet redan blir det ett fel, och ingen fil skrivs över."],
+  ['fs', 2, 'Kopiera {f} till {f2}', 'cp {f} {f2}', 'cp = copy. Finns målet redan skrivs det över utan fråga, cp -n låter bli.', "Copy-Item {f} {f2}", "cp och copy är alias för Copy-Item. Finns målet redan skrivs det över utan fråga."],
   ['fs', 2, 'Flytta {f} in i mappen {d}', 'mv {f} {d}', 'Är målet en mapp hamnar filen i den, med samma namn.', "Move-Item {f} {d}", "Är målet en mapp hamnar filen i den, med samma namn."],
   ['fs', 2, 'Lista alla filer, även dolda', ['ls -a', 'ls -la', 'ls -A'], 'Filer som börjar med punkt, som .env och .gitignore, är dolda. -a = all.', "Get-ChildItem -Force", "Dolda filer syns bara med -Force. ls -a fungerar inte här."],
   ['fs', 2, 'Lista filerna med storlek och datum', ['ls -l', 'ls -la', 'ls -lh', 'ls -lah'], '-l = long. Visar rättigheter, ägare, storlek och datum.', ["Get-ChildItem", "Get-ChildItem -Force"], "Get-ChildItem visar redan datum och storlek. ls -l ger fel: -l läses som -LiteralPath."],
@@ -380,7 +380,7 @@ const TASKS = [
   ['fs', 3, 'Visa de 20 sista raderna i {log}', ['tail -n 20 {log}', 'tail -20 {log}'], 'tail = svansen. Perfekt för loggar, där det nya hamnar sist.', ["Get-Content {log} -Tail 20", "Get-Content {log} | Select-Object -Last 20"], "-Tail läser bara slutet av filen, snabbt även för stora loggar."],
   ['fs', 3, 'Skriv texten hej i terminalen', 'echo hej', 'echo skriver ut det du ger den. Mest användbart ihop med > och variabler.', "Write-Output hej", "echo är ett alias för Write-Output."],
   ['fs', 4, 'Skriv texten hej till {f} och skriv över det som fanns', 'echo hej > {f}', '> skickar utskriften till en fil i stället för skärmen, och skriver över filen.', ["Set-Content {f} hej", "Write-Output hej > {f}"], "> fungerar i PowerShell också. Set-Content är cmdlet-varianten."],
-  ['fs', 4, 'Lägg till raden hej sist i {f}', 'echo hej >> {f}', '>> lägger till sist i filen i stället för att skriva över.', ["Add-Content {f} hej", "Write-Output hej >> {f}"], ">> lägger till sist. Add-Content är cmdlet-varianten."],
+  ['fs', 4, 'Lägg till raden hej sist i {f}', 'echo hej >> {f}', '>> lägger till sist i filen i stället för att skriva över.', ["Add-Content {f} hej", "Write-Output hej >> {f}"], "Välj Add-Content. >> lägger också till sist, men i Windows PowerShell 5.1 skriver den UTF-16, så en vanlig UTF-8-fil blir oläslig för många program."],
   ['fs', 4, 'Följ {log} live medan nya rader skrivs', 'tail -f {log}', '-f = follow. Står kvar och visar nya rader tills du trycker Ctrl+C.', ["Get-Content {log} -Wait", "Get-Content {log} -Wait -Tail 10"], "-Wait står kvar och visar nya rader tills du trycker Ctrl+C."],
   ['fs', 4, 'Räkna raderna i {f}', 'wc -l {f}', 'wc = word count. -l visar bara antalet rader.', ["Get-Content {f} | Measure-Object", "Get-Content {f} | Measure-Object -Line"], "Measure-Object räknar det som kommer genom pipen, och Count är antalet rader. -Line hoppar över tomma rader."],
   ['fs', 4, 'Gör skriptet deploy.sh körbart', ['chmod +x deploy.sh', 'chmod u+x deploy.sh', 'chmod 755 deploy.sh'], 'chmod = change mode. +x ger rätten att köra filen som program.'],
@@ -946,13 +946,29 @@ const DANGER = [
     why: '-Recurse -Force tar bort mappen och allt i den, även dolda och skrivskyddade filer. Ingen papperskorg i PowerShell heller.', safer: 'kör samma rad med -WhatIf först, så ser du vad som skulle försvinna.'},
   {rule: 'core.filesystem:powershell-remove-item-recursive', re: /\b(remove-item|ri|rm|del|rmdir|rd|erase)\b.*\s-r(e(c(u(r(se?)?)?)?)?)?(\s|$)/i, ps: ['Remove-Item -Recurse demo'],
     why: '-Recurse tar bort mappen och allt i den, utan papperskorg.', safer: 'kör samma rad med -WhatIf först, så ser du vad som skulle försvinna.'},
-  {rule: 'windows.filesystem:rd-recursive', re: /\b(rmdir|rd)\b.*\s\/s(\s|$)/i, ps: ['rmdir /s /q demo', 'rd /s demo'],
+  {rule: 'windows.filesystem:rd-recursive', re: /\b(rmdir|rd)\b.*\s(\/\w)*\/s(\/|\s|$)/i, ps: ['rmdir /s /q demo', 'rd /s demo', 'rd /s/q demo'],
     why: 'rd /s är cmd:s sätt att ta bort mappen och allt i den, och /q hoppar över frågan. Ingen papperskorg.', safer: 'Remove-Item -Recurse -WhatIf i PowerShell först, så ser du vad som skulle försvinna.'},
-  {rule: 'windows.filesystem:del-recursive', re: /\b(del|erase)\b.*\s\/s(\s|$)/i, ps: ['del /s /q demo', 'erase /s demo'],
+  {rule: 'windows.filesystem:del-recursive', re: /\b(del|erase)\b.*\s(\/\w)*\/s(\/|\s|$)/i, ps: ['del /s /q demo', 'erase /s demo', 'del /f/s/q demo'],
     why: 'del /s tar bort filerna i alla undermappar också, och /q hoppar över frågan. Ingen papperskorg.', safer: 'Get-ChildItem -Recurse med samma namn i PowerShell först, så ser du vilka filer som träffas.'},
+  {rule: 'core.filesystem:rm-bare-glob', re: /\brm\b(\s+-\S+)*\s+\*(\s|$)/, ex: ['rm *', 'rm -f *'],
+    why: 'stjärnan betyder alla filer i mappen du står i, och det finns ingen papperskorg.', safer: 'pwd och ls först, så ser du var du står och vad som försvinner.'},
+  {rule: null, re: /\b(remove-item|ri|del|erase)\b(\s+-\S+)*\s+\*(\.\*)?(\s|$)/i, ps: ['Remove-Item *', 'del *.*'],
+    why: 'stjärnan betyder alla filer i mappen du står i, och det finns ingen papperskorg.', safer: 'Remove-Item * -WhatIf först, så ser du vad som skulle försvinna.'},
+  {rule: 'core.filesystem:find-delete-general', re: /\bfind\b.*\s(-delete\b|-exec(dir)?\s+(sudo\s+)?rm\b)/, ex: ['find . -name "*.log" -delete', 'find . -type f -exec rm {} +'],
+    why: 'find tar bort allt den hittar, även i undermappar, och det finns ingen papperskorg.', safer: 'kör raden utan -delete eller -exec först, så ser du vilka filer som träffas.'},
+  {rule: 'core.filesystem:rm-recursive-general', re: /\bxargs\b.*\brm\b/, ex: ['ls | xargs rm'],
+    why: 'xargs rm tar bort varje fil som raden före räknar upp, och det finns ingen papperskorg.', safer: 'kör bara delen före xargs först, så ser du vilka filer som träffas.'},
+  {rule: null, re: /\|\s*(remove-item|ri|rm|del)\b/i, ps: ['Get-ChildItem -Recurse | Remove-Item'],
+    why: 'allt som kommer genom röret tas bort, utan papperskorg.', safer: 'sätt -WhatIf sist på raden, så ser du vad som skulle försvinna.'},
+  {rule: 'windows.filesystem:clear-content', re: /\bclear-content\b/i, ps: ['Clear-Content notes.txt'],
+    why: 'Clear-Content tömmer filen, och innehållet går inte att få tillbaka.', safer: 'Copy-Item filen till en kopia först.'},
+  {rule: 'core.git:push-force-refspec', re: /\bgit\b.*\spush\b.*\s\+\S/, ex: ['git push origin +main'],
+    why: 'plustecknet framför grenen betyder --force: det skriver över det som finns på servern, även andras commits.', safer: 'git push --force-with-lease, som vägrar om någon annan har pushat under tiden.'},
+  {rule: null, re: /\bgit\b.*\spush\b.*\s(--delete|-d|:\S+)(\s|$)/, ex: ['git push origin --delete test', 'git push origin :test'],
+    why: 'grenen försvinner på GitHub, för alla som använder repot.', safer: 'git branch -r --merged först, så ser du vilka grenar som redan finns i din.'},
   {rule: 'core.git:push-force-long', re: /\bgit\b.*\spush\b.*\s--force(\s|$)/, ex: ['git push --force', 'git push origin main --force'],
     why: '--force skriver över det som finns på servern, även andras commits.', safer: 'git push --force-with-lease, som vägrar om någon annan har pushat under tiden.'},
-  {rule: 'core.git:push-force-short', re: /\bgit\b.*\spush\b.*\s-f(\s|$)/, ex: ['git push -f'],
+  {rule: 'core.git:push-force-short', re: /\bgit\b.*\spush\b.*\s-\w*f\w*(\s|$)/, ex: ['git push -f', 'git push -fu origin main'],
     why: '-f är --force: det skriver över det som finns på servern, även andras commits.', safer: 'git push --force-with-lease, som vägrar om någon annan har pushat under tiden.'},
   {rule: 'core.git:reset-hard', re: /\bgit\b.*\sreset\b.*\s--hard\b/, ex: ['git reset --hard', 'git reset --hard HEAD~1'],
     why: 'reset --hard slänger allt du inte har committat, och det går inte att ångra med git.', safer: 'git stash sparar ändringarna undan, eller git reset --soft som behåller filerna.'},
@@ -960,6 +976,12 @@ const DANGER = [
     why: 'git clean -f tar bort filerna git inte följer, och git har ingen kopia av dem.', safer: 'git clean -n först: den visar bara vad som skulle försvinna.'},
   {rule: 'core.git:checkout-discard', re: /\bgit\b.*\scheckout\b.*\s--\s+\S/, ex: ['git checkout -- .', 'git checkout -- app.js'],
     why: 'checkout -- slänger dina ändringar i filerna, och de går inte att få tillbaka.', safer: 'git stash sparar ändringarna undan, så kan du ta fram dem igen.'},
+  {rule: 'core.git:checkout-discard-cwd', re: /\bgit\b.*\scheckout\s+\.\/?(\s|$)/, ex: ['git checkout .'],
+    why: 'checkout med en punkt slänger de ostagade ändringarna i mappen, och de går inte att få tillbaka.', safer: 'git stash sparar ändringarna undan, så kan du ta fram dem igen.'},
+  {rule: 'core.git:checkout-force', re: /\bgit\b.*\scheckout\b.*\s(-f|--force)(\s|$)/, ex: ['git checkout -f main'],
+    why: '-f byter gren och slänger ändringarna du inte har committat.', safer: 'git stash först, eller byt utan -f: då säger git till om något skulle försvinna.'},
+  {rule: 'core.git:switch-discard', re: /\bgit\b.*\sswitch\b.*\s(-f|--force|--discard-changes)(\s|$)/, ex: ['git switch -f main', 'git switch --discard-changes main'],
+    why: 'bytet slänger ändringarna du inte har committat.', safer: 'git stash först, eller byt utan flaggan: då säger git till om något skulle försvinna.'},
   {rule: 'core.git:restore-worktree', re: /\bgit\b.*\srestore\b(?!.*\s(--staged|-S)(\s|$))\s+\S/, ex: ['git restore .', 'git restore app.js'],
     why: 'git restore slänger ändringarna du inte har committat, och de går inte att få tillbaka.', safer: 'git stash sparar ändringarna undan, eller git diff först så du ser vad som försvinner.'},
   {rule: 'core.git:branch-force-delete', re: /\bgit\b.*\sbranch\b.*\s(-D|--delete\s+--force|--force\s+--delete)(\s|$)/, ex: ['git branch -D test'],
@@ -970,16 +992,28 @@ const DANGER = [
     why: 'stash clear slänger allt du har sparat undan, på en gång.', safer: 'git stash list först, och git stash drop för en i taget.'},
   {rule: null, re: /\bgit\b.*\sstash\s+drop\b/, ex: ['git stash drop', 'git stash drop stash@{1}'],
     why: 'stash drop slänger en sparad stash. dcg varnar bara, för den går att gräva fram ett tag, men inte med något vanligt kommando.', safer: 'git stash show -p först, så ser du vad som försvinner.'},
-  {rule: 'heredoc.posix:pipeline-consumer', re: /\b(curl|wget)\b.*\|\s*(sudo\s+)?(ba|z)?sh\b/, ex: ['curl -fsSL https://example.com/install.sh | bash'],
+  {rule: 'heredoc.posix:pipeline-consumer', re: /\b(curl|wget)\b.*\|\s*(sudo\s+(-\S+\s+)*)?(ba|z)?sh\b|\b(ba|z)?sh\s+<\(\s*(curl|wget)\b/, ex: ['curl -fsSL https://example.com/install.sh | bash', 'curl -fsSL https://example.com/install.sh | sudo -E bash -', 'bash <(curl -s https://example.com/install.sh)'],
     why: 'curl | bash kör ett skript från nätet innan du har sett vad det gör.', safer: 'ladda ner med curl -o install.sh, läs filen, kör den sen.'},
-  {rule: 'heredoc.powershell:invoke-expression-dynamic', re: /\|\s*(iex|invoke-expression)\b/i, ps: ['irm https://example.com/install.ps1 | iex'],
-    why: '| iex kör ett skript från nätet innan du har sett vad det gör.', safer: 'ladda ner med Invoke-WebRequest -OutFile, läs filen, kör den sen.'},
+  {rule: 'heredoc.posix:inline-launcher-unverified', re: /\b(ba|z)?sh\s+-c\s+"?\$\(\s*(curl|wget)\b/, ex: ['bash -c "$(curl -fsSL https://example.com/install.sh)"'],
+    why: 'raden hämtar ett skript från nätet och kör det innan du har sett vad det gör.', safer: 'ladda ner med curl -o install.sh, läs filen, kör den sen.'},
+  {rule: 'heredoc.powershell:invoke-expression-dynamic', re: /\|\s*(iex|invoke-expression)\b|\b(iex|invoke-expression)\b.*\b(irm|iwr|invoke-restmethod|invoke-webrequest|downloadstring)\b/i, ps: ['irm https://example.com/install.ps1 | iex', 'iex (irm https://example.com/install.ps1)'],
+    why: 'iex kör ett skript från nätet innan du har sett vad det gör.', safer: 'ladda ner med Invoke-WebRequest -OutFile, läs filen, kör den sen.'},
   {rule: 'system.disk:dd-device', re: /\bdd\b.*\bof=\/dev\//, ex: ['dd if=bild.img of=/dev/sda'],
     why: 'dd mot en disk skriver över hela disken, och fel bokstav tar fel disk.', safer: 'lsblk först, så du ser exakt vilken disk som är vilken.'},
-  {rule: null, re: /\bchmod\b.*\b777\b/, ex: ['chmod -R 777 .'],
+  {rule: null, re: /\bchmod\b.*\b0?777\b/, ex: ['chmod -R 777 .', 'chmod 0777 app.sh'],
     why: '777 låter alla läsa, ändra och köra filerna.', safer: 'chmod 755 för program och mappar, 644 för vanliga filer.'},
-  {rule: null, re: /\bdrop\s+table\b/i, ex: ['npx wrangler d1 execute db --command "DROP TABLE users"'],
-    why: 'DROP TABLE tar bort tabellen med all data i den.', safer: 'exportera databasen först, och kör mot --local innan --remote.'},
+  {rule: null, re: /\bdrop\s+(table|database)\b/i, ex: ['npx wrangler d1 execute db --command "DROP TABLE users"'],
+    why: 'DROP tar bort tabellen eller databasen med all data i den.', safer: 'exportera databasen först, och kör mot --local innan --remote.'},
+  {rule: null, re: /\bdelete\s+from\b(?!.*\bwhere\b)/i, ex: ['npx wrangler d1 execute db --remote --command "DELETE FROM users"'],
+    why: 'DELETE FROM utan WHERE tar bort alla rader i tabellen.', safer: 'byt DELETE mot SELECT count(*) först, så ser du hur många rader det gäller.'},
+  {rule: null, re: /\bwrangler\b[^"']*\sdelete\b/, ex: ['npx wrangler delete', 'npx wrangler d1 delete db', 'npx wrangler r2 bucket delete bilder'],
+    why: 'delete tar bort det du pekar på hos Cloudflare: workern, databasen, lagringen eller hemligheten.', safer: 'npx wrangler whoami först, så du är i rätt konto, och ta en kopia av det du vill ha kvar.'},
+  {rule: null, re: /\bfirebase(-tools)?\b.*\s\w+:(delete|remove)\b/, ex: ['firebase firestore:delete --all-collections'],
+    why: 'raden tar bort data i det Firebase-projekt som är valt just nu, ofta det riktiga.', safer: 'firebase use först, så ser du vilket projekt det gäller.'},
+  {rule: null, re: /\b(supabase\s+db\s+reset|prisma\s+migrate\s+reset|prisma\s+db\s+push\b.*--force-reset)\b/, ex: ['supabase db reset', 'npx prisma migrate reset'],
+    why: 'reset tömmer hela databasen och bygger upp den på nytt.', safer: 'kolla vilken databas projektet är kopplat till, och ta en kopia först.'},
+  {rule: null, re: /\bdocker\b.*\s(volume\s+(rm|prune)\b|down\b.*\s(-v|--volumes)(\s|$))/, ex: ['docker volume prune', 'docker compose down -v'],
+    why: 'volymerna är där databaser i Docker sparar sin data, och den följer med bort.', safer: 'docker volume ls först. docker compose down utan -v behåller datan.'},
   {rule: null, re: /\bdocker\s+system\s+prune\b/, ex: ['docker system prune -a'],
     why: 'docker system prune tar bort stoppade containrar, nätverk och avbilder på en gång.', safer: 'docker system df först, så ser du vad som tar plats.'},
   {rule: null, re: /\bgh\s+repo\s+delete\b/, ex: ['gh repo delete test --yes'],
@@ -2417,6 +2451,8 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? 'nul
 const scoresLoad = () => [load(HS, [])].flat().filter(s => Number.isFinite(s?.s) && PACKS[s.p]);
 const shName = sh => ({ps: 'PowerShell', bash: 'bash'})[sh] ?? ''; // poster från före 2026-10-17 saknar skalet
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const kept = (k, v) => JSON.stringify(load(k, null)) === JSON.stringify(v); // full eller spärrad lagring: save kastar inte, så läs tillbaka
+const UNSAVED = '<p class="err">Resultatet kunde inte sparas: webbläsarens lagring är full eller avstängd.</p>';
 const HS = 'term-highscores', SOUND = 'term-sound', SHELL = 'term-shell';
 
 // ---------- ljud ----------
@@ -3615,7 +3651,7 @@ function gameOver() {
   const entry = {s: S.score, l: S.level, c: cpm(), p: S.pack, sh: S.ps ? 'ps' : 'bash', d: isoDay()};
   const scores = scoresLoad();
   if (S.score > 0) { scores.push(entry); scores.sort((a, b) => b.s - a.s); save(HS, scores.slice(0, 10)); }
-  const place = !S.score ? 0 : scores.indexOf(entry) + 1;
+  const place = !S.score ? 0 : scores.indexOf(entry) + 1, lost = place > 0 && place <= 10 && !kept(HS, scores.slice(0, 10));
   stats();
   try { snd()?.stop(); } catch {}
   sfx(place === 1 && S.score > 0 ? 'newHighscore' : 'gameOver');
@@ -3624,7 +3660,7 @@ function gameOver() {
   screen.innerHTML = `<p class="dim">The terminal process "${S.ps ? 'C:&#92;WINDOWS&#92;System32&#92;WindowsPowerShell&#92;v1.0&#92;powershell.exe' : '/usr/bin/bash'}" terminated with exit code: 1.</p>
     <pre class="logo over" aria-label="Game over">${OVER}</pre>
     <p><span class="hot">${fmt(S.score)} p</span> · nivå ${S.level} · ${cpm()} CPM · ${S.cleared} block · ${S.errors} fel</p>
-    <p class="${place === 1 ? 'hot' : 'dim'}">${place === 1 && S.score > 0 ? 'Nytt rekord!' : !place ? 'Rundor utan poäng hamnar inte på topplistan.' : place <= 10 ? `Plats ${place} på din topplista.` : 'Utanför topp 10.'}</p>
+    <p class="${place === 1 ? 'hot' : 'dim'}">${place === 1 && S.score > 0 ? 'Nytt rekord!' : !place ? 'Rundor utan poäng hamnar inte på topplistan.' : place <= 10 ? `Plats ${place} på din topplista.` : 'Utanför topp 10.'}</p>${lost ? UNSAVED : ''}
     <div class="actions"><button data-act="start"><kbd>Enter</kbd> spela igen</button><button data-act="share"><kbd>d</kbd> dela</button><button data-act="menu"><kbd>Esc</kbd> meny</button></div>
     <p id="shared" class="cmt"></p>`;
   screen.hidden = false;
@@ -3907,12 +3943,13 @@ function quizEnd() {
   const k = `${Q.pack}-${Q.ps ? 'ps' : 'bash'}`, all = load(QUIZ, {}), prev = all[k];
   const better = !prev || Q.right / Q.total > prev.r / prev.t;
   if (better && Q.right > 0) { all[k] = {r: Q.right, t: Q.total}; save(QUIZ, all); }
+  const lost = better && Q.right > 0 && !kept(QUIZ, all);
   const w = 20, n = Math.round(w * Q.right / Q.total);
   sfx(Q.right === Q.total ? 'newHighscore' : 'levelUp');
   screen.innerHTML = `<p class="cmt"># quiz klart: ${esc(PACKS[Q.pack].name)} · ${Q.ps ? 'PowerShell' : 'bash'}</p>
     <p><span class="hot">${Q.right} av ${Q.total} rätt</span> <span class="hot">[${'#'.repeat(n)}${'-'.repeat(w - n)}]</span></p>
     <p class="dim">${Q.qs.length} frågor, varje par i para ihop räknas för sig.</p>
-    <p class="dim">${better && Q.right > 0 ? (prev ? `Nytt bästa, förra var ${esc(prev.r)} av ${esc(prev.t)}.` : 'Ditt första resultat i det här quizet.') : `Ditt bästa: ${prev ? `${esc(prev.r)} av ${esc(prev.t)}` : 'inget än'}.`}</p>
+    <p class="dim">${better && Q.right > 0 ? (prev ? `Nytt bästa, förra var ${esc(prev.r)} av ${esc(prev.t)}.` : 'Ditt första resultat i det här quizet.') : `Ditt bästa: ${prev ? `${esc(prev.r)} av ${esc(prev.t)}` : 'inget än'}.`}</p>${lost ? UNSAVED : ''}
     ${Q.missed.length ? `<h2># öva på de här</h2><dl class="parts">${Q.missed.map(x => `<dt>${esc(x.cmd)}</dt><dd>${esc(x.text)}</dd>`).join('')}</dl>` : '<p class="hot">Allt rätt!</p>'}
     <div class="actions"><button data-act="quiz"><kbd>Enter</kbd> nytt quiz</button><button data-act="start">spela i stället</button><button data-act="menu"><kbd>Esc</kbd> meny</button></div>`;
   screen.scrollTop = 0;
@@ -4931,11 +4968,13 @@ function reboot(st) {
 // Frågorna kommer från quizet på buildapp.se/ai (/ai/quiz-data.js). Flerval tas som de är, para ihop blir
 // "vilken beskrivning passar X" med två felsvar ur samma omgång. Saknas filen tas en vad-fråga ur rundans paket.
 function bossQuestion() {
-  if (typeof QUIZZES === 'undefined') {
+  /** @type {any[]} */
+  let steps = [];
+  try { steps = QUIZZES.flatMap(z => z.steps || []).filter(st => (st.q ? st.options?.[st.answer] : st.pairs?.length > 2)); } catch {} // filen hör till ett annat repo: saknad, avhuggen eller i nytt format får inte frysa rundan
+  if (!steps.length) {
     const items = quizItems(S.pack, S.ps), fresh = items.filter(x => !S.asked.has(x.text));
     return fresh.length ? {...quizQuestion(items, rnd(fresh), 'vad'), key: null} : null;
   }
-  const steps = QUIZZES.flatMap(z => z.steps || []).filter(st => st.q || st.pairs);
   const all = steps.flatMap(st => st.q ? [{st}] : st.pairs.map((pr, i) => ({st, i})));
   const fresh = all.filter(x => !S.asked.has(x.st.q || x.st.pairs[x.i][0]));
   if (!fresh.length) return null;
