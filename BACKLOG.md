@@ -269,3 +269,13 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - Inga fel: ljud- eller quizfil som saknas, är avhuggen eller hänger; 120 rundor och quiz (46 lyssnare före och efter, 1,8 till 4,5 MB); typkontrollen och `stallcheck.js` larmar på inlagda fel.
 - [ ] `[P3]` Kvar utan varning: `git push --mirror`, `git worktree remove --force`, `shred`, `truncate -s 0`, `chmod a+rwx`, `gh api -X DELETE`, `terraform destroy`, `curl | python3`. Sidan säger att listan inte är heltäckande. `echo "rm -rf x"` och commit-meddelanden med farlig text varnas i onödan, dcg gör det inte.
 - [ ] `[P3]` `term-quiz` som inte är ett objekt (bara om någon ändrat lagringen för hand) gör att quizets bästa aldrig sparas, utan att skärmen säger det.
+
+## Prov 2026-12-29 (SQL-paketet använt och jämfört med sqlite3 3.53.4)
+
+- [x] `[P2]` Vanlig, riktig SQL kallades fel: namn från AS i WHERE, GROUP BY och HAVING, `true` och `false`, `LIMIT 3, 2`, `/* */`, `[namn]`, `1e3`. Fixat, test i `terminal.test.js` mot `node:sqlite`.
+- [x] `[P2]` Fel svar utan att säga något: `GROUP BY 1` gav en enda rad, `NATURAL JOIN` parade alla med alla, `LIKE 'UMEÅ'` träffade Umeå (SQLite skiljer på å och Å). `NATURAL JOIN` och det andra motorn inte kan (CASE, CAST, COLLATE, EXISTS, GLOB, USING, parametrar) säger nu det i stället för att kalla det fel.
+- [x] `[P2]` `?` i sökrutan och Bit missade UPDATE och DELETE utan WHERE när en senare sats hade WHERE, och `UPDATE "users"` och `UPDATE app.users`. `PORT=3000 node app.js;` förklarades som SQL.
+- [x] `[P2]` Återvändsgränd: `sqlite3 butik.db` i fel mapp, eller en överskriven `natt.db`, gav ett räddningsblock som inte gick att lösa. Nu läggs nattens kopia dit (`nightCopy`).
+- [x] `[P3]` Texterna skilde sig från programmet: NULL visades tomt, `Runtime error: ... (19)` heter `Error near line 3: ...`, felet i en sats på flera rader visade bara en rad, `.tables`, `.backup` och `.restore` utan filnamn.
+- 228 834 slumpade satser mot riktiga SQLite: 159 skilde sig. `IS TRUE` är rättat efter det, resten är decimaltal som görs om till text inuti konstruerade uttryck (`1.0` blir `1`), inte rättat.
+- [ ] `[P3]` `.restore` på en fil som inte finns tömmer databasen i riktiga sqlite3. Spelet säger att filen saknas och gör inget. `.restore` direkt efter BEGIN, utan ändring emellan, går i riktiga sqlite3 men inte i spelet.

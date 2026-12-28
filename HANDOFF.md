@@ -4,11 +4,13 @@ status: active
 currentGoal: Spelet ./terminal som eget projekt på buildapp.se/terminal/
 nextAction: Restlistan i BACKLOG (utkast-PR #1 stängd 2026-12-28, grenen ligger kvar)
 blockers: []
-reviewedAt: 2026-12-28
+reviewedAt: 2026-12-29
 ---
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.3.
 
 # Handoff: ./terminal
+
+**2026-12-29, SQL-paketet provat av någon annan än byggaren** (gren `prov/2026-12-29`, reviewedAt 2026-12-29, klar). Hela diffen `ce376a3` läst: inget nytt beroende, inget externt anrop, ingen ändrad CI. Fel i SQL-motorn, feltexterna, `?` i sökrutan och en återvändsgränd rättade, listan i BACKLOG under "Prov 2026-12-29". Verifierat lokalt: `terminal.test.js` (nya tester röda före), `typecheck.mjs`, `dcg-check.mjs`, `uicheck.js`, `stallcheck.js` (sql, fs), alla 28 uppgifter spelade med tangentbord i Chromium och WebKit, 393 och 1 280 px, båda skalen, och svaren lika med sqlite3 3.53.4. Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\prov-terminal\work\`. Inte provat: riktig telefon, skärmläsare.
 
 **2026-12-28, SQL-paketet och Bits bubbla på telefon** (gren `kvot/2026-12-28`, reviewedAt 2026-12-28, klar). Nytt paket med 28 uppgifter i `sqlite3`, se CONTEXT. `DANGER` varnar nu också för UPDATE utan WHERE, och `?` i sökrutan förklarar inklistrad SQL. Bubblan och ägget täcker inte längre loggen på telefon (BACKLOG). Verifierat: `terminal.test.js`, `typecheck.mjs`, `dcg-check.mjs` (1 141 rader), `uicheck.js` (16 kontroller, 393 och 1280 px, båda skalen), `stallcheck.js` (alla paket, SQL med satser som förstör databasen), skärmbilder 393 och 1280 px. `shell-check.mjs` kördes inte: `fake` är orörd.
 

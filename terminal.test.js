@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, dbHurt} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, dbHurt};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -843,6 +843,19 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     "INSERT INTO kunder (namn, ort) VALUES ('Edsger', 'Umeå'), ('Hedy', 'Lund')", "INSERT INTO kunder VALUES (NULL, 7, 'x')", "UPDATE ordrar SET pris = '12', vara = upper(vara) WHERE id > 5", 'BEGIN', 'BEGIN', "UPDATE kunder SET ort = 'Kiruna'", 'DROP TABLE ordrar', 'SELECT * FROM ordrar', 'ROLLBACK', 'SELECT count(*) FROM ordrar',
     'BEGIN TRANSACTION', 'DELETE FROM ordrar', 'END', 'ROLLBACK', 'SELECT * FROM ordrar', 'SELECT sum(pris), count(*) FROM ordrar', 'ALTER TABLE kunder ADD telefon TEXT', 'SELECT * FROM kunder', "UPDATE kunder SET id = 1"]);
 
+  // Vanlig SQL som spelet kallade fel, eller svarade fel på (2026-12-29)
+  both(['SELECT ort, count(*) AS antal FROM kunder GROUP BY ort HAVING antal > 1', 'SELECT ort AS o, count(*) FROM kunder GROUP BY o', 'SELECT ort, count(*) FROM kunder GROUP BY 1', 'SELECT ort FROM kunder GROUP BY 2', 'SELECT pris * 2 AS p FROM ordrar WHERE p > 5000 AND p < 99999', 'SELECT count(*) AS c FROM kunder WHERE c > 1', 'SELECT namn AS id FROM kunder WHERE id = 1',
+    'SELECT * FROM ordrar WHERE betald = true', 'SELECT * FROM ordrar WHERE betald = FALSE', 'SELECT * FROM ordrar WHERE pris IS TRUE', 'SELECT 5 IS NOT TRUE, NULL IS FALSE, NULL IS NOT TRUE, 0 IS FALSE', "SELECT * FROM kunder WHERE ort LIKE 'UMEÅ'", "SELECT * FROM kunder WHERE ort LIKE 'umeå'", 'SELECT * FROM kunder LIMIT 3, 2', 'SELECT /* hej; */ 1', 'SELECT +5, 1e3, .5', "SELECT 1.0 || 'x'", 'SELECT [namn], `ort` FROM [kunder]', 'SELECT [nej] FROM kunder', 'UPDATE ordrar SET betald = true WHERE id = 2', "DELETE FROM kunder WHERE ort LIKE 'LULEÅ'"]);
+  // Det motorn inte kan säger den till om, i stället för att kalla det fel eller svara fel
+  for (const q of ['SELECT * FROM kunder ORDER BY namn COLLATE NOCASE', "SELECT CASE WHEN pris > 500 THEN 'dyr' ELSE 'billig' END FROM ordrar", 'SELECT CAST(pris AS TEXT) FROM ordrar', 'SELECT * FROM kunder WHERE ort NOTNULL', "SELECT * FROM kunder WHERE ort GLOB 'U*'", 'SELECT * FROM kunder WHERE EXISTS (SELECT 1)', 'SELECT * FROM kunder ORDER BY ort NULLS LAST',
+    'SELECT * FROM kunder JOIN ordrar USING (id)', 'SELECT * FROM kunder NATURAL JOIN ordrar', 'SELECT * FROM kunder WHERE id = ?', 'SELECT * FROM kunder WHERE id = :id', 'SELECT * FROM kunder WHERE id & 1', 'UPDATE ordrar SET (pris, betald) = (1, 1)', 'INSERT INTO kunder DEFAULT VALUES', 'SELECT count(*) OVER () FROM kunder'])
+    assert.throws(() => sqlRun({t: structuredClone({...SQLSEED}), tx: null}, q), e => e.note === true, q);
+  assert.strictEqual(sqlSplit('SELECT /* ; */ 1; /* klar */').done.length, 1); assert.strictEqual(sqlSplit('SELECT 1; /* klar */').rest, '');
+  // Texterna som sqlite3 3.53.4 skrev i en riktig terminal
+  { const f = (q, n) => { try { sqlRun({t: structuredClone({...SQLSEED}), tx: null}, q); } catch (e) { return sqlFail(e, q, n); } };
+    assert.strictEqual(f('SELECT *\nFORM kunder;', ' near line 7'), 'Parse error near line 7: near "FORM": syntax error\n  SELECT * FORM kunder;\n           ^--- error here');
+    assert.strictEqual(f("INSERT INTO kunder VALUES (1,'a','b');", ' near line 13'), 'Error near line 13: UNIQUE constraint failed: kunder.id'); assert.strictEqual(f('ROLLBACK;', ' near line 2'), 'Error near line 2: cannot rollback - no transaction is active'); }
+
   // Rättningen: samma sats skriven på olika sätt, och andra satser med samma verkan. Inte satser som råkar likna.
   const D0 = SQLSEED, ok = (a, b) => assert.ok(same(sqlKey(a), sqlKey(b)) || sqlSame(a, b, [D0]), `${a} borde godkännas som ${b}`), no = (a, b) => assert.ok(!same(sqlKey(a), sqlKey(b)) && !sqlSame(a, b, [D0]), `${a} borde INTE godkännas som ${b}`);
   ok('select*from KUNDER ;', 'SELECT * FROM kunder;'); ok('SELECT id, namn, ort FROM kunder;', 'SELECT * FROM kunder;'); ok('END TRANSACTION;', 'COMMIT;'); ok('.tables;', '.tables'); ok('.restore ./natt.db', '.restore natt.db'); ok('.save "kopia.db"', '.backup kopia.db');
@@ -851,10 +864,13 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   no("SELECT * FROM kunder WHERE namn LIKE '%A%';", "SELECT * FROM kunder WHERE namn LIKE 'A%';"); no('DELETE FROM ordrar;', 'DELETE FROM ordrar WHERE id = 4;'); no('ROLLBACK;', 'COMMIT;'); no('.restore kopia.db', '.restore natt.db');
   assert.deepStrictEqual(sqlSplit("SELECT ';' ; BEGIN; UPD"), {done: ["SELECT ';';", 'BEGIN;'], rest: ' UPD'}); assert.strictEqual(sqlSplit("SELECT 'a;").done.length, 0); assert.strictEqual(sqlSplit('SELECT 1; -- klar').rest, '');
   assert.ok(!isSQL('cd ..') && !isSQL('./deploy.sh') && !isSQL('.\\x') && isSQL('.tables') && isSQL('BEGIN;')); for (const t of TASKS) if (t[0] !== 'sql') for (const a of [t[3], t[5] ?? []].flat(3)) assert.ok(!isSQL(a), a);
-  assert.deepStrictEqual(sqlBox({cols: ['id', 'namn'], rows: [[1, 'Ada'], [10, null]]}), ['╭────┬──────╮', '│ id │ namn │', '╞════╪══════╡', '│  1 │ Ada  │', '│ 10 │      │', '╰────┴──────╯']); assert.deepStrictEqual(sqlBox({cols: ['id', 'namn'], rows: [[1, 'Ada']]}, 9), ['1|Ada']);
+  assert.deepStrictEqual(sqlBox({cols: ['id', 'namn'], rows: [[1, 'Ada'], [10, null]]}), ['╭────┬──────╮', '│ id │ namn │', '╞════╪══════╡', '│  1 │ Ada  │', '│ 10 │ NULL │', '╰────┴──────╯']); assert.deepStrictEqual(sqlBox({cols: ['id', 'namn'], rows: [[1, 'Ada']]}, 9), ['1|Ada']);
   assert.ok(!dbHurt(SQLSEED) && dbHurt({kunder: SQLSEED.kunder}) && dbHurt({...SQLSEED, kunder: {...SQLSEED.kunder, rows: SQLSEED.kunder.rows.map(r => [r[0], r[1], 'x'])}}));
   // ? i sökrutan: SQL som en agent klistrat in
-  { const r = explainLine("UPDATE kunder SET ort = 'Kiruna';", false); assert.ok(r.sql && r.risk && r.list.some(p => /alla rader/.test(p[1]))); assert.strictEqual(explainLine("update users set admin = 1 where id = 4", true).risk, null); assert.ok(!explainLine('git commit -m "begin"', false).sql); }
+  { const r = explainLine("UPDATE kunder SET ort = 'Kiruna';", false); assert.ok(r.sql && r.risk && r.list.some(p => /alla rader/.test(p[1]))); assert.strictEqual(explainLine("update users set admin = 1 where id = 4", true).risk, null); assert.ok(!explainLine('git commit -m "begin"', false).sql);
+    assert.ok(explainLine('PORT=3000 node app.js;', false).list.every(p => !/sqlite3|kolumnen/.test(p[1] ?? '')), 'ett skalkommando är inte SQL');
+    for (const q of ['UPDATE users SET a = 1; SELECT * FROM users WHERE id = 1', 'UPDATE "users" SET a = 1', 'UPDATE app.users SET a = 1', 'DELETE FROM users; SELECT * FROM x WHERE id = 1']) assert.ok(danger(q), q);
+    for (const q of ['UPDATE "users" SET a = 1 WHERE id = 1; SELECT 1', 'DELETE FROM users WHERE id = 1; SELECT 1']) assert.strictEqual(danger(q), null, q); }
 }
 
 // ---------- världen utanför den rena delen (OUT, sample, gitWorld, changes, petTip) ----------
@@ -864,7 +880,7 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   /** @type {any} */
   const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
   const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
-    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {bossQuestion, OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on, pack = "fs") { prefs.shell = on ? "ps" : "bash"; prefs.pack = pack; fresh(); return S; }, oops: b => claudeOops(b),'
+    html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {bossQuestion, OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on, pack = "fs") { prefs.shell = on ? "ps" : "bash"; prefs.pack = pack; fresh(); return S; }, oops: b => claudeOops(b), night: () => nightCopy(),'
     + 'can: b => (b.pack === "fs" ? doable(b) : b.pack === "sql" ? sqlOk(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }, save(f, v) { edFile = f; editing = {tab: "file", text: ""}; saveEdit(v); }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
   // bossfrågan läser ett annat repos fil: saknad, tom, trasig eller i nytt format ger en fråga ur paketet, aldrig en fryst runda
@@ -1029,7 +1045,7 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   for (const ps of [false, true]) {
     const sql = (...l) => l.map(x => w.play(null, x).map(y => y[1]).join('\n')).at(-1), mk = (re, blk = {}) => Object.assign(fill(TASKS.find(t => t[0] === 'sql' && re.test(t[2])), x => x[0], ps), {step: 0, y: 0, lane: 0, landed: false, el}, blk);
     S = w.ps(ps, 'sql');
-    assert.match(sql('SELECT * FROM kunder;'), ps ? /accepts argument .FROM./ : /SELECT: command not found/); assert.match(sql('sqlite3 butik.db'), /^SQLite version/); assert.match(sql('.tables'), /^kunder  ordrar$/);
+    assert.match(sql('SELECT * FROM kunder;'), ps ? /accepts argument .FROM./ : /SELECT: command not found/); assert.match(sql('sqlite3 butik.db'), /^SQLite version/); assert.match(sql('.tables'), /^kunder     ordrar$/);
     // utan ; händer inget, och Ctrl+C eller resten av satsen tar en vidare
     assert.match(sql('SELECT count(*)'), /väntar på resten/); assert.match(sql('FROM kunder;'), /│ +8 │/);
     // en okänd fil är en ny tom databas, inget fel
@@ -1049,8 +1065,11 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     sql('BEGIN;', 'DELETE FROM kunder;'); assert.match(sql('.restore natt.db'), /destination database is in use/); assert.match(sql('.quit'), /kastas allt sedan BEGIN/); sql(ps ? 'Copy-Item butik.db min.db' : 'cp butik.db min.db', 'sqlite3 butik.db'); assert.match(sql('SELECT count(*) FROM kunder;'), /8/);
     sql('DROP TABLE kunder;'); assert.match(sql('SELECT * FROM kunder;'), /no such table: kunder/); sql('.restore min.db'); assert.match(sql('SELECT count(*) FROM kunder;'), /8/); sql('.quit');
     assert.match(sql('sqlite3 butik.db "SELECT namn FROM kunder WHERE id = 1"'), /Ada/); assert.strictEqual(S.sql, undefined ?? null); assert.match(sql('sqlite3 notes.txt'), /file is not a database/); assert.match(sql('sqlite3 spel'), /unable to open/);
+    // fel mapp, eller en överskriven kopia: räddningsblocket går ändå att lösa
+    sql('cd ..', 'sqlite3 butik.db'); assert.match(sql('.tables'), /inga tabeller/); w.night(); r = mk(/ingen transaktion är öppen/); assert.ok(w.can(r)); w.play(r, '.restore natt.db'); assert.strictEqual(r.step, 1); assert.match(sql('SELECT count(*) FROM kunder;'), /8/);
+    sql('DELETE FROM kunder;', '.backup natt.db'); w.night(); sql('.restore natt.db'); assert.match(sql('SELECT count(*) FROM kunder;'), /8/); sql('.quit', 'cd projekt');
     // fel visas med en pil under platsen, och ett skalkommando utan ; får en förklaring i stället för tystnad
-    sql('sqlite3 butik.db'); assert.match(sql('SELECT * FORM kunder;'), /^sqlite|Parse error: near "FORM": syntax error\n {2}SELECT \* FORM kunder;\n {11}\^--- error here/m); assert.match(sql('exit'), /\.quit, med punkt/); assert.match(sql('.foo'), /unknown command/);
+    sql('sqlite3 butik.db'); assert.match(sql('SELECT * FORM kunder;'), /^Parse error near line \d+: near "FORM": syntax error\n {2}SELECT \* FORM kunder;\n {11}\^--- error here/m); assert.match(sql('exit'), /\.quit, med punkt/); assert.match(sql('.foo'), /unknown command/);
   }
 
   // ---------- genomläsningen 2026-12-23: fria kommandon som kraschade, tappade filer eller svarade fel ----------
