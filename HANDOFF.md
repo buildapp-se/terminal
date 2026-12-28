@@ -2,9 +2,9 @@
 schemaVersion: 1
 status: active
 currentGoal: Spelet ./terminal som eget projekt på buildapp.se/terminal/
-nextAction: Patrik granskar utkast-PR #1 (PS-tabellerna samlade; typsnittsraderna krockar sedan 2026-11-25, main har typsnittet från egen server: ta main:s version, och git-delen av index.html är omskriven 2026-12-23); sedan restlistan i BACKLOG
+nextAction: Restlistan i BACKLOG (utkast-PR #1 stängd 2026-12-28, grenen ligger kvar)
 blockers: []
-reviewedAt: 2026-12-26
+reviewedAt: 2026-12-28
 ---
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.3.
 
