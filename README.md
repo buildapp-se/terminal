@@ -8,7 +8,7 @@ Ett gratis webbläsarspel som lär ut bash, PowerShell och git i en låtsas-VS C
 
 ## Vad som finns
 
-- 141 uppgifter i sex paket: Filer & mappar, Git & GitHub, Terminalvett, Vad Claude gör, Vibe-kodaren och Cloudflare & Firebase, plus Allt.
+- 169 uppgifter i sju paket: Filer & mappar, Git & GitHub, Terminalvett, Vad Claude gör, Vibe-kodaren, Cloudflare & Firebase och SQL (egen prompt, `sqlite3`), plus Allt.
 - bash eller PowerShell, med ett låtsasfilsystem där `ls`, `cd`, `cat`, `mkdir` och `git status` fungerar.
 - Bit, terminaldjuret i sidopanelen, som växer i tvåpotenser, lär ut bitar och varnar för farliga kommandon.
 - Sök på `?` och klistra in ett kommando, så förklaras varje del och farliga kommandon får en varning. Inget körs.

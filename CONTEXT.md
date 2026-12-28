@@ -16,7 +16,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   GitHub Pages project site under `buildapp.se/terminal/`.
 - Uppgifterna ligger som data i `TASKS`
   (`[paket, svårighet 1–5, uppgift, svar, förklaring, PowerShell-svar, PowerShell-förklaring]`,
-  paketen `fs`, `git`, `cc` (Vad Claude gör: det Claude kör själv) och `stop` (Vibe-kodaren: kommandon som agenter ber dig köra själv, förklaringen börjar med varför agenten stannade); PowerShell-svaret `'='` betyder samma som bash, saknas det
+  paketen `fs`, `git`, `cc` (Vad Claude gör: det Claude kör själv), `sql` (sqlite3, egen punkt nedan) och `stop` (Vibe-kodaren: kommandon som agenter ber dig köra själv, förklaringen börjar med varför agenten stannade); PowerShell-svaret `'='` betyder samma som bash, saknas det
   visas uppgiften bara i bash), med mallord som `{d}` och `{f2}` ur `POOLS`. Ett svar kan
   vara en lista med varianter, en kedja (lista av listor, ett steg per kommando) och
   innehålla jokern `{any}`.
@@ -39,6 +39,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   testet inte ser: layout, fokus, tangenter, poäng, topplista, quizets bästa och kraschen. Kör den när gränssnittet ändras.
   Tabellerna som slås upp med spelarens text saknar prototyp (`Object.setPrototypeOf(o, null)`),
   annars kraschar `toString` och `constructor`.
+- **SQL-paketet** (2026-12-28): paketet `sql` har en egen prompt, `sqlite>`, och är därför inte med i Allt (`inPack`). `sqlRun` i den rena delen är en liten SQL-motor mot två tabeller (`SQLSEED`); namn, rader och feltexter jämförs med `node:sqlite` i testet. Rutan runt svaren och pilen under felet följer sqlite.org:s beskrivning av programmet sqlite3, de är inte avlästa mot en körning. Databasen är en fil i låtsasfilsystemet (`butik.db`, kopian `natt.db`), läggs bara till i det paketet, och skrivs först vid COMMIT. Rättningen godkänner en annan sats om den ger samma svar eller samma ändring både nu och i orörd databas (`sqlSame`). Efter 5 och 14 lösta block kör Claude ett UPDATE utan WHERE (`OOPS`, `claudeOops`): först med BEGIN (ROLLBACK räddar), sedan utan (bara `.restore natt.db`). Förstör spelaren databasen själv ser `dbHurt` det och `spawn` släpper ett räddningsblock. Det motorn inte kan säger den till om, i stället för att kalla det fel.
 - **Fri lek i menyn** (Patrik 2026-10-18): menyn har en egen värld utan block (`S.sandbox`, skapas i `menu()`), så att kommandoraden går att prova innan rundan. Allt skrivet körs med `run()` och inget räknas. Tom rad: Enter startar, siffror byter paket, ← → nivå, ↑ ↓ paket tills första kommandot (sedan historik). `start` startar också. `start()` och `quiz()` börjar om med `fresh()`, så leken följer inte med. Bokstavsgenvägarna `s` och `m` togs bort: de krockade med `mkdir` och `ls`. Testat i `sandbox.js` i scratchpad.
 - **Skal:** väljs vid första besöket (förval PowerShell på Windows), byts med klick i menyn
   och under inställningar (kugghjulet eller Ctrl+,), låst under en runda (`S.ps`). Spelet

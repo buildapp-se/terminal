@@ -30,7 +30,8 @@ Flyttat från `buildapp-se/ai` 2026-10-17.
 - [x] Egen integritetstext för spelet, `integritet.html`, 2026-10-17.
 - [x] Paket Terminalvett (15 uppgifter 2026-10-17, utan hjälp-uppgifter eftersom man/Get-Help öppnar hjälpkortet, och utan zip): hjälp (Get-Help, Get-Command), installera (winget, npm, uv, npx/uvx), processer och portar, miljö (PATH, `$?`), nätverk (ipconfig, ping, Resolve-DnsName, Test-NetConnection), ssh-keygen, zip. Hjälpkortet får raden "begreppet bakom".
 - [x] Paket Cloudflare & Firebase (15 uppgifter 2026-10-17: wrangler login/dev/deploy/tail/secret put, d1 execute --remote, rollback) och Firebase (login, use, deploy --only hosting, emulators:start).
-- [ ] Programspråk som egna paket (Python-REPL, JS-konsol, SQL).
+- [x] SQL som eget paket (2026-12-28): 28 uppgifter i `sqlite3`, där Claude glömmer WHERE på riktigt och du reder ut det med ROLLBACK eller nattens kopia. Alla satser jämförda med SQLite 3.53.4 (`node:sqlite`) i `terminal.test.js`.
+- [ ] Fler programspråk som egna paket: Python-REPL, JS-konsol.
 - [ ] Delad topplista mellan vänner. Kräver backend och ny integritetstext; bara om ni faktiskt tävlar.
 - [x] `[P2]` Typkontroll utan byggsteg (2026-10-18, byggd 2026-11-24): `node tools/typecheck.mjs` plockar ut skriptet ur `index.html` (radnumren behålls) och kör `tsc` 5.9.3 med `strict: true` och `checkJs` (`tsconfig.json`, globala namn i `tools/globals.d.ts`). Skriptet ligger kvar i `index.html`: en flytt till `terminal.js` hade krockat med varje öppen ändring av sidan, och testet läser redan sidan. Första körningen gav 107 fel utöver de implicita any; alla rättade med JSDoc-typer, `+`/`Number()` för boolesk aritmetik och `getAttribute` i stället för `dataset` på `Element`. Inga beteendeändringar; `terminal.test.js`, `stallcheck.js` (fs, git, stop i båda skalen) och ett röktest i Chromium (Tab, menyer, krasch, topplista) gröna.
 - [ ] `[P3]` Typkontroll steg 2: `noImplicitAny` och `useUnknownInCatchVariables` är avslagna i `tsconfig.json`. Med dem på ger första körningen cirka 1 400 anmärkningar, nästan alla parametrar utan JSDoc-typ. Slå på per avsnitt (börja med `pure`) när avsnittet ändå ändras. Mätt 2026-12-23: 1 743 rader från `tsc`, 488 av dem i `pure`. Inte gjort då: ingen spelare märker det, och ändringen rör samma rader som utkast-PR #1.
@@ -49,7 +50,7 @@ Flyttat från `buildapp-se/ai` 2026-10-17.
 - [x] Giltiga fria kommandon (`node --version`, `ping`) visar `sample()` och "# rätt kommando, men inget block bad om det", räknas fortfarande som fel (låst beslut, mellanläge Patrik 2026-10-17).
 - [x] bash (agent C): `ls -z` (GNU-texten, Git Bash säger `unknown option`), `rmdir ..`/`.` (ej avlästa, dcg), `node spel.py` ger nodes fel, `find -name *.js` nyanserad.
 - [x] "Lista filerna" var 9 av 40 block i Filer & mappar, nu 3 till 4 (2026-10-17): tvingas fram i nya mappar bara de tre första gångerna och dras inte slumpvis där man redan listat.
-- [x] Mobil (agent D 2026-10-17): paus och kugghjul i panelens flikrad under 700 px, knappraden fast i bladets botten, dt över dd under 600 px, hjälpkortet börjar överst. Kvar: Bits bubbla och ägg täcker terminalens nedersta rad på 390 px.
+- [x] Mobil (agent D 2026-10-17): paus och kugghjul i panelens flikrad under 700 px, knappraden fast i bladets botten, dt över dd under 600 px, hjälpkortet börjar överst. Bits bubbla och ägg över terminalens nedersta rad på 390 px: fixat 2026-12-28.
 - [x] Smått (agent D): quizräknaren "X av Y rätt hittills", OUTPUT mitt i rundan, skal (`sh`) i topplista och delning (integritet 1.2), källkontrollens platshållare växer (`field-sizing`; Firefox 157 stöder det, rutan växer och krymper där också, `scm.cjs` 2026-11-25).
 - [x] Tab-komplettering (`4caaf67`).
 
@@ -81,7 +82,7 @@ Rapporten kontrollerades mot koden; det mesta åtgärdat samma dag (se `HANDOFF.
 ## UX-granskning 2026-11-24 (ux-audit, lokal server, 390 och 1440 px)
 
 - [x] `[P3]` `integritet.html`: "< tillbaka till spelet" var 17 px hög (Fitts). Fixat 2026-11-24: 45 px med padding, samma placering; skriptet pass på sidan.
-- [ ] `[P2]` Telefon (390 px), terminalen i en runda: Bits pratbubbla täcker de tre nedersta loggraderna, så felet man nyss fick (t.ex. "hejsan : The term 'hejsan' is not recognized ...") syns inte medan bubblan visas, och ägget med 0000 klipper sista raden. Samma som "Kvar" under Mobil ovan. Kräver ett val om var Bit bor på telefon (loggen smalare med plats för Bit, bubblan ovanför loggen över brunnen, eller kortare visningstid), därför inte gjort.
+- [x] `[P2]` Fixat 2026-12-28: bubblan ligger i brunnen ovanför loggen och flyttar sig för block (`placeBubble`), ägget har en egen kolumn på 46 px, ett tryck stänger bubblan. Täckta loggrader 2 av 4 före och 0 efter på 393x851, 393x520 och 390x664, samma skript; kontroll i `uicheck.js`. Pris: 41 tecken per rad i stället för 47. Var: Telefon (390 px), terminalen i en runda: Bits pratbubbla täcker de tre nedersta loggraderna, så felet man nyss fick (t.ex. "hejsan : The term 'hejsan' is not recognized ...") syns inte medan bubblan visas, och ägget med 0000 klipper sista raden. Samma som "Kvar" under Mobil ovan. Kräver ett val om var Bit bor på telefon (loggen smalare med plats för Bit, bubblan ovanför loggen över brunnen, eller kortare visningstid), därför inte gjort.
 - Zeigarnik (skriptet varnar: text i `#cmd` försvinner vid omladdning): avsiktligt, en omladdning börjar om rundan, så ett halvskrivet kommando har inget att höra till.
 
 ## Buggjakt 2026-11-24 (Playwright, 390 och 1440 px, båda skalen)

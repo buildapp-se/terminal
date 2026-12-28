@@ -9,11 +9,12 @@ const CMDS = {
     'mkdir x', 'New-Item a.txt', 'Remove-Item notes.txt', 'Remove-Item spel -Recurse', 'Remove-Item musik -Recurse -Force', 'Remove-Item ..\\projekt -Recurse -Force', 'Remove-Item ~\\projekt -Recurse',
     'Move-Item spel bilder', 'Copy-Item server kopia -Recurse', 'Remove-Item * -Recurse', 'Get-ChildItem -Force', 'cls', 'rmdir bilder', 'Move-Item musik ..', 'cd ..\\..'],
 };
+const SQL = ['sqlite3 butik.db', '.quit', '.tables', 'DROP TABLE kunder;', 'DELETE FROM ordrar;', 'DELETE FROM kunder WHERE id > 2;', 'BEGIN;', 'BEGIN;', 'COMMIT;', 'ROLLBACK;', "UPDATE kunder SET ort = 'Lund';", 'UPDATE ordrar SET pris = 1, betald = 1;', 'SELECT * FROM kunder', ';', 'SELECT * FORM kunder;', '.backup natt.db', '.restore kopia.db', 'sqlite3 ny.db', 'rm butik.db', 'cd ..', "'", 'ALTER TABLE kunder DROP COLUMN ort;'];
 (async () => {
   const b = await pw.chromium.launch(), p = await b.newPage({viewport: {width: 1280, height: 860}}), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   let stalls = [];
-  for (const sh of (process.argv[4]||'bash,ps').split(',')) for (const pack of (process.argv[3]||'fs,git,cc,stop,all').split(',')) for (let seed = 0; seed < +(process.argv[5]||12); seed++) {
+  for (const sh of (process.argv[4]||'bash,ps').split(',')) for (const pack of (process.argv[3]||'fs,git,cc,stop,sql,all').split(',')) for (let seed = 0; seed < +(process.argv[5]||12); seed++) {
     await p.goto(url + '?nc=' + Date.now());
     await p.evaluate(s => localStorage.setItem('term-shell', JSON.stringify(s)), sh); await p.reload();
     const r = await p.evaluate(({pack, cmds, seed}) => {
@@ -31,7 +32,7 @@ const CMDS = {
         if (quiet > 40) return {stall: true, level: S.level, cwd: S.cwd.join('/'), landed: S.blocks.length, hist: hist.slice(-8), ls: Object.keys(look(S.fs, S.cwd, S.ps).node || {}).join(' ') || '(finns inte eller tom)', H: S.H, lanes: S.lanes, spawnIn: S.spawnIn, mode, seen: [...S.seen], ran: [...S.ran], went: [...S.went], spawned: spawn(), after: S.blocks.length, blocks: S.blocks.map(x => [x.lane, Math.round(x.y), x.h, x.landed, x.text]), draw: [0,1,2,3,4].map(() => draw(TASKS.filter(t => t[0] === S.pack && (!S.ps || t[5])))?.text ?? null)};
       }
       return {stall: false, mode, level: S?.level};
-    }, {pack, cmds: CMDS[sh], seed});
+    }, {pack, cmds: pack === 'sql' ? SQL : CMDS[sh], seed});
     if (r.stall) { stalls.push(`${sh} ${pack}: ${JSON.stringify(r)}`); }
   }
   await b.close();

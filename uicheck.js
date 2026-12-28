@@ -13,6 +13,19 @@ const CHECKS = [
     await p.evaluate(() => out('# landade')); assert.ok(!await end(), 'en ny rad rycker inte undan texten');
     await cmd('git status'); assert.ok(await end(), 'nytt kommando följer med ner');
   }],
+  ['Bits bubbla täcker aldrig loggen', async p => {
+    const r = await p.evaluate(() => { start(); for (let i = 0; i < 60; i++) tick(.1); run('hejsan'); petSay('Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn och kan ändå få halva poängen.', 'tips', 9000); return [bubble.hidden || bubble.getBoundingClientRect().bottom, $('#log').getBoundingClientRect().top]; });
+    assert.ok(r[0] === true || r[0] <= r[1], r.join(' > '));
+  }],
+  ['SQL: Claude glömmer WHERE, och ett eget misstag ger ett räddningsblock', async (p, {cmd}) => {
+    const step = n => p.evaluate(n => { S.spawnIn = 0; for (let i = 0; i < n; i++) tick(.1); return S.blocks.filter(b => b.step < b.steps.length).map(b => b.steps[b.step][0].raw); }, n);
+    await p.evaluate(() => { setPack('sql'); prefs.level = 3; start(); }); assert.deepStrictEqual((await step(5)).slice(0, 1), ['sqlite3 butik.db']);
+    await cmd('sqlite3 butik.db'); assert.strictEqual(await p.innerText('#shname').catch(() => 'sqlite3'), 'sqlite3');
+    await p.evaluate(() => { S.cleared = 5; }); assert.ok((await step(15)).includes('SELECT * FROM kunder;')); assert.match(await p.innerText('#log'), /Klart! .* bor i Kiruna nu/);
+    await cmd('SELECT * FROM kunder;'); await step(1); await cmd('ROLLBACK;'); await step(1); const fix = (await step(1)).find(x => x.includes("'Kiruna' WHERE")); assert.ok(fix); await cmd(fix);
+    await cmd('DELETE FROM kunder;'); await p.evaluate(() => { S.blocks.filter(b => !b.landed).forEach(b => remove(b)); S.spawnIn = 0; }); assert.ok((await step(20)).includes('.restore natt.db'), 'räddningsblocket'); await cmd('.restore natt.db');
+    assert.ok(await p.evaluate(() => !dbHurt(S.sql.db.t)));
+  }],
   ['Enter till ett halvskrivet kommando när rundan tar slut hoppar inte över resultatet', async (p, {cmd}) => {
     await cmd('start'); await p.keyboard.type('cd ser'); await p.evaluate(() => { S.score = 40; gameOver(); });
     await p.keyboard.type('ver', {delay: 60}); await p.keyboard.press('Enter');

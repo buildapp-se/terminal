@@ -212,8 +212,8 @@ kbd{font:inherit;color:var(--yellow)}
 @keyframes eyes{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes zz{50%{translate:2px -3px;opacity:.5}}
 @keyframes munch{from{translate:var(--x) -18px;opacity:0}30%{opacity:1}to{translate:-4px 4px;opacity:0;scale:.4}}
 @keyframes float{from{translate:0 0;opacity:0}20%{opacity:1}to{translate:var(--x) -46px;opacity:0;scale:1.4}}
-@media (max-width:700px){.pet{width:46px;height:46px}.pet .bin{right:48px}}
-.bubble{position:absolute;right:10px;bottom:86px;z-index:5;max-width:min(320px,calc(100% - 20px));padding:6px 10px;border:1px solid #454545;border-radius:6px;background:#252526;color:var(--fg);font:12px/1.45 var(--ui);box-shadow:0 2px 8px #0008}
+@media (max-width:700px){.pet{width:46px;height:46px;right:6px}.pet .bin{right:0;bottom:48px;width:46px;white-space:normal;text-align:center}.log{margin-right:46px}} /* Bit har en egen kolumn, så att loggens sista rader aldrig ligger under den */
+.bubble{position:absolute;right:10px;z-index:5;max-width:min(320px,calc(100% - 20px));padding:6px 10px;border:1px solid #454545;border-radius:6px;background:#252526;color:var(--fg);font:12px/1.45 var(--ui);box-shadow:0 2px 8px #0008}
 .bubble::after{content:'';position:absolute;right:22px;bottom:-6px;width:10px;height:10px;background:#252526;border:solid #454545;border-width:0 1px 1px 0;transform:rotate(45deg)}
 .chat{width:270px;flex:none;display:flex;flex-direction:column;min-height:0;background:var(--bg);border-left:1px solid var(--border)}
 .chat[hidden]{display:none}
@@ -332,7 +332,8 @@ const PACKS = {
   cc: {name: 'Vad Claude gör', tag: 'claude', c: '#C586C0', hint: 'det Claude kör oftast: grep -n, head, git, curl -s, uv run', psHint: 'det Claude kör oftast: Get-Content, Select-String, Stop-Process, Get-NetTCPConnection'},
   stop: {name: 'Vibe-kodaren', tag: 'du', c: '#D97757', hint: 'det du kör utan att veta vad det är: gh auth, git push, wrangler'},
   moln: {name: 'Cloudflare & Firebase', tag: 'moln', c: '#F38020', hint: 'wrangler, firebase'},
-  all: {name: 'Allt', hint: 'alla paketen blandat'},
+  sql: {name: 'SQL', tag: 'sql', c: '#6CB6FF', hint: 'sqlite3, SELECT, WHERE, BEGIN och ROLLBACK'},
+  all: {name: 'Allt', hint: 'alla paketen blandat, utom SQL'}, // SQL har en egen prompt, så blocken går inte att blanda
 };
 
 const POOLS = {
@@ -348,7 +349,9 @@ const POOLS = {
   user: ['octocat', 'torvalds', 'sindresorhus'],
   pkg: ['zod', 'express', 'dotenv', 'lodash'],
   proj: ['buildapp-demo', 'recept-app', 'skolsajt'],
+  ort: ['Umeå', 'Malmö', 'Luleå'], kund: ['Ada', 'Grace', 'Ken', 'Barbara'], nykund: ['Edsger', 'Radia', 'Hedy'], vara: ['mus', 'skärm', 'kabel'], tab: ['kunder', 'ordrar'], oid: ['4', '7', '8'],
 };
+const inPack = (/** @type {any[]} */ t, /** @type {string} */ pack) => t[0] === pack || (pack === 'all' && t[0] !== 'sql');
 
 // [paket, svårighet 1–5, uppgift, svar, förklaring, PowerShell-svar, PowerShell-förklaring]
 // PowerShell-svaret '=' betyder samma som i bash. Saknas det visas uppgiften bara i bash.
@@ -510,6 +513,35 @@ const TASKS = [
   ['stop', 4, 'Kör schema.sql mot den riktiga D1-databasen db', ['npx wrangler d1 execute db --remote --file=schema.sql', 'wrangler d1 execute db --remote --file=schema.sql', 'npx wrangler d1 execute db --file=schema.sql --remote'], 'Agenten stannar: --remote är produktionen med riktiga användare, inte din lokala kopia.', '='],
   ['stop', 4, 'Avsluta processen 4821 från bash, med PowerShell', ['powershell -Command "Stop-Process -Id 4821"', 'powershell.exe -Command "Stop-Process -Id 4821"'], 'Agenten stannar: att döda en process kan stoppa något du jobbar med. -Command kör en rad PowerShell och går tillbaka.'],
   ['stop', 5, 'Gå in i mappen {repo} och radera grenarna {b} och {b2}', [['cd {repo}'], ['git branch -D {b} {b2}']], 'Agenten stannar: -D raderar även grenar som inte är sammanslagna. Flera grenar går i samma kommando.', [['Set-Location {repo}', 'cd {repo}'], ['git branch -D {b} {b2}']], "Agenten stannar: -D raderar även grenar som inte är sammanslagna. git fungerar likadant i PowerShell."],
+  // SQL i sqlite3, samma i båda skalen. Skiftläge, mellanslag och andra satser med samma svar godkänns (sqlSame).
+  ['sql', 1, 'Öppna databasen butik.db', 'sqlite3 butik.db', 'sqlite3 öppnar filen och ger dig prompten sqlite>. Hela databasen är en enda fil. Agenter väljer ofta SQLite åt dig, och Cloudflare D1 är också SQLite.', '='],
+  ['sql', 1, 'Visa vilka tabeller databasen har', '.tables', 'Börja alltid här när du inte vet vad en databas innehåller. Kommandon med punkt hör till sqlite3 och har inget ; efter sig.', '='],
+  ['sql', 1, 'Visa allt i tabellen {tab}', 'SELECT * FROM {tab};', 'SELECT hämtar, * är alla kolumner, FROM säger vilken tabell. SELECT ändrar aldrig något, så den går alltid att köra.', '='],
+  ['sql', 1, 'Räkna raderna i {tab}', 'SELECT count(*) FROM {tab};', 'count(*) räknar rader i stället för att visa dem. Bra första fråga i en stor tabell.', '='],
+  ['sql', 1, 'Visa bara namnen i kunder', 'SELECT namn FROM kunder;', 'Skriv kolumnerna du vill ha i stället för *. Flera skiljs med komma.', '='],
+  ['sql', 1, 'Visa kunderna som bor i {ort}', "SELECT * FROM kunder WHERE ort = '{ort}';", "WHERE väljer rader. Text har enkla citattecken i SQL: 'Umeå', inte \"Umeå\".", '='],
+  ['sql', 1, 'Visa bara de 3 första raderna i {tab}', 'SELECT * FROM {tab} LIMIT 3;', 'LIMIT stannar efter så många rader. Bra vana när du inte vet hur stor tabellen är.', '='],
+  ['sql', 1, 'Visa hur tabellen {tab} är byggd', '.schema {tab}', 'schema är ritningen: kolumnerna och deras typer. Klistra in den till agenten, så slipper den gissa kolumnnamn.', '='],
+  ['sql', 2, 'Visa kunderna sorterade efter namn', 'SELECT * FROM kunder ORDER BY namn;', 'Utan ORDER BY lovar databasen ingen ordning alls.', '='],
+  ['sql', 2, 'Visa ordrarna med den dyraste först', 'SELECT * FROM ordrar ORDER BY pris DESC;', 'DESC = descending, fallande. Utan DESC kommer det lägsta först.', '='],
+  ['sql', 2, 'Visa ordrarna som kostar mer än 500', 'SELECT * FROM ordrar WHERE pris > 500;', '> är större än, >= tar med 500 också. Tal har inga citattecken.', '='],
+  ['sql', 2, 'Visa ordrarna som inte är betalda (betald är 0)', 'SELECT * FROM ordrar WHERE betald = 0;', 'SQLite har ingen egen typ för ja och nej: 1 är sant och 0 är falskt.', '='],
+  ['sql', 2, 'Lägg till kunden {nykund} som bor i {ort}', "INSERT INTO kunder (namn, ort) VALUES ('{nykund}', '{ort}');", 'Kolumnerna först, sedan värdena i samma ordning. id får nästa lediga nummer av sig självt.', '='],
+  ['sql', 2, 'Flytta kunden {kund} till {ort}', "UPDATE kunder SET ort = '{ort}' WHERE namn = '{kund}';", 'UPDATE ändrar alla rader som WHERE träffar. Utan WHERE är det hela tabellen, och sqlite3 frågar inte först.', '='],
+  ['sql', 2, 'Spara en kopia av hela databasen i kopia.db', '.backup kopia.db', 'Gör det innan en agent får ändra något. Kopian är det enda som räddar dig efter ett UPDATE som redan gått igenom.', '='],
+  ['sql', 2, 'Gå ut ur sqlite3, tillbaka till skalet', '.quit', '.quit eller .exit, med punkt. Ctrl+D fungerar också i riktiga sqlite3.', '='],
+  ['sql', 3, 'Ta bort order nummer {oid}', 'DELETE FROM ordrar WHERE id = {oid};', 'id är unikt, så WHERE id = träffar högst en rad. Det finns ingen papperskorg i en databas heller.', '='],
+  ['sql', 3, 'Ta reda på hur många rader DELETE FROM ordrar WHERE pris < 200 skulle ta bort, utan att ta bort dem', 'SELECT count(*) FROM ordrar WHERE pris < 200;', 'Byt DELETE mot SELECT count(*) och behåll WHERE. Stämmer inte antalet är det WHERE som är fel, och ingenting har hänt.', '='],
+  ['sql', 3, 'Räkna hur många kunder som bor i varje ort', 'SELECT ort, count(*) FROM kunder GROUP BY ort;', 'GROUP BY gör en hög per ort, och count(*) räknar varje hög för sig.', '='],
+  ['sql', 3, 'Räkna ihop priset på alla obetalda ordrar (betald är 0)', 'SELECT sum(pris) FROM ordrar WHERE betald = 0;', 'sum lägger ihop en kolumn. avg, min och max fungerar likadant.', '='],
+  ['sql', 3, 'Visa kunderna vars namn börjar på A', "SELECT * FROM kunder WHERE namn LIKE 'A%';", "% betyder vad som helst, så 'A%' börjar på A och '%A%' har ett a någonstans.", '='],
+  ['sql', 3, 'Något har gått fel och transaktionen är öppen: ångra allt sedan BEGIN', 'ROLLBACK;', 'ROLLBACK fungerar bara så länge transaktionen är öppen. Efter COMMIT är det för sent.', '='],
+  ['sql', 3, 'Databasen är förstörd och ingen transaktion är öppen: hämta tillbaka allt från nattens kopia, natt.db', '.restore natt.db', 'Allt som hänt sedan kopian togs är borta, men databasen lever. Cloudflare D1 har samma sak inbyggt och kallar det Time Travel.', '='],
+  ['sql', 3, 'Claude glömde WHERE, men skrev BEGIN först: se skadan, ångra och flytta bara {kund} till Kiruna', [['SELECT * FROM kunder;', 'SELECT namn, ort FROM kunder;', 'SELECT ort FROM kunder;'], ['ROLLBACK;'], ["UPDATE kunder SET ort = 'Kiruna' WHERE namn = '{kund}';"]], 'BEGIN är ångerknappen: titta efter med SELECT, sedan COMMIT om det blev rätt och ROLLBACK om det blev fel.', '='],
+  ['sql', 4, 'Claude glömde WHERE igen, utan BEGIN: se skadan, hämta nattens kopia natt.db och flytta bara {kund} till Kiruna', [['SELECT * FROM kunder;', 'SELECT namn, ort FROM kunder;', 'SELECT ort FROM kunder;'], ['.restore natt.db'], ["UPDATE kunder SET ort = 'Kiruna' WHERE namn = '{kund}';"]], 'Utan BEGIN gäller varje sats direkt, och ROLLBACK har inget att ångra. Då finns bara kopian kvar. Be agenten skriva BEGIN, eller ta .backup först.', '='],
+  ['sql', 4, 'Höj priset med 100 på alla ordrar med {vara}, med ångerknapp: börja en transaktion, ändra och spara', [['BEGIN;'], ["UPDATE ordrar SET pris = pris + 100 WHERE vara = '{vara}';"], ['COMMIT;']], 'Mellan BEGIN och COMMIT kan du titta med SELECT och ändra dig med ROLLBACK. COMMIT gör det på riktigt.', '='],
+  ['sql', 4, 'Lägg till kolumnen telefon (TEXT) i kunder', 'ALTER TABLE kunder ADD COLUMN telefon TEXT;', 'Agenter kallar det här en migrering. De gamla raderna får kolumnen tom, inget annat ändras.', '='],
+  ['sql', 5, 'Visa kundens namn och varan för varje order', ['SELECT kunder.namn, ordrar.vara FROM ordrar JOIN kunder ON kunder.id = ordrar.kund;', 'SELECT kunder.namn, ordrar.vara FROM kunder JOIN ordrar ON ordrar.kund = kunder.id;'], 'JOIN kopplar ihop två tabeller. ON säger hur: kolumnen kund i ordrar är kundens id.', '='],
 ];
 
 // Kedjor faller som block efter varandra (Patrik 2026-10-17: "skapa filen, skriv i filen, kör filen").
@@ -525,7 +557,20 @@ const STEPTEXT = {
   'Spara allt med meddelandet "{msg}" och skicka till GitHub': ['Lägg till alla ändringar', 'Committa med meddelandet "{msg}"', 'Skicka commiten till GitHub'],
   'Skapa grenen {nb}, byt till den och skicka den till GitHub': ['Skapa grenen {nb} och byt till den', 'Skicka grenen {nb} till GitHub'],
   'Ta reda på vad som håller port 3000 och tvinga det att avsluta': ['Ta reda på vad som håller port 3000', 'Tvinga processen 4821 att avsluta'],
+  'Claude glömde WHERE, men skrev BEGIN först: se skadan, ångra och flytta bara {kund} till Kiruna':
+    ['Claude glömde WHERE: visa kunder och se vad som hände', 'Claude skrev BEGIN först, så det går att ångra: gör det', 'Gör det Claude skulle ha gjort: flytta bara {kund} till Kiruna'],
+  'Claude glömde WHERE igen, utan BEGIN: se skadan, hämta nattens kopia natt.db och flytta bara {kund} till Kiruna':
+    ['Claude glömde WHERE igen: visa kunder och se vad som hände', 'Ingen BEGIN den här gången, så ROLLBACK hjälper inte: hämta tillbaka allt från nattens kopia, natt.db', 'Gör det Claude skulle ha gjort: flytta bara {kund} till Kiruna'],
+  'Höj priset med 100 på alla ordrar med {vara}, med ångerknapp: börja en transaktion, ändra och spara':
+    ['Skaffa en ångerknapp: börja en transaktion', 'Höj priset med 100 på alla ordrar med {vara}', 'Det blev rätt: spara transaktionen på riktigt'],
   'Gå in i mappen {repo} och radera grenarna {b} och {b2}': ['Gå in i mappen {repo}', 'Radera grenarna {b} och {b2}'],
+};
+
+// Det Claude kör i din öppna databas precis innan blocket faller (claudeOops)
+/** @type {{[text: string]: string[]}} */
+const OOPS = {
+  'Claude glömde WHERE, men skrev BEGIN först: se skadan, ångra och flytta bara {kund} till Kiruna': ['BEGIN;', "UPDATE kunder SET ort = 'Kiruna';"],
+  'Claude glömde WHERE igen, utan BEGIN: se skadan, hämta nattens kopia natt.db och flytta bara {kund} till Kiruna': ["UPDATE kunder SET ort = 'Kiruna';"],
 };
 
 const OPS = new Set(['|', '>', '>>', '&&', ';', '||']);
@@ -756,7 +801,7 @@ const lvOf = (t, ps) => (Array.isArray(t[1]) ? t[1][+!!ps] : t[1]);
 // Svåraste uppgiften rundan släpper in: halva nivån, men minst så många att det finns 8 olika.
 // Små paket (Terminalvett har tre lätta) fick annars samma tre uppgifter om och om igen på nivå 1 och 2 (Patrik 2026-10-17).
 function maxLvFor(pack, ps, level) {
-  const mine = TASKS.filter(t => (pack === 'all' || t[0] === pack) && (!ps || t[5]));
+  const mine = TASKS.filter(t => inPack(t, pack) && (!ps || t[5]));
   let lv = Math.min(5, Math.ceil(level / 2));
   while (lv < 5 && mine.filter(t => lvOf(t, ps) <= lv).length < 7) lv++; // 7: git har precis 7 lätta och ska börja med dem
   return lv;
@@ -1006,6 +1051,8 @@ const DANGER = [
     why: 'DROP tar bort tabellen eller databasen med all data i den.', safer: 'exportera databasen först, och kör mot --local innan --remote.'},
   {rule: null, re: /\bdelete\s+from\b(?!.*\bwhere\b)/i, ex: ['npx wrangler d1 execute db --remote --command "DELETE FROM users"'],
     why: 'DELETE FROM utan WHERE tar bort alla rader i tabellen.', safer: 'byt DELETE mot SELECT count(*) först, så ser du hur många rader det gäller.'},
+  {rule: null, re: /\bupdate\s+\w+\s+set\b(?!.*\bwhere\b)/i, ex: ['npx wrangler d1 execute db --remote --command "UPDATE users SET admin = 1"'],
+    why: 'UPDATE utan WHERE ändrar alla rader i tabellen.', safer: 'BEGIN först, titta med SELECT efteråt, och ROLLBACK om det blev fel.'},
   {rule: null, re: /\bwrangler\b[^"']*\sdelete\b/, ex: ['npx wrangler delete', 'npx wrangler d1 delete db', 'npx wrangler r2 bucket delete bilder'],
     why: 'delete tar bort det du pekar på hos Cloudflare: workern, databasen, lagringen eller hemligheten.', safer: 'npx wrangler whoami först, så du är i rätt konto, och ta en kopia av det du vill ha kvar.'},
   {rule: null, re: /\bfirebase(-tools)?\b.*\s\w+:(delete|remove)\b/, ex: ['firebase firestore:delete --all-collections'],
@@ -1045,7 +1092,7 @@ function fill(task, pick, ps = false) {
   const other = !psAns || psAns === '=' ? null : ps ? sub(first(bashAns, ' && ')) : sub(first(psAns, '; '));
   const oa = ps ? bashAns : psAns, others = other && Array.isArray(oa) && Array.isArray(oa[0]) ? oa.map(x => sub(alts(x)[0])) : null;
   return {task, pack, lv, text: sub(text), texts: (STEPTEXT[text] || []).map(sub), others, why: sub(why), other,
-    steps: steps.map(s => s.map(x => { const raw = sub(x); return {raw, key: canon(tokenize(raw, ps), ps)}; }))};
+    steps: steps.map(s => s.map(x => { const raw = sub(x); return {raw, key: keyOf(raw, ps)}; }))};
 }
 
 // En kedja blir ett block per steg, med samma ifyllda namn; nästa släpps när steget före är löst
@@ -1080,6 +1127,7 @@ const GLOSS = {
   'git branch --force': 'tvinga, även om grenen inte är ihopslagen',
   'db': 'databasens namn',
   'Git.Git': 'Gits id i winget',
+  'sqlite3': 'programmet som öppnar en SQLite-databas', 'butik.db': 'databasen, en enda fil',
   'firebase': 'Firebases terminalverktyg', 'firebase-tools': 'npm-paketet med Firebases terminalverktyg. npx hämtar det, och kommandot det ger heter firebase', 'firebase login': 'logga in med Google i webbläsaren', 'firebase use': 'välj vilket projekt kommandona gäller',
   'firebase deploy': 'publicera', 'firebase deploy --only': 'bara det som följer, resten lämnas orört', 'firebase deploy hosting': 'webbsidan, Firebase Hosting',
   'firebase deploy firestore:rules': 'databasens säkerhetsregler', 'firebase emulators:start': 'starta emulatorerna: databas, inloggning och funktioner på din dator',
@@ -1232,7 +1280,7 @@ Object.assign(GLOSS, {'git status --short': 'kort form: en rad per fil', 'git st
   taskkill: 'avslutar processer, cmd:s motsvarighet till kill', 'taskkill /PID': 'processens id kommer efter', 'taskkill 4821': 'processens id, PID', 'taskkill /F': 'force: avsluta direkt'});
 Object.assign(GLOSS, {python:'programmet Python, som kör .py-filer', python3: 'Python 3. På Mac och Linux heter programmet ofta så'});
 for (const k of Object.keys(GLOSS)) if (/^(wrangler|firebase)\b/.test(k)) GLOSS['npx ' + k] ??= GLOSS[k];
-const POOLNAME = {d: 'namnet på mappen', f: 'namnet på filen', log: 'loggfilen', py: 'Python-filen som körs', js: 'JavaScript-filen som körs', b: 'namnet på grenen', nb: 'namnet på den nya grenen', repo: 'namnet på repot', msg: 'meddelandet, i citattecken eftersom det har mellanslag',
+const POOLNAME = {ort: 'orten', kund: 'kundens namn', nykund: 'kundens namn', vara: 'varan', tab: 'tabellen', oid: 'orderns nummer', d: 'namnet på mappen', f: 'namnet på filen', log: 'loggfilen', py: 'Python-filen som körs', js: 'JavaScript-filen som körs', b: 'namnet på grenen', nb: 'namnet på den nya grenen', repo: 'namnet på repot', msg: 'meddelandet, i citattecken eftersom det har mellanslag',
   word: 'ordet du söker efter', user: 'användarnamnet på GitHub', pkg: 'paketet som installeras', proj: 'id:t på Firebase-projektet'};
 const POOLOF = Object.fromEntries(Object.entries(POOLS).flatMap(([k, vs]) => vs.map(v => [v, k])));
 const HASSUB = new Set(['git', 'gh', 'npm', 'npx', 'uv', 'winget', 'wrangler', 'firebase']); // program med underkommandon
@@ -1277,6 +1325,7 @@ const ISSUB = full => [GLOSS, GLOSSMORE].some(g => Object.keys(g).some(k => k.st
 // any: raden är inklistrad utifrån, inte ett av spelets svar. Då gäller bara det ordlistan säger om just det kommandot: spelets egna namn
 // (demo, server) och flaggor lånade från ett kommando längre upp (git -C i git switch -C) blir okända i stället för gissningar.
 function parts(raw, ps = false, any = false) {
+  if (isSQL(raw)) return sqlParts(raw);
   const out = [];
   let path = [], toFile = false;
   const toks = tokenize(raw, ps);
@@ -1345,6 +1394,7 @@ function parts(raw, ps = false, any = false) {
 function explainLine(raw, ps) {
   const line = raw.trim().replace(/^(\$\s+|!\s*|PS( [^>]*)?>\s*)/, '');
   // && och sudo finns inte i PowerShell 5.1, Verb-Substantiv och $env: inte i bash
+  if (SQLISH.test(line)) { const list = /** @type {any[][]} */ (sqlParts(line)); return {line, ps, sql: true, list, miss: list.filter(p => p[1] === null).length, risk: danger(line)}; }
   const only = /&&|\|\||\bsudo\s|\/dev\/|\bkill\s+-\d|\b(ba|z)?sh\s*$|^\s*[A-Za-z_]\w*=/.test(line) ? [false] : /(^|[|;({]\s*)[A-Z][a-z]+-[A-Z]\w+|\$env:|^[\w.]+\\\w/i.test(line) ? [true] : [ps, !ps];
   let fail = null, best = null;
   for (const sh of only) try {
@@ -2248,6 +2298,367 @@ function piped(fs, cwd, key, ps, env = {}, src) {
   return {cwd, out: lines};
 }
 
+// ---------- SQL-paketet: en liten SQLite ----------
+// Paketet har en egen prompt, sqlite>. Satserna körs på riktigt mot två små tabeller, så ett UPDATE utan WHERE ändrar alla rader.
+// Svar, felmeddelanden och namn på kolumner jämförs med riktiga SQLite i terminal.test.js (node:sqlite). Det spelet inte kan säger det till om.
+const isSQL = (/** @type {string} */ raw) => /^(\.[a-z]+(?=[\s;]|$)|[A-Z]+\b.*;$)/.test(raw); // ett av spelets svar som hör hemma i sqlite3, inte i skalet
+const SQLISH = /^\s*(select\s.*\bfrom\b|insert\s+into\b|update\s+\w+\s+set\b|delete\s+from\b|(drop|create|alter)\s+table\b|begin\b|commit\b|rollback\b)/i;
+const DBHEAD = 'SQLite format 3\n';
+/** @typedef {{sql: string, cols: [string, string][], rows: any[][]}} SqlTable */
+/** @typedef {{t: {[name: string]: SqlTable}, tx: string | null}} Db */
+/** @type {{[name: string]: SqlTable}} */
+const SQLSEED = {
+  kunder: {sql: 'CREATE TABLE kunder (id INTEGER PRIMARY KEY, namn TEXT, ort TEXT)', cols: [['id', 'INTEGER'], ['namn', 'TEXT'], ['ort', 'TEXT']],
+    rows: [[1, 'Ada', 'Lund'], [2, 'Linus', 'Umeå'], [3, 'Grace', 'Malmö'], [4, 'Alan', 'Umeå'], [5, 'Margaret', 'Luleå'], [6, 'Ken', 'Malmö'], [7, 'Barbara', 'Umeå'], [8, 'Dennis', 'Luleå']]},
+  ordrar: {sql: 'CREATE TABLE ordrar (id INTEGER PRIMARY KEY, kund INTEGER, vara TEXT, pris INTEGER, betald INTEGER)', cols: [['id', 'INTEGER'], ['kund', 'INTEGER'], ['vara', 'TEXT'], ['pris', 'INTEGER'], ['betald', 'INTEGER']],
+    rows: [[1, 1, 'dator', 8990, 1], [2, 4, 'mus', 249, 0], [3, 2, 'skärm', 2490, 1], [4, 7, 'kabel', 99, 0], [5, 3, 'hub', 500, 1], [6, 2, 'mus', 279, 1], [7, 8, 'kabel', 129, 0], [8, 5, 'skärm', 1890, 0], [9, 1, 'laddare', 349, 1]]},
+};
+// Databasen är en enda fil i låtsasfilsystemet, som på riktigt: cp butik.db kopia.db är alltså en säkerhetskopia
+const dbText = (/** @type {Db['t']} */ t) => DBHEAD + JSON.stringify(t);
+/** @returns {Db['t']} */
+function dbRead(/** @type {string} */ text) {
+  if (text === '') return noProto({});
+  try { if (text.startsWith(DBHEAD)) return noProto(JSON.parse(text.slice(DBHEAD.length))); } catch {}
+  throw new Error('Error: file is not a database');
+}
+const noProto = (/** @type {any} */ o) => Object.setPrototypeOf(o, null);
+/** @typedef {{k: 'id' | 'q' | 'str' | 'num' | 'op', v: string, i: number, raw: string}} SqlTok */
+const sqlErr = (/** @type {string} */ msg, /** @type {number | undefined} */ at = undefined, kind = 'Parse') => Object.assign(new Error(msg), {at, kind});
+/** @returns {SqlTok[]} */
+function sqlTokens(/** @type {string} */ s) {
+  const re = /\s+|--[^\n]*|('(?:[^']|'')*')|("(?:[^"]|"")*")|(\d+(?:\.\d+)?)|([\p{L}_][\p{L}\p{N}_]*)|(<>|<=|>=|==|!=|\|\||[-+*/%(),.;=<>])/uy, out = /** @type {SqlTok[]} */ ([]);
+  while (re.lastIndex < s.length) {
+    const i = re.lastIndex, m = re.exec(s);
+    if (!m) throw sqlErr(`unrecognized token: "${/['"]/.test(s[i]) ? s.slice(i) : s[i]}"`, i);
+    const [raw, str, q, num, id, op] = m;
+    if (str) out.push({k: 'str', v: str.slice(1, -1).replaceAll("''", "'"), i, raw});
+    else if (q) out.push({k: 'q', v: q.slice(1, -1).replaceAll('""', '"'), i, raw});
+    else if (num) out.push({k: 'num', v: num, i, raw}); else if (id) out.push({k: 'id', v: id, i, raw}); else if (op) out.push({k: 'op', v: op, i, raw});
+  }
+  return out;
+}
+// Hela satser fram till ; utanför citattecken, och det som blev över: då väntar SQLite på mer med ...>
+function sqlSplit(/** @type {string} */ text) {
+  const done = []; let from = 0;
+  for (const m of text.matchAll(/'(?:[^']|'')*(?:'|$)|"(?:[^"]|"")*(?:"|$)|--[^\n]*|;/g)) if (m[0] === ';') { const st = text.slice(from, m.index).trim(); if (st) done.push(st + ';'); from = m.index + 1; }
+  const rest = text.slice(from);
+  return {done, rest: rest.replace(/--[^\n]*/g, '').trim() ? rest : ''};
+}
+// Normalform för rättningen: skiftläge, mellanslag, ; och ord som inte ändrar något spelar ingen roll
+function sqlKey(/** @type {string} */ raw) {
+  if (raw.startsWith('.')) { const [c, ...a] = raw.replace(/;\s*$/, '').trim().split(/\s+/).map(x => x.replace(/^(['"])(.*)\1$/, '$2')); return [({'.save': '.backup', '.exit': '.quit'})[c] ?? c, ...a.map(path)]; }
+  let tk; try { tk = sqlTokens(raw); } catch { return ['SQL', raw]; }
+  const out = tk.filter(t => t.v !== ';').map(t => (t.k === 'str' ? `'${t.v}'` : t.k === 'q' ? `"${t.v}"` : t.k === 'id' ? t.v.toLowerCase() : ({'<>': '!=', '==': '='})[t.v] ?? t.v)).filter(t => !/^(asc|inner|column)$/.test(t));
+  return ['SQL', ...(/^(begin|commit|end|rollback)$/.test(out[0]) ? [out[0] === 'end' ? 'commit' : out[0]] : out)];
+}
+const keyOf = (/** @type {string} */ raw, ps = false) => (isSQL(raw) ? sqlKey(raw) : canon(tokenize(raw, ps), ps));
+const joinRaw = (/** @type {string[]} */ list, ps = false) => list.join(list.some(isSQL) ? ' ' : ps ? '; ' : ' && ');
+
+const SQLWORD = new Set('select from where and or not in is null like between order by group having limit offset as on join left inner outer cross distinct insert into values update set delete drop table alter add begin commit rollback end asc desc union except intersect'.split(' '));
+const SQLAGG = new Set(['count', 'sum', 'avg', 'min', 'max', 'total']);
+/** @type {{[fn: string]: (...a: any[]) => any}} */
+const SQLFN = noProto({upper: a => (a === null ? null : String(a).replace(/[a-z]/g, c => c.toUpperCase())), lower: a => (a === null ? null : String(a).replace(/[A-Z]/g, c => c.toLowerCase())), // SQLite byter bara a till z, å är orört
+  length: a => (a === null ? null : [...String(a)].length), coalesce: (...a) => a.find(x => x !== null) ?? null, round: (a, n = 0) => (a === null ? null : Number(Number(a).toFixed(n)))});
+const sqlNum = (/** @type {any} */ v) => (typeof v === 'number' ? v : Number(/^\s*-?\d+(\.\d+)?/.exec(v)?.[0] ?? 0));
+const sqlRank = (/** @type {any} */ v) => (v === null ? 0 : typeof v === 'number' ? 1 : 2);
+const sqlCmp = (/** @type {any} */ a, /** @type {any} */ b) => sqlRank(a) - sqlRank(b) || (a < b ? -1 : a > b ? 1 : 0); // NULL först, tal före text
+const sqlTrue = (/** @type {any} */ v) => v !== null && sqlNum(v) !== 0;
+const sqlFit = (/** @type {any} */ v, /** @type {string} */ type) => (typeof v === 'string' && /^(INT|REAL|NUM)/i.test(type) && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : typeof v === 'number' && /^TEXT/i.test(type) ? String(v) : v);
+
+// Kör en sats mot databasen. Ändrar D bara när hela satsen gick bra. Kastar SQLites fel, eller ett fel med note när riktiga SQLite kan det som spelet inte kan.
+/** @param {Db} D @param {string} src @returns {{cols?: string[], real?: boolean[], rows?: any[][], from?: string[], n?: number}} */
+function sqlRun(D, src) {
+  const tk = sqlTokens(src).filter((t, i, a) => !(t.v === ';' && t.k === 'op' && i === a.length - 1));
+  let p = 0;
+  const near = (/** @type {SqlTok | undefined} */ t = tk[p]) => (t ? sqlErr(`near "${t.raw}": syntax error`, t.i) : sqlErr('incomplete input'));
+  const only = (/** @type {string} */ what) => Object.assign(new Error(`# ${what} finns i riktiga SQLite, men inte i spelets lilla databas.`), {note: true});
+  const is = (/** @type {string} */ w, n = 0) => (tk[p + n]?.k === 'id' || tk[p + n]?.k === 'op') && tk[p + n].v.toLowerCase() === w;
+  const eat = (/** @type {string} */ w) => (is(w) ? tk[p++] : null);
+  const need = (/** @type {string} */ w) => { const t = eat(w); if (!t) throw near(); return t; };
+  const name = () => { const t = tk[p]; if (!t || !(t.k === 'q' || (t.k === 'id' && !SQLWORD.has(t.v.toLowerCase())))) throw near(); p++; return t; };
+  const end = () => { if (p < tk.length) { if (is('union') || is('except') || is('intersect')) throw only(tk[p].v.toUpperCase()); throw near(); } };
+  const table = (/** @type {string} */ n) => { const k = Object.keys(D.t).find(x => x.toLowerCase() === n.toLowerCase()); if (!k) throw sqlErr(`no such table: ${n}`); return k; };
+  const list = (/** @type {() => any} */ f) => { const out = [f()]; while (eat(',')) out.push(f()); return out; };
+
+  // ---- uttryck: ett träd som räknas ut per rad
+  /** @returns {any} */
+  const expr = () => { let a = conj(); while (eat('or')) a = {op: 'or', a, b: conj()}; return a; };
+  const conj = () => { let a = neg(); while (eat('and')) a = {op: 'and', a, b: neg()}; return a; };
+  /** @returns {any} */
+  const neg = () => (eat('not') ? {op: 'not', a: neg()} : comp());
+  const comp = () => {
+    let a = sum();
+    for (;;) {
+      const o = ['=', '==', '!=', '<>', '<=', '>=', '<', '>'].find(x => is(x));
+      if (o) { p++; a = {op: ({'==': '=', '<>': '!='})[o] ?? o, a, b: sum()}; continue; }
+      if (eat('is')) { const no = !!eat('not'); a = {op: 'is', no, a, b: sum()}; continue; }
+      const no = is('not') && (is('like', 1) || is('in', 1) || is('between', 1)) ? !!tk[p++] : false;
+      if (eat('like')) a = {op: 'like', no, a, b: sum()};
+      else if (eat('between')) { const lo = sum(); need('and'); a = {op: 'and', a: {op: '>=', a, b: lo}, b: {op: '<=', a, b: sum()}}; if (no) a = {op: 'not', a}; }
+      else if (eat('in')) { need('('); if (is('select')) throw only('SELECT inuti en annan sats'); const l = is(')') ? [] : list(expr); need(')'); a = {op: 'in', no, a, l}; }
+      else return a;
+    }
+  };
+  const sum = () => { let a = prod(); for (;;) { const o = ['+', '-', '||'].find(x => is(x)); if (!o) return a; p++; a = {op: o, a, b: prod()}; } };
+  const prod = () => { let a = unary(); for (;;) { const o = ['*', '/', '%'].find(x => is(x)); if (!o) return a; p++; a = {op: o, a, b: unary()}; } };
+  /** @returns {any} */
+  const unary = () => (eat('-') ? {op: '-', a: {lit: 0}, b: unary()} : atom());
+  const atom = () => {
+    const t = tk[p];
+    if (!t) throw near();
+    if (t.k === 'num') { p++; return {lit: Number(t.v), real: t.v.includes('.')}; }
+    if (t.k === 'str') { p++; return {lit: t.v}; }
+    if (eat('(')) { if (is('select')) throw only('SELECT inuti en annan sats'); const e = expr(); need(')'); return e; }
+    if (eat('null')) return {lit: null};
+    const n = name();
+    if (n.k === 'id' && eat('(')) {
+      const fn = n.v.toLowerCase(), star = !!eat('*'), distinct = !star && !!eat('distinct'), args = star || is(')') ? [] : list(expr);
+      need(')');
+      const agg = SQLAGG.has(fn) && args.length < 2;
+      if (!agg && !(fn in SQLFN)) { if (/^(changes|date|datetime|time|strftime|substr|replace|trim|abs|ifnull|group_concat|random|typeof|printf|format|instr|min|max|last_insert_rowid|sqlite_version)$/.test(fn)) throw only(`${n.v}()`); throw sqlErr(`no such function: ${n.v}`, n.i); }
+      if (star ? fn !== 'count' : !args.length && fn !== 'count') throw sqlErr(`wrong number of arguments to function ${n.v}()`, n.i);
+      return {fn, agg, star: star || !args.length, distinct, args, tok: n};
+    }
+    if (eat('.')) { const c = name(); return {col: c.v, tab: n.v, tok: n}; }
+    return {col: n.v, quoted: n.k === 'q', tok: n};
+  };
+  /** @param {any} e @param {(x: any) => void} f */
+  const walk = (e, f) => { if (!e) return; f(e); [e.a, e.b, ...(e.l ?? []), ...(e.args ?? [])].forEach(x => walk(x, f)); };
+  const aggs = (/** @type {any} */ e) => { let hit = null; walk(e, x => { if (x.agg) hit ??= x; }); return hit; };
+  // Kolumnerna letas upp innan någon rad läses, så att ett stavfel syns även i en tom tabell
+  /** @typedef {{as: string, cols: [string, string][]}} Src */
+  const bind = (/** @type {any} */ e, /** @type {Src[]} */ from, noAgg = false) => walk(e, x => {
+    if (noAgg && x.agg) throw sqlErr(`misuse of aggregate${x.tok ? ` function ${x.tok.v}()` : ''}`, x.tok?.i);
+    if (x.col === undefined) return;
+    const hits = from.flatMap((s, si) => (x.tab && s.as.toLowerCase() !== x.tab.toLowerCase() ? [] : s.cols.flatMap(([c], ci) => (c.toLowerCase() === x.col.toLowerCase() ? [[si, ci]] : []))));
+    if (!hits.length) throw sqlErr(x.quoted ? `no such column: "${x.col}" - should this be a string literal in single-quotes?` : `no such column: ${x.tab ? x.tab + '.' : ''}${x.col}`, x.tok.i);
+    if (hits.length > 1) throw sqlErr(`ambiguous column name: ${x.tab ? x.tab + '.' : ''}${x.col}`, x.tok.i);
+    [x.s, x.c] = hits[0]; x.type = from[x.s].cols[x.c][1];
+  });
+  /** @param {any} e @param {any[][]} row @param {any[][][]} [group] @returns {any} */
+  const val = (e, row, group) => {
+    if ('lit' in e) return e.lit;
+    if (e.col !== undefined) return row[e.s]?.[e.c] ?? null;
+    if (e.agg) {
+      let v = (group ?? [row]).map(r => (e.star ? 1 : val(e.args[0], r))).filter(x => x !== null);
+      if (e.distinct) v = [...new Set(v)];
+      if (e.fn === 'count') return v.length;
+      if (e.fn === 'total') return v.reduce((s, x) => s + sqlNum(x), 0);
+      if (!v.length) return null;
+      const s = v.reduce((s, x) => s + sqlNum(x), 0);
+      return e.fn === 'sum' ? s : e.fn === 'avg' ? s / v.length : v.reduce((m, x) => ((e.fn === 'min' ? sqlCmp(x, m) < 0 : sqlCmp(x, m) > 0) ? x : m));
+    }
+    if (e.fn) return SQLFN[e.fn](...e.args.map((/** @type {any} */ x) => val(x, row, group)));
+    let a = val(e.a, row, group);
+    if (e.op === 'not') return a === null ? null : +!sqlTrue(a);
+    if (e.op === 'in') { if (a === null) return null; const l = e.l.map((/** @type {any} */ x) => sqlFit(val(x, row, group), e.a.type ?? '')); return l.includes(a) ? +!e.no : l.includes(null) ? null : +!!e.no; }
+    let b = val(e.b, row, group);
+    if (e.op === 'and') return (a !== null && !sqlTrue(a)) || (b !== null && !sqlTrue(b)) ? 0 : a === null || b === null ? null : 1;
+    if (e.op === 'or') return (a !== null && sqlTrue(a)) || (b !== null && sqlTrue(b)) ? 1 : a === null || b === null ? null : 0;
+    if (e.b.type) a = sqlFit(a, e.b.type); if (e.a.type) b = sqlFit(b, e.a.type); // pris = '99' jämförs som tal, som i SQLite
+    if (e.op === 'is') return +((sqlCmp(a, b) === 0) !== e.no);
+    if (a === null || b === null) return null;
+    if (e.op === 'like') return +(new RegExp('^' + String(b).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 'is').test(String(a)) !== e.no);
+    const c = sqlCmp(a, b), m = sqlNum(a), n = sqlNum(b), whole = Number.isInteger(m) && Number.isInteger(n) && !isReal(e.a) && !isReal(e.b);
+    switch (e.op) {
+      case '=': return +(c === 0); case '!=': return +(c !== 0); case '<': return +(c < 0); case '>': return +(c > 0); case '<=': return +(c <= 0); case '>=': return +(c >= 0);
+      case '||': return String(a) + String(b); case '+': return m + n; case '-': return m - n; case '*': return m * n;
+      case '/': return n === 0 ? null : whole ? Math.trunc(m / n) : m / n;
+      default: return Math.trunc(n) === 0 ? null : Math.trunc(m) % Math.trunc(n);
+    }
+  };
+  /** @param {any} e @returns {boolean} */ // 12.0 skrivs med decimal i SQLite, JavaScript skiljer inte på 12 och 12.0
+  const isReal = e => !!e && (!!e.real || /^(REAL|NUM)/i.test(e.type ?? '') || ['avg', 'total', 'round'].includes(e.fn) || (e.agg && e.fn !== 'count' && e.args.some(isReal)) || (/^[-+*/]$/.test(e.op ?? '') && (isReal(e.a) || isReal(e.b))));
+
+  const word = tk[0]?.k === 'id' ? tk[0].v.toLowerCase() : '';
+  if (/^(create|pragma|with|explain|vacuum|attach|detach|replace|savepoint|release|analyze|reindex|values)$/.test(word)) throw only(tk[0].v.toUpperCase());
+  p = 1;
+  if (word === 'begin' || word === 'commit' || word === 'end' || word === 'rollback') {
+    if (word === 'begin') eat('deferred') || eat('immediate') || eat('exclusive');
+    eat('transaction');
+    if (word === 'rollback' && is('to')) throw only('ROLLBACK TO');
+    end();
+    if (word === 'begin' ? D.tx !== null : D.tx === null) throw sqlErr(word === 'begin' ? 'cannot start a transaction within a transaction' : `cannot ${word === 'end' ? 'commit' : word} - no transaction is active`, undefined, 'Runtime');
+    if (word === 'begin') D.tx = JSON.stringify(D.t); else { if (word === 'rollback') D.t = noProto(JSON.parse(/** @type {string} */ (D.tx))); D.tx = null; }
+    return {};
+  }
+  if (word === 'select') {
+    const distinct = !!eat('distinct');
+    const cols = list(() => {
+      if (eat('*')) return {star: true};
+      if (tk[p]?.k === 'id' && is('.', 1) && is('*', 2)) { p += 3; return {star: true, tab: tk[p - 3]}; }
+      const i0 = tk[p]?.i ?? 0, e = expr(), last = tk[p - 1], text = src.slice(i0, last.i + last.raw.length);
+      const as = eat('as') ? (tk[p]?.k === 'str' ? tk[p++] : name()) : tk[p] && (tk[p].k !== 'op') && !(tk[p].k === 'id' && SQLWORD.has(tk[p].v.toLowerCase())) && tk[p].k !== 'num' ? tk[p++] : null;
+      return {e, as: as?.v, text};
+    });
+    /** @type {(Src & {name: string, on: any, left: boolean})[]} */
+    const from = [];
+    const source = (/** @type {boolean} */ left) => {
+      if (is('(')) throw only('SELECT inuti en annan sats');
+      const t = name(), as = eat('as') ? name() : tk[p] && (tk[p].k === 'q' || (tk[p].k === 'id' && !SQLWORD.has(tk[p].v.toLowerCase()))) ? tk[p++] : null;
+      from.push({name: t.v, as: as?.v ?? t.v, cols: [], on: null, left});
+    };
+    if (eat('from')) {
+      source(false);
+      for (;;) {
+        if (eat(',')) { source(false); continue; }
+        const left = !!eat('left'); if (left) eat('outer'); else eat('inner') || eat('cross');
+        if (!eat('join')) { if (left) throw near(); break; }
+        source(left);
+        if (eat('on')) /** @type {any} */ (from.at(-1)).on = expr();
+      }
+    }
+    const where = eat('where') ? expr() : null;
+    const by = eat('group') ? (need('by'), list(expr)) : null, having = eat('having') ? expr() : null;
+    const order = eat('order') ? (need('by'), list(() => { const e = expr(), desc = !!eat('desc'); if (!desc) eat('asc'); return {e, desc}; })) : [];
+    const limit = eat('limit') ? expr() : null, offset = limit && eat('offset') ? expr() : null;
+    end();
+    for (const s of from) { const k = table(s.name); s.cols = D.t[k].cols; s.name = k; }
+    if (!from.length && cols.some(c => c.star)) throw sqlErr('no tables specified');
+    from.forEach((s, i) => s.on && bind(s.on, from.slice(0, i + 1), true));
+    const out = cols.flatMap(c => {
+      if (!c.star) { bind(c.e, from); return [{e: c.e, head: c.as ?? (c.e.col !== undefined ? from[c.e.s].cols[c.e.c][0] : c.text), as: c.as}]; }
+      const mine = from.map((s, i) => /** @type {[any, number]} */ ([s, i])).filter(([s]) => !c.tab || s.as.toLowerCase() === c.tab.v.toLowerCase());
+      if (!mine.length) throw sqlErr(`no such table: ${c.tab.v}`);
+      return mine.flatMap(([s, si]) => s.cols.map((/** @type {[string, string]} */ [n, type], /** @type {number} */ ci) => ({e: {col: n, s: si, c: ci, type}, head: n, as: undefined})));
+    });
+    if (where) bind(where, from, true);
+    by?.forEach(e => bind(e, from, true));
+    if (having) bind(having, from);
+    // ORDER BY får peka på ett AS-namn eller en kolumns nummer
+    const sorts = order.map(o => { const i = o.e.lit > 0 && Number.isInteger(o.e.lit) ? o.e.lit - 1 : o.e.col !== undefined && !o.e.tab ? out.findIndex(c => c.as?.toLowerCase() === o.e.col.toLowerCase()) : -1; if (i < 0) bind(o.e, from); if (i >= out.length) throw sqlErr(`1st ORDER BY term out of range - should be between 1 and ${out.length}`); return {...o, i}; });
+    let rows = /** @type {any[][][]} */ ([[]]);
+    from.forEach((s, i) => { rows = rows.flatMap(r => { const hit = D.t[s.name].rows.map(x => [...r, x]).filter(x => !s.on || sqlTrue(val(s.on, x))); return hit.length || !s.left ? hit : [[...r, from[i].cols.map(() => null)]]; }); });
+    if (where) rows = rows.filter(r => sqlTrue(val(where, r)));
+    let groups = rows.map(r => [r]);
+    if (by || having || out.some(c => aggs(c.e)) || sorts.some(o => aggs(o.e))) {
+      const m = new Map();
+      for (const r of by ? rows : []) { const k = JSON.stringify((by ?? []).map(e => val(e, r))); m.has(k) ? m.get(k).push(r) : m.set(k, [r]); }
+      groups = by ? [...m.entries()].sort((x, y) => { const a = JSON.parse(x[0]), b = JSON.parse(y[0]); return a.reduce((/** @type {number} */ s, /** @type {any} */ v, /** @type {number} */ i) => s || sqlCmp(v, b[i]), 0); }).map(x => x[1]) : [rows];
+      if (having) groups = groups.filter(g => sqlTrue(val(having, g[0] ?? [], g)));
+    }
+    let res = groups.map(g => ({g, v: out.map(c => val(c.e, g[0] ?? [], g))}));
+    if (distinct) { const seen = new Set(); res = res.filter(r => { const k = JSON.stringify(r.v); return !seen.has(k) && !!seen.add(k); }); }
+    if (sorts.length) { const by1 = (/** @type {any} */ r, /** @type {any} */ o) => (o.i >= 0 ? r.v[o.i] : val(o.e, r.g[0] ?? [], r.g)); res = [...res].sort((x, y) => sorts.reduce((s, o) => s || (o.desc ? -1 : 1) * sqlCmp(by1(x, o), by1(y, o)), 0)); }
+    if (limit) { const n = Number(val(limit, [])), o = offset ? Math.max(0, Number(val(offset, []))) : 0; res = res.slice(o, n < 0 ? undefined : o + n); }
+    return {cols: out.map(c => c.head), real: out.map(c => isReal(c.e)), rows: res.map(r => r.v), from: from.map(s => s.name).sort()};
+  }
+  if (word === 'insert') {
+    if (eat('or')) throw only('INSERT OR'); need('into');
+    const t = name(), names = eat('(') ? list(name) : null; if (names) need(')');
+    if (is('select')) throw only('INSERT med SELECT');
+    need('values');
+    const vals = list(() => { need('('); const l = list(expr); need(')'); return l; });
+    if (is('on') || is('returning')) throw only(tk[p].v.toUpperCase()); end();
+    const T = D.t[table(t.v)], at = names ? names.map(n => { const i = T.cols.findIndex(c => c[0].toLowerCase() === n.v.toLowerCase()); if (i < 0) throw sqlErr(`table ${t.v} has no column named ${n.v}`, n.i); return i; }) : T.cols.map((_, i) => i);
+    const rows = [...T.rows];
+    for (const l of vals) {
+      if (l.length !== at.length) throw sqlErr(names ? `${l.length} values for ${at.length} columns` : `table ${t.v} has ${at.length} columns but ${l.length} values were supplied`);
+      const r = T.cols.map(() => /** @type {any} */ (null));
+      l.forEach((/** @type {any} */ e, /** @type {number} */ i) => { bind(e, [], true); r[at[i]] = sqlFit(val(e, []), T.cols[at[i]][1]); });
+      r[0] ??= Math.max(0, ...rows.map(x => x[0])) + 1; // id INTEGER PRIMARY KEY: nästa lediga nummer
+      if (typeof r[0] !== 'number') throw sqlErr('datatype mismatch (20)', undefined, 'Runtime');
+      if (rows.some(x => x[0] === r[0])) throw sqlErr(`UNIQUE constraint failed: ${table(t.v)}.id (19)`, undefined, 'Runtime');
+      rows.push(r);
+    }
+    T.rows = rows.sort((a, b) => a[0] - b[0]);
+    return {n: vals.length};
+  }
+  if (word === 'update' || word === 'delete') {
+    if (word === 'update' && eat('or')) throw only('UPDATE OR'); if (word === 'delete') need('from');
+    const t = name(), sets = word === 'update' ? (need('set'), list(() => { const c = name(); need('='); return {c, e: expr()}; })) : [], where = eat('where') ? expr() : null;
+    if (is('from') || is('returning') || is('order') || is('limit')) throw only(`${tk[p].v.toUpperCase()} i ${word.toUpperCase()}`); end();
+    const k = table(t.v), T = D.t[k], src = [{as: t.v, cols: T.cols}];
+    const at = sets.map(s => { const i = T.cols.findIndex(c => c[0].toLowerCase() === s.c.v.toLowerCase()); if (i < 0) throw sqlErr(`no such column: ${s.c.v}`, s.c.i); bind(s.e, src, true); return i; });
+    if (where) bind(where, src, true);
+    const hit = T.rows.map(r => !where || sqlTrue(val(where, [r])));
+    const rows = word === 'delete' ? T.rows.filter((_, i) => !hit[i]) : T.rows.map((r, i) => { if (!hit[i]) return r; const x = [...r]; sets.forEach((s, j) => { x[at[j]] = sqlFit(val(s.e, [r]), T.cols[at[j]][1]); }); return x; });
+    if (new Set(rows.map(r => r[0])).size < rows.length) throw sqlErr(`UNIQUE constraint failed: ${k}.id (19)`, undefined, 'Runtime');
+    if (rows.some(r => typeof r[0] !== 'number')) throw sqlErr('datatype mismatch (20)', undefined, 'Runtime');
+    T.rows = rows.sort((a, b) => a[0] - b[0]);
+    return {n: hit.filter(Boolean).length};
+  }
+  if (word === 'drop') {
+    if (!is('table')) throw tk[p] ? only(`DROP ${tk[p].v.toUpperCase()}`) : near(); p++;
+    const soft = eat('if') ? !!need('exists') : false, t = name(); end();
+    if (soft && !Object.keys(D.t).some(x => x.toLowerCase() === t.v.toLowerCase())) return {};
+    delete D.t[table(t.v)];
+    return {};
+  }
+  if (word === 'alter') {
+    need('table'); const t = name(); if (!is('add')) throw tk[p] ? only(`ALTER TABLE ${tk[p].v.toUpperCase()}`) : near(); p++; if (is('column')) p++;
+    const c = name(), type = tk[p] ? name().v : ''; if (p < tk.length) throw only('villkor i ADD COLUMN');
+    const T = D.t[table(t.v)];
+    if (T.cols.some(x => x[0].toLowerCase() === c.v.toLowerCase())) throw sqlErr(`duplicate column name: ${c.v}`);
+    T.cols.push([c.v, type.toUpperCase()]); T.rows.forEach(r => r.push(null)); T.sql = T.sql.replace(/\)$/, `, ${c.v}${type ? ' ' + type : ''})`);
+    return {};
+  }
+  throw near(tk[0]);
+}
+// Felet som sqlite3 skriver det: raden, och en pil under platsen
+function sqlFail(/** @type {any} */ e, /** @type {string} */ src) {
+  if (e.at === undefined) return `${e.kind ?? 'Parse'} error: ${e.message}`;
+  const from = src.lastIndexOf('\n', e.at) + 1, at = e.at - from, line = src.slice(from).split('\n')[0]; // shortcut: hela raden visas, riktiga sqlite3 klipper långa rader
+  return `${e.kind} error: ${e.message}\n  ${line}\n  ${at < 25 ? ' '.repeat(at) + '^--- error here' : ' '.repeat(at - 14) + 'error here ---^'}`;
+}
+// Svaret som en ruta, som sqlite3 3.52 och nyare. Får den inte plats på bredden skrivs raderna med | emellan, som äldre versioner.
+function sqlBox(/** @type {{cols?: string[], real?: boolean[], rows?: any[][]}} */ {cols = [], real = [], rows = []}, max = 120) {
+  if (!rows.length) return [];
+  const text = rows.map(r => r.map((v, i) => (v === null ? '' : typeof v === 'number' ? (real[i] && Number.isInteger(v) ? v.toFixed(1) : String(Number(v.toPrecision(15)))) : String(v))));
+  const len = (/** @type {string} */ s) => [...s].length, w = cols.map((c, i) => Math.max(len(c), ...text.map(r => len(r[i]))));
+  if (w.reduce((s, n) => s + n + 3, 1) > max) return text.map(r => r.join('|'));
+  const rule = (/** @type {string} */ a, /** @type {string} */ m, /** @type {string} */ b, /** @type {string} */ c) => a + w.map(n => m.repeat(n + 2)).join(b) + c;
+  const pad = (/** @type {string} */ s, /** @type {number} */ i, /** @type {boolean} */ right) => (right ? ' '.repeat(w[i] - len(s)) + s : s + ' '.repeat(w[i] - len(s)));
+  const mid = (/** @type {string} */ s, /** @type {number} */ i) => { const n = w[i] - len(s), l = Math.floor(n / 2); return ' '.repeat(l) + s + ' '.repeat(n - l); };
+  return [rule('╭', '─', '┬', '╮'), `│ ${cols.map(mid).join(' │ ')} │`, rule('╞', '═', '╪', '╡'), ...text.map((r, j) => `│ ${r.map((s, i) => pad(s, i, typeof rows[j][i] === 'number')).join(' │ ')} │`), rule('╰', '─', '┴', '╯')];
+}
+// Två satser gör samma sak om de ger samma svar, eller samma ändring, både i databasen som den är nu och i den orörda.
+// Då godkänns WHERE id = 1 där blocket har WHERE namn = 'Ada', precis som en människa hade gjort.
+function sqlSame(/** @type {string} */ x, /** @type {string} */ y, /** @type {Db['t'][]} */ dbs) {
+  const kind = (/** @type {string} */ s) => /^\s*(select|insert|update|delete)\b/i.exec(s)?.[1].toLowerCase();
+  if (!kind(x) || (kind(x) === 'select') !== (kind(y) === 'select')) return false;
+  const run = (/** @type {string} */ s, /** @type {Db['t']} */ t) => { const D = {t: structuredClone(t), tx: null}, r = sqlRun(D, s), rows = /\border\s+by\b/i.test(y) ? r.rows : r.rows?.map(v => JSON.stringify(v)).sort(); return JSON.stringify([rows, r.from, r.cols?.length, r.rows ? 0 : D.t]); };
+  try { return dbs.every(t => run(x, t) === run(y, t)); } catch { return false; }
+}
+// Är databasen trasig jämfört med hur den började? En tabell borta eller tömd, eller en kolumn som fått samma värde i alla rader.
+function dbHurt(/** @type {Db['t']} */ t) {
+  return Object.entries(SQLSEED).some(([n, s]) => { const T = t[n]; return !T || T.rows.length < s.rows.length / 2 || s.cols.some((_, i) => new Set(T.rows.map(r => r[i])).size === 1); });
+}
+// Hjälpkortet och ? i sökrutan: raden i bitar, med vad varje bit betyder
+/** @type {[RegExp, string | ((m: RegExpExecArray) => string)][]} */
+const SQLPARTS = [
+  [/^\.tables\b/i, 'lista tabellerna. Kommandon som börjar med punkt hör till programmet sqlite3, inte till SQL, och har inget ;'],
+  [/^\.schema\b(?: (\w+))?/i, m => `visa hur ${m[1] ? 'tabellen ' + m[1] : 'alla tabeller'} är byggd${m[1] ? '' : 'a'}: kolumnerna och vad de får innehålla`],
+  [/^\.(?:backup|save) (\S+)/i, m => `spara en kopia av hela databasen i filen ${m[1]}`], [/^\.restore (\S+)/i, m => `ersätt allt i databasen med innehållet i ${m[1]}`], [/^\.(quit|exit)/i, 'gå ut ur sqlite3, tillbaka till skalet'],
+  [/^SELECT DISTINCT\b/i, 'hämta rader, men varje svar bara en gång'], [/^SELECT\b/i, 'hämta och visa. Ändrar aldrig något'],
+  [/^count\(\*\)/i, 'antalet rader'], [/^(sum|avg|min|max|count)\((\w+)\)/i, m => ({sum: 'summan av', avg: 'medelvärdet av', min: 'det lägsta värdet i', max: 'det högsta värdet i', count: 'antalet ifyllda i'})[m[1].toLowerCase()] + ` ${m[2]}`], [/^\*/, 'alla kolumner'],
+  [/^DELETE FROM (\w+)(?= *(?:;|$))/i, m => `ta bort rader ur ${m[1]}. WHERE saknas, så det blir alla`], [/^DELETE FROM (\w+)/i, m => `ta bort rader ur ${m[1]}`], [/^FROM (\w+)/i, m => `ur tabellen ${m[1]}`],
+  [/^(?:LEFT |INNER )?JOIN (\w+) ON (\w+)\.(\w+) = (\w+)\.(\w+)/i, m => `koppla på tabellen ${m[1]}: raderna där ${m[3]} i ${m[2]} är samma som ${m[5]} i ${m[4]}`],
+  [/^WHERE\b/i, 'bara raderna där det här stämmer'], [/^AND\b/i, 'och dessutom'], [/^OR\b/i, 'eller'],
+  [/^(\w+) (=|>|<|>=|<=|!=|<>) ('[^']*'|\d+)/, m => `${m[1]} ${({'=': 'är precis', '>': 'är större än', '<': 'är mindre än', '>=': 'är minst', '<=': 'är högst'})[m[2]] ?? 'är inte'} ${m[3].replace(/'/g, '')}${m[3][0] === "'" ? '. Text har enkla citattecken' : ''}`],
+  [/^(\w+) LIKE ('[^']*')/i, m => `${m[1]} passar mönstret ${m[2]}. % betyder vad som helst`],
+  [/^GROUP BY ([\w.]+)/i, m => `en rad i svaret per ${m[1]}`], [/^ORDER BY ([\w.]+) DESC/i, m => `sortera efter ${m[1]}, störst först. desc = descending`], [/^ORDER BY ([\w.]+)/i, m => `sortera efter ${m[1]}, minst eller A först`], [/^LIMIT (\d+)/i, m => `högst ${m[1]} rader`],
+  [/^INSERT INTO (\w+)/i, m => `lägg till en rad i ${m[1]}`], [/^\((\w+(?:, *\w+)*)\)/, m => `kolumnerna du fyller i: ${m[1]}`], [/^VALUES (\([^)]*\))/i, 'värdena, i samma ordning som kolumnerna'],
+  [/^UPDATE (\w+)/i, m => `ändra rader i ${m[1]}`], [/^SET (\w+) = (\w+ [-+*/] \d+|'[^']*'|\d+)(?= *(?:;|$))/i, m => `det som ändras: ${m[1]} blir ${m[2].replace(/'/g, '')}. WHERE saknas, så det gäller alla rader`], [/^SET (\w+) = (\w+ [-+*/] \d+|'[^']*'|\d+)/i, m => `det som ändras: ${m[1]} blir ${m[2].replace(/'/g, '')}`],
+  [/^BEGIN(?: TRANSACTION)?\b/i, 'börja en transaktion: inget blir på riktigt förrän COMMIT'], [/^(COMMIT|END)\b/i, 'gör allt sedan BEGIN på riktigt. Efter det går det inte att ångra'], [/^ROLLBACK\b/i, 'ångra allt sedan BEGIN'],
+  [/^ALTER TABLE (\w+)/i, m => `ändra hur tabellen ${m[1]} är byggd`], [/^ADD COLUMN (\w+) (\w+)/i, m => `en ny kolumn, ${m[1]}, av typen ${m[2]}`], [/^DROP TABLE (?:IF EXISTS )?(\w+)/i, m => `ta bort hela tabellen ${m[1]} med alla rader`],
+  [/^(\w+)\.(\w+)/, m => `kolumnen ${m[2]} i ${m[1]}`], [/^,/, ''], [/^;/, 'här slutar satsen. Utan ; väntar sqlite3 på mer'],
+];
+function sqlParts(/** @type {string} */ raw) {
+  const out = /** @type {[string, string | null][]} */ ([]), names = new Set(Object.values(SQLSEED).flatMap(t => t.cols.map(c => c[0])));
+  let s = raw.trim();
+  while (s) {
+    let m = null, d = /** @type {any} */ (null);
+    for (const [re, x] of SQLPARTS) if ((m = re.exec(s))) { d = typeof x === 'function' ? x(m) : x; break; }
+    m ??= /^('[^']*'?|"[^"]*"?|[\p{L}\p{N}_]+|.)/u.exec(s);
+    const t = /** @type {RegExpExecArray} */ (m)[0];
+    if (d === null && names.has(t.toLowerCase())) d = `kolumnen ${t}`;
+    if (t !== ',') out.push([t, d]);
+    s = s.slice(t.length).trimStart();
+  }
+  return out;
+}
+
 // ---------- quizläget: uppgifterna som frågor ----------
 // 'vilket': uppgiften visas, välj kommandot. 'vad': kommandot visas, välj vad det gör. 'par': para ihop fyra.
 // Felsvaren tas helst från samma kommando (ls -a mot ls -l), aldrig från en uppgift vars svar också godkänns.
@@ -2256,9 +2667,9 @@ const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).
 function quizItems(pack, ps) {
   const vars = {}; // samma mallord i hela quizet, så att "mkdir musik" inte avslöjas av att bara rätt svar säger musik
   const pick = (list, k) => (vars[k] ??= rnd0(list.filter(x => !Object.values(vars).includes(x))));
-  return TASKS.filter(t => (pack === 'all' || t[0] === pack) && (!ps || t[5])).map(t => {
+  return TASKS.filter(t => inPack(t, pack) && (!ps || t[5])).map(t => {
     const b = fill(t, pick, ps);
-    return {tpl: t[2], text: b.text, why: b.why, cmd: show(b.steps.map(st => st[0].raw).join(ps ? '; ' : ' && ')),
+    return {tpl: t[2], text: b.text, why: b.why, cmd: show(joinRaw(b.steps.map(st => st[0].raw), ps)),
       forms: b.steps.length === 1 ? b.steps[0].map(a => [a.key]) : [b.steps.map(st => st[0].key)]};
   });
 }
@@ -2418,18 +2829,18 @@ const well = $('#well'), screen = $('#screen'), log = $('#log'), cmd = $('#cmd')
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const fmt = n => n.toLocaleString('sv-SE');
-const sig = () => (S?.ps ?? isPS()) ? 'PS> ' : '$ '; // promptens tecken i hjälpkort och missade block
+const sig = (raw = '') => isSQL(raw) ? 'sqlite> ' : (S?.ps ?? isPS()) ? 'PS> ' : '$ '; // promptens tecken i hjälpkort och missade block
 
 // Alla kommandon spelet känner till, för bash: X: command not found
 const KNOWN = new Set(['ls', 'cd', 'echo', 'clear', 'exit', 'help', 'sudo', 'vim', 'nano', 'code', 'python', 'python3', 'node', 'man', 'history', 'whoami', 'date', 'open', 'less', 'claude', 'uniq', 'sort', 'jq']);
-for (const t of TASKS) for (const s of fill(t, a => a[0]).steps) for (const a of s) {
+for (const t of TASKS) for (const s of fill(t, a => a[0]).steps) for (const a of s) if (!isSQL(a.raw)) {
   const tk = tokenize(a.raw);
   tk.forEach((x, i) => { if (i === 0 || tk[i - 1] === '|') KNOWN.add(x); });
 }
 // Samma sak i PowerShell, med små bokstäver eftersom PowerShell inte bryr sig om skiftläge
 const KNOWNPS = new Set([...Object.keys(PSALIAS), 'exit', 'help', 'code', 'python', 'node', 'claude', 'winget', 'notepad', 'get-help', 'get-command', 'tree']);
 const PSNAME = {};
-for (const t of TASKS) if (t[5]) for (const s of fill(t, a => a[0], true).steps) for (const a of s) {
+for (const t of TASKS) if (t[5]) for (const s of fill(t, a => a[0], true).steps) for (const a of s) if (!isSQL(a.raw)) {
   const tk = tokenize(a.raw, true);
   tk.forEach((x, i) => { if (i === 0 || tk[i - 1] === '|') KNOWNPS.add(x.toLowerCase()); });
   for (const n of a.raw.match(/[A-Z][a-z]+-[A-Z][A-Za-z]+/g) || []) PSNAME[n.toLowerCase()] = n;
@@ -2545,7 +2956,7 @@ const ljud = new URLSearchParams(location.search).get('ljud') ?? '';
 // ---------- tillstånd ----------
 const prefs = {pack: 'fs', level: 1, shell: load(SHELL, null), kind: 'game'};
 const isPS = () => prefs.shell === 'ps';
-const promptHTML = (ps, cwd = ['projekt']) => S?.vim ? '<span class="dim">~</span> ' : S?.agent ? '<span class="agent">&gt;</span> ' : ps ? `<span class="p">PS ${esc(where(cwd, true)).replace(/\\/g, '&#92;')}&gt;</span> ` :
+const promptHTML = (ps, cwd = ['projekt']) => S?.vim ? '<span class="dim">~</span> ' : S?.sql ? `<span class="u">${S.sql.buf ? '&nbsp;&nbsp; ...&gt;' : 'sqlite&gt;'}</span> ` : S?.agent ? '<span class="agent">&gt;</span> ' : ps ? `<span class="p">PS ${esc(where(cwd, true)).replace(/\\/g, '&#92;')}&gt;</span> ` :
   `<span class="u">du@buildapp</span>:<span class="p">${esc(['~', ...cwd].join('/'))}</span>$ `;
 let mode = 'menu', S = null, last = performance.now(), hist = [], hpos = 0, draft = '', shared = '';
 
@@ -2572,6 +2983,7 @@ function relane() {
 function start() {
   fresh();
   out(`# ${PACKS[S.pack].name}, nivå ${S.level}. Lös vilket block som helst. ${matchMedia('(max-width:700px)').matches ? 'Pausknappen uppe till höger' : 'Esc'} pausar.`, 'cmt');
+  if (S.pack === 'sql') out('# I mappen ligger butik.db: en liten påhittad butik med kunder och ordrar.', 'cmt');
   mode = 'play';
   screen.hidden = true;
   document.body.className = 'play';
@@ -2589,6 +3001,7 @@ function fresh() {
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
     typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), lanes: laneCount(), H: well.clientHeight};
   S.commits = [...(S.origin.get('main') ?? [])]; S.refs.set('main', S.commits);
+  if (prefs.pack === 'sql') addDb(S.fs);
   log.replaceChildren();
   applyShell();
 }
@@ -2606,7 +3019,7 @@ function draw(pool, dup = false) {
   };
   for (let i = 0; i < 40; i++) {
     const t = rnd(weighted), b = fill(t, t[0] === 'fs' ? (list, k) => rnd(names(list, k)) : rnd, S.ps);
-    if ((dup || !S.blocks.some(x => x.text === b.text)) && (t[0] === 'fs' ? doable(b) : gitOk(b)) && !(S.env['?killed'] && b.steps.some(st => kills(st[0].key, S.ps)))) return b; // död process dödas inte två gånger
+    if ((dup || !S.blocks.some(x => x.text === b.text)) && (t[0] === 'fs' ? doable(b) : t[0] === 'sql' ? sqlOk(b) : gitOk(b)) && !(S.env['?killed'] && b.steps.some(st => kills(st[0].key, S.ps)))) return b; // död process dödas inte två gånger
   }
   return null;
 }
@@ -2642,12 +3055,20 @@ function spawn() {
   if (story && S.blocks.some(b => !b.landed)) return false;
   if (S.blocks.filter(b => !b.landed).length > S.level) return false; // högst nivå + 1 i luften: lugn början utan lugnt läge (Patrik 2026-10-17)
   const maxLv = maxLvFor(S.pack, S.ps, S.level);
-  const fits = t => (S.pack === 'all' || t[0] === S.pack) && lvOf(t, S.ps) <= maxLv && (!S.ps || t[5]);
+  const fits = t => inPack(t, S.pack) && lvOf(t, S.ps) <= maxLv && (!S.ps || t[5]);
   const lists = t => t[2] === 'Lista filerna i mappen du står i', runs = t => t[0] === 'fs' && /^(python|node) /.test(t[5] === '=' ? t[3] : t[5]);
   const enters = t => t[2] === 'Gå in i mappen {d}';
   let pool = TASKS.filter(t => fits(t) && !S.recent.includes(t) && !(lists(t) && S.seen.has(here)));
   if (!pool.length) pool = TASKS.filter(fits);
   const phases = story ? [!S.seen.has(here) && S.seen.size < 3 && TASKS.filter(lists), !S.ran.has(here) && TASKS.filter(t => runs(t) && fits(t)), !S.went.has(here) && TASKS.filter(enters), pool, TASKS.filter(fits)] : [pool, TASKS.filter(fits)]; // sist: även nyss använda, om inget annat går att göra här
+  if (S.pack === 'sql') {
+    const only = (/** @type {RegExp} */ re) => TASKS.filter(t => t[0] === 'sql' && re.test(/** @type {any[]} */ (Array.isArray(t[3]) ? t[3].flat() : [t[3]])[0])), oops = TASKS.filter(t => OOPS[/** @type {string} */ (t[2])])[S.oops ?? 0];
+    const waits = (/** @type {RegExp} */ re) => S.blocks.some(b => !b.landed && [b, ...(b.then ?? [])].some(x => x.steps.some(s => re.test(s[0].raw))));
+    if (!S.sql && waits(/^sqlite3/)) return false; // allt annat kräver en öppen databas
+    if (!S.sql) phases.unshift(only(/^sqlite3/));
+    else if (dbHurt(S.sql.db.t) && !waits(/^(ROLLBACK|\.restore)/)) phases.unshift(only(/^(ROLLBACK|\.restore)/)); // du förstörde den själv: vägen ut kommer som ett block
+    else if (oops && S.cleared >= (S.oops ? 14 : 5)) phases.unshift([oops]); // alla möter felet i varje runda, oavsett nivå
+  }
   let b = null;
   for (const ph of phases) if (ph && (b = draw(ph))) break;
   // Små paket: när alla uppgifter redan ligger i brunnen kommer en dubblett, annars fryser rundan
@@ -2659,6 +3080,7 @@ function spawn() {
   if (S.recent.length > Math.min(8, pool.length - 1)) S.recent.shift();
   const [first, ...rest] = S.level > b.lv + 1 ? [b] : chainParts(b); // först tre block efter varandra, senare ett block med alla stegen (Patrik 2026-10-17)
   release(Object.assign(first, {then: rest}), lane);
+  if (OOPS[b.task[2]]) claudeOops(b);
   return true;
 }
 function release(b, lane) {
@@ -2680,7 +3102,7 @@ function land(b) {
   b.landed = true;
   b.order = ++S.seq;
   b.el.classList.add('landed');
-  b.el.querySelector('.ans').textContent = sig() + show(b.steps[b.step][0].raw);
+  b.el.querySelector('.ans').textContent = sig(b.steps[b.step][0].raw) + show(b.steps[b.step][0].raw);
   b.h = b.el.offsetHeight; // svarsraden gör blocket högre: utan ny höjd hamnar svaret under kanten
   S.streak = 0;
   out(`# missat: ${show(b.steps[b.step][0].raw)}`, 'hot');
@@ -2711,6 +3133,7 @@ function tick(dt) {
     }
   }
   for (const b of S.blocks) b.el.style.transform = `translateY(${b.y}px)`;
+  if (!bubble.hidden) placeBubble(); // den flyttar sig för ett block som faller
   stats();
   petIdle();
 }
@@ -2757,7 +3180,7 @@ function echo(raw, bad, extra = '', cwd = S?.cwd) {
 // Hittar blocket som ett kommando löser: fallande före landade, lägst först
 function target(key) {
   return S.blocks
-    .filter(b => b.step < b.steps.length && b.steps[b.step].some(a => same(key, a.key)))
+    .filter(b => b.step < b.steps.length && b.steps[b.step].some(a => !isSQL(a.raw) && same(key, a.key)))
     .sort((a, c) => a.landed - c.landed || c.y - a.y)[0];
 }
 
@@ -2982,6 +3405,14 @@ function petFly(kind, n) {
     setTimeout(() => s.remove(), 1200 + i * 110);
   }
 }
+// Bubblan ligger i brunnen, aldrig över loggen: där står felet den oftast handlar om. Den hamnar ovanför landade block, som visar svaret, och ovanför ett block som är på väg ner just där.
+function placeBubble() {
+  const h = bubble.offsetHeight, live = mode === 'play' ? S.blocks : [], bar = mode === 'play' ? null : screen.querySelector('.actions'); // på menyn och resultatet: ovanför knapparna
+  let y = Math.min(well.clientHeight, bar ? bar.getBoundingClientRect().top - well.getBoundingClientRect().top : Infinity, ...live.filter(b => b.landed).map(b => b.y)) - h - 8;
+  for (const b of live.filter(b => !b.landed).sort((a, c) => c.y - a.y)) if (b.y < y + h + 60 && b.y + b.h > y) y = Math.min(y, b.y - h - 8);
+  bubble.style.top = well.offsetTop + Math.max(4, y) + 'px';
+}
+bubble.addEventListener('click', () => { bubble.hidden = true; });
 function petSay(text, kind = 'tips', ms = 7000) {
   petSaid = performance.now();
   if (!chat.hidden) { // panelen: en logg som finns kvar, varningar syns också i terminalen
@@ -2998,6 +3429,7 @@ function petSay(text, kind = 'tips', ms = 7000) {
   }
   bubble.textContent = text;
   bubble.hidden = false;
+  placeBubble();
   clearTimeout(bubbleT);
   bubbleT = setTimeout(() => { bubble.hidden = true; }, ms);
 }
@@ -3379,10 +3811,21 @@ function explain(u, bad, msgs) {
   (wrong.length ? wrong : u.length > 1 ? u.slice(1) : u).forEach(t => bad.add(t));
 }
 
+// Ett steg i blocket är löst: klart, nästa steg i samma block, eller nästa block i kedjan
+function advance(b, hits) {
+  if (++b.step === b.steps.length) hits.push(b);
+  else if (b.step < b.steps.length) { b.el.querySelector('.tip').hidden = true; b.h = b.el.offsetHeight; b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').textContent = sig(b.steps[b.step][0].raw) + show(b.steps[b.step][0].raw); b.h = b.el.offsetHeight; } }
+  if (b.then?.length) { const [next, ...rest] = b.then; b.then = null; release(Object.assign(next, {then: rest}), b.lane); }
+}
+function hintNext() {
+  const b = S.blocks.filter(x => !x.landed && !x.helped && x.hintAt !== x.step).sort((x, y) => y.y - x.y)[0];
+  return b && mode === 'play' ? tip(b) : out(`# inget block att ge ledtråd för just nu.${S.blocks.length ? ` ${S.sql ? '.help' : S.ps ? 'Get-Help' : 'man'} visar hela svaret.` : ''}`, 'cmt');
+}
 function run(raw) {
   if (!raw.trim()) return echo(raw, new Set());
   hist.push(raw); hpos = hist.length;
   if (S.vim) return vimSay(raw);
+  if (S.sql) return sqlSay(raw);
   if (S.agent && !raw.trimStart().startsWith('!')) return agentSay(raw);
   const line = S.agent ? raw.trimStart().slice(1) : raw; // ! kör skalet, som i Claude Code
   /** @type {(string[] & {op?: string})[]} */
@@ -3407,9 +3850,8 @@ function run(raw) {
   }
   // hint: spelets eget ord, som start. Ledtråd för det fallande blocket närmast botten som inte har fått någon
   if (segs.length === 1 && segs[0].join(' ').toLowerCase() === 'hint') {
-    const b = S.blocks.filter(x => !x.landed && !x.helped && x.hintAt !== x.step).sort((x, y) => y.y - x.y)[0];
     echo(raw, new Set());
-    return b && mode === 'play' ? tip(b) : out(`# inget block att ge ledtråd för just nu.${S.blocks.length ? ` ${S.ps ? 'Get-Help' : 'man'} visar hela svaret.` : ''}`, 'cmt');
+    return hintNext();
   }
   // man, och Get-Help/help/man i PowerShell, öppnar hjälpkortet som ett klick:
   // utan namn för blocket närmast botten, med namn för blocket vars svar börjar med det kommandot
@@ -3449,7 +3891,7 @@ function run(raw) {
       // Världen ändras av allt du skriver, block eller inte: filsystemet, mappen du står i och git (clone, init, commit).
       // Filsystemets fel räknas bara där filsystemet rättar: fria kommandon och Filer & mappar.
       let r = null;
-      try { r = fake(S.fs, S.cwd, S.ps ? canon(u, true, true) : key, S.ps, S.env); } catch (e) { if (!b || b.pack === 'fs') {
+      try { r = /^sqlite3(\.exe)?$/i.test(u[0]) || (S.ps && /^select from$/i.test([u[0], u.find(t => /^from$/i.test(t))].join(' '))) ? sqliteCmd(u) : fake(S.fs, S.cwd, S.ps ? canon(u, true, true) : key, S.ps, S.env); } catch (e) { if (!b || b.pack === 'fs' || b.pack === 'sql') {
         errs++; msgs.push(e.message);
         // ls -a och ls -la är bash-vana: i PowerShell är ls bara ett alias, och -a betyder -Attributes
         if (S.ps && psCmd(u[0]) === 'get-childitem' && u.some(t => /^-[alh]+$/i.test(t) && t.toLowerCase() !== '-h')) hint = `${u[0]} är ett alias för Get-ChildItem i PowerShell, så bash-flaggorna fungerar inte (-a blir -Attributes). Dolda filer: ${u[0]} -Force. Storlek och datum visas ändå.`;
@@ -3475,9 +3917,7 @@ function run(raw) {
       progressed = true; S.lastU = u;
       notes.push(...(said ?? (r || b.pack === 'fs' ? [QUIET] : sample(u, S.ps)))); // rätt svar ser ut som på riktigt
       typed += u.join(' ').length; // CPM räknar bara det som löste något
-      if (++b.step === b.steps.length) hits.push(b);
-      else if (b.step < b.steps.length) { b.el.querySelector('.tip').hidden = true; b.h = b.el.offsetHeight; b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').textContent = sig() + show(b.steps[b.step][0].raw); b.h = b.el.offsetHeight; } }
-      if (b.then?.length) { const [next, ...rest] = b.then; b.then = null; release(Object.assign(next, {then: rest}), b.lane); }
+      advance(b, hits);
     } finally { S.env['?'] = errs > e0 || (!S.ps && u.join(' ') === 'false') ? '1' : '0'; } }
     prevOk = errs === errsBefore && !(!S.ps && seg.join(' ') === 'false');
   }
@@ -3492,11 +3932,16 @@ function run(raw) {
     petSay(`"${b.text}" går inte att lösa just nu. Skalet skulle svara: ${w.split('\n')[0]} ${/exists/i.test(w) ? `Något med samma namn finns redan. Ta bort det först med ${S.ps ? 'Remove-Item' : 'rm'}, sen går det.` : 'Något blocket behöver saknas. Skapa det igen, eller klicka på blocket för hjälp.'}`, 'varning', 14000);
   }
   render();
+  if (errs && !hint && SQLISH.test(line)) hint = 'Det där är SQL, men du är i skalet. Öppna databasen först, med sqlite3 och filens namn, så byter prompten till sqlite>.';
   // terminalen svarar som skalet, Bit förklarar varför
   if (hint) petSay(hint, 'tips', 9000);
   msgs.forEach(m => out(m, m.startsWith('#') ? 'cmt' : 'err'));
   const shown = notes.join('\n').split('\n'), dc = diffCls(shown);
   shown.forEach((l, i) => out(l, dc[i] || (l.startsWith('#') ? 'cmt' : /^(error|fatal): /.test(l) ? 'err' : '')));
+  settle(hits, progressed, errs, typed);
+}
+// Efter en rad i skalet eller i sqlite3: poäng, kombo, mat till Bit, ny nivå och fel
+function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /** @type {number} */ errs, /** @type {number} */ typed) {
   S.typed += typed;
 
   const n = hits.length;
@@ -3608,8 +4053,8 @@ const shellOpts = (cur = prefs.shell, locked = false) => SHELLS.map(([k, name, h
 function applyShell() {
   const ps = S?.ps ?? isPS();
   $('#ps1').innerHTML = promptHTML(ps, S?.cwd);
-  $('#shname').textContent = ps ? 'powershell' : 'bash';
-  $('#lang').textContent = ps ? 'PowerShell' : 'Shell Script';
+  $('#shname').textContent = S?.sql ? 'sqlite3' : ps ? 'powershell' : 'bash';
+  $('#lang').textContent = S?.sql ? 'SQL' : ps ? 'PowerShell' : 'Shell Script';
   stats();
 }
 function setShell(k) {
@@ -3670,6 +4115,7 @@ function setKind(k) { prefs.kind = k; menu(); }
 const go = () => (prefs.kind === 'quiz' ? quiz() : start());
 function setPack(k) {
   prefs.pack = k;
+  if (k === 'sql' && S?.sandbox) { addDb(S.fs); refreshSide(); } // butiken går att prova redan i menyn
   screen.querySelectorAll('[data-pack]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pack === k));
   screen.querySelector(`[data-pack="${k}"]`)?.scrollIntoView({block: 'nearest'}); // listan ligger ofta under kanten: pilarna valde något som inte syntes
   stats();
@@ -3718,16 +4164,17 @@ function help(b) {
   if (mode !== 'play') return;
   b.helped = true;
   pause(true);
+  bubble.hidden = true; // hjälpkortet ligger där bubblan är
   const step = b.steps[b.step];
   screen.innerHTML = `<p class="cmt"># ${esc(b.text)}</p>
-    <p>${sig()}${esc(show(step[0].raw))}</p>
+    <p>${sig(step[0].raw)}${esc(show(step[0].raw))}</p>
     ${b.steps.length > 1 ? `<p class="dim">steg ${b.step + 1} av ${b.steps.length}</p>` : ''}
     ${b.other ? `<p class="dim"># i ${S.ps ? 'bash' : 'PowerShell'}: ${esc(show(b.other))}</p>` : ''}
     <dl class="parts">${parts(step[0].raw, S.ps).map(([p, d]) => `<dt>${esc(show(p))}</dt><dd>${esc(d || '')}</dd>`).join('')}</dl>
     ${step.length > 1 ? `<p class="dim">godkänns också: ${step.slice(1, 3).map(a => esc(show(a.raw))).join(' · ')}</p>` : ''}
     <p class="cmt"># ${esc(b.why)}</p>
     <p class="dim"># blocket ger 0 poäng nu, resten av rundan räknas som vanligt</p>
-    <p class="dim"># samma ruta: klicka två gånger på blocket, eller skriv ${S.ps ? 'Get-Help' : 'man'} och Enter (${S.ps ? 'Get-Help' : 'man'} ${esc(tokenize(step[0].raw, S.ps)[0])} för just det kommandot)${S.ps ? ', help och man fungerar också' : ''}</p>
+    <p class="dim"># samma ruta: klicka två gånger på blocket, eller skriv ${S.sql ? '.help och Enter' : `${S.ps ? 'Get-Help' : 'man'} och Enter (${S.ps ? 'Get-Help' : 'man'} ${esc(tokenize(step[0].raw, S.ps)[0])} för just det kommandot)${S.ps ? ', help och man fungerar också' : ''}`}</p>
     <div class="actions"><button data-act="resume"><kbd>Esc</kbd> fortsätt</button></div>`;
   screen.scrollTop = 0;
 }
@@ -3821,6 +4268,13 @@ let tabbed = null; // {out} efter en ifyllnad, {base, list, i, out} medan PowerS
 function tab() {
   if (!S || S.agent || S.vim) return;
   const v = cmd.value;
+  if (S.sql) { // tabeller, kolumner och nyckelord, som i riktiga sqlite3
+    const w = /[.\p{L}\w]*$/u.exec(v)?.[0] ?? '', T = Object.entries(S.sql.db.t);
+    const r = complete({}, [], w, true, w[0] === '.' ? ['.tables', '.schema', '.backup', '.restore', '.quit'] : [...T.flatMap(([n, t]) => [n, ...t.cols.map(c => c[0])]), 'SELECT', 'FROM', 'WHERE', 'ORDER BY', 'GROUP BY', 'LIMIT', 'INSERT INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE FROM', 'BEGIN;', 'COMMIT;', 'ROLLBACK;']);
+    if (w && r.line !== w) cmd.value = v.slice(0, v.length - w.length) + r.line;
+    else if (w && r.list.length > 1) { echo(v, new Set()); out(r.list.join('  ')); }
+    return;
+  }
   if (S.ps && tabbed?.list && tabbed.out === v) {
     tabbed.i = (tabbed.i + 1) % tabbed.list.length;
     cmd.value = tabbed.out = tabbed.base + tabbed.list[tabbed.i];
@@ -3872,7 +4326,7 @@ const QUIZ = 'term-quiz';
 let Q = null;
 const quizBest = (pack, ps) => load(QUIZ, {})[`${pack}-${ps ? 'ps' : 'bash'}`];
 function askHTML(q) {
-  return `<p>${q.kind === 'fri' ? esc(q.ask) : q.kind === 'vilket' ? `Vilket kommando gör det här? <span class="hot">${esc(q.ask)}</span>` : `Vad gör <span class="hot">${esc(sig() + q.ask)}</span>?`}</p>
+  return `<p>${q.kind === 'fri' ? esc(q.ask) : q.kind === 'vilket' ? `Vilket kommando gör det här? <span class="hot">${esc(q.ask)}</span>` : `Vad gör <span class="hot">${esc(sig(q.ask) + q.ask)}</span>?`}</p>
     <div class="opts qz">${q.options.map((o, i) => `<button class="opt" data-qa="${i}">[${'abcd'[i]}] ${esc(o)}</button>`).join('')}</div>
     <p class="dim">${mode === 'boss' ? `tryck ${q.options.map((_, i) => 'abcd'[i]).join(', ')}` : `skriv ${q.options.map((_, i) => 'abcd'[i]).join(', ')} och Enter, eller klicka`}</p>`;
 }
@@ -3908,7 +4362,7 @@ function quizShow() {
   if (q.pairs) {
     Object.assign(q, {sel: null, ok: new Set(), miss: new Set()});
     h += `<p>Para ihop: skriv kommandots siffra och beskrivningens bokstav, som 1a, och Enter. Eller klicka.</p>
-      <div class="pairs"><div class="opts qz">${q.pairs.map((x, i) => `<button class="opt" data-qc="${i}">[${i + 1}] ${esc(sig() + x.cmd)}</button>`).join('')}</div>
+      <div class="pairs"><div class="opts qz">${q.pairs.map((x, i) => `<button class="opt" data-qc="${i}">[${i + 1}] ${esc(sig(x.cmd) + x.cmd)}</button>`).join('')}</div>
       <div class="opts qz">${q.order.map((j, i) => `<button class="opt" data-qd="${i}">[${'abcd'[i]}] ${esc(q.pairs[j].text)}</button>`).join('')}</div></div><p id="qmsg" class="dim"></p>`;
   } else h += askHTML(q);
   screen.innerHTML = h;
@@ -4854,6 +5308,138 @@ function resized() {
   relane();
 }
 
+// ---------- SQL-paketet: sqlite3 i låtsasskalet ----------
+// S.sql är den öppna databasen: filen, tabellerna, en öppen transaktion och en halvskriven sats. Motorn ligger i den rena delen (sqlRun).
+const addDb = (/** @type {any} */ fs) => { for (const f of ['butik.db', 'natt.db']) fs.projekt[f] ??= dbText(SQLSEED); };
+// sqlite3 fil öppnar prompten, sqlite3 fil "SELECT ..." svarar och går ut igen. Kastar sqlite3:s fel.
+function sqliteCmd(/** @type {string[]} */ u) {
+  if (/^select$/i.test(u[0])) throw new Error(`${u[0]} : A positional parameter cannot be found that accepts argument '${u.find(t => /^from$/i.test(t))}'.`); // SQL direkt i PowerShell: select är Select-Object där
+  if (u.some(t => /^--?version$/.test(t))) return {cwd: S.cwd, out: ['3.53.4 2026-07-24 19:02:57']};
+  const [, file, ...sql] = u.filter(t => !t.startsWith('-')), at = resolve(S.cwd, file ?? ''), n = file ? look(S.fs, at, S.ps).node : '';
+  if (typeof n === 'object') throw new Error(`Error: unable to open database "${file}": unable to open database file`);
+  const was = S.sql, now = S.sql = {file, at, db: {t: dbRead(n ?? ''), tx: null}, buf: ''};
+  if (sql.length) try {
+    return {cwd: S.cwd, out: sqlSplit(sql.join(' ') + ';').done.flatMap(st => sqlDo(st).map(l => l))};
+  } catch (e) { throw e.note ? e : new Error(e.kind ? sqlFail(e, sql.join(' ')) : e.message); } finally { S.sql = was; }
+  return {cwd: S.cwd, out: ['SQLite version 3.53.4 2026-07-24 19:02:57', 'Enter ".help" for usage hints.',
+    ...(!file ? ['Connected to a transient in-memory database.', '# Inget filnamn: databasen ligger bara i minnet och försvinner med .quit.'] : Object.keys(now.db.t).length ? [`# Du är i sqlite3 nu. Här skriver du SQL, och varje sats slutar med ;. .quit går ut.`] : [`# ${file} fanns inte, så sqlite3 börjar på en ny, tom databas utan att säga något. Fel mapp eller stavfel märks först när .tables är tomt.`])]};
+}
+const sqlSave = () => { const {file, at, db} = S.sql; if (file && db.tx === null) place(S.fs, at, dbText(db.t)); }; // inget når filen förrän COMMIT
+const rader = (/** @type {number} */ n) => (n === 1 ? '1 rad' : `${fmt(n)} rader`);
+// En sats eller ett punktkommando. Ger utskriften som rader, kastar SQLites fel.
+/** @returns {string[]} */
+function sqlDo(/** @type {string} */ st) {
+  const D = S.sql.db;
+  if (st[0] !== '.') {
+    const r = sqlRun(D, st);
+    if (r.rows) return r.rows.length ? sqlBox(r, COLS) : ['# (inga rader: inget stämde med villkoret)'];
+    sqlSave();
+    return [r.n === undefined ? QUIET : r.n ? `# (sqlite3 är tyst, men ${rader(r.n)} ${/^\s*insert/i.test(st) ? 'lades till' : /^\s*delete/i.test(st) ? 'togs bort' : 'ändrades'})` : '# (sqlite3 är tyst: WHERE träffade ingen rad, så inget ändrades)'];
+  }
+  const [c, f] = sqlKey(st), names = Object.keys(D.t).sort();
+  if (c === '.tables') return names.length ? [names.join('  ')] : ['# (inga tabeller: är det rätt fil?)'];
+  if (c === '.schema') { const l = names.filter(n => !f || n.toLowerCase() === f.toLowerCase()); return l.length ? l.map(n => D.t[n].sql + ';') : [`# (ingen tabell heter ${f ?? 'något'}: sqlite3 säger inget om det)`]; }
+  if (c === '.quit') { const open = D.tx !== null; S.sql = null; return [...(open ? ['# transaktionen var öppen: utan COMMIT kastas allt sedan BEGIN'] : []), `# tillbaka i ${S.ps ? 'PowerShell' : 'bash'}`]; }
+  if (c === '.backup' || c === '.restore') {
+    if (!f) throw new Error(`Error: missing FILENAME argument on ${c}`);
+    const at = resolve(S.cwd, f), n = look(S.fs, at, S.ps).node;
+    if (typeof n === 'object') throw new Error(`Error: cannot open "${f}"`);
+    if (c === '.backup') { place(S.fs, at, dbText(D.t)); return [`# (sqlite3 är tyst: hela databasen ligger nu också i ${f})`]; }
+    if (D.tx !== null) throw new Error('Error: destination database is in use\n# En transaktion är öppen. ROLLBACK; eller COMMIT; först.');
+    if (n === undefined) throw new Error(`# Det finns ingen fil som heter ${f} här.`);
+    D.t = dbRead(n); sqlSave();
+    return [`# (sqlite3 är tyst: databasen är nu precis som i ${f}, allt som hänt sedan dess är borta)`];
+  }
+  if (/^\.(mode|headers?|import|dump|read|open|output|once|shell|system|changes|timer|width|indexes|databases|show|stats|nullvalue|echo|bail|print|prompt|version|eqp|explain|cd|clone|separator|log)$/.test(c)) throw Object.assign(new Error(`# ${c} finns i riktiga sqlite3, men inte i spelet.`), {note: true});
+  throw new Error(`Error: unknown command or invalid arguments:  "${c.slice(1)}". Enter ".help" for help`);
+}
+// Blocket som satsen löser: samma sats, eller en som ger samma svar eller samma ändring (sqlSame)
+function sqlTarget(/** @type {string} */ st) {
+  const k = sqlKey(st), fits = (/** @type {any} */ a) => isSQL(a.raw) && (same(k, a.key) || (st[0] !== '.' && sqlSame(st, a.raw, [S.sql.db.t, SQLSEED])));
+  return S.blocks.filter((/** @type {any} */ b) => b.step < b.steps.length && b.steps[b.step].some(fits)).sort((/** @type {any} */ a, /** @type {any} */ c) => a.landed - c.landed || c.y - a.y)[0];
+}
+// Allt som skrivs vid sqlite>. Som i riktiga sqlite3 händer inget förrän ;, och ett skalkommando utan ; ser ut att hänga.
+function sqlSay(/** @type {string} */ raw) {
+  const Q = S.sql, word = raw.trim().toLowerCase().replace(/;$/, ''), hits = /** @type {any[]} */ ([]);
+  let errs = 0, typed = 0, stmts = [raw.trim()];
+  echo(raw, new Set());
+  if (!Q.buf) {
+    if (word === 'hint') return hintNext();
+    if (['clear', 'cls', 'clear-host'].includes(word)) return clearCmd();
+    if (word === 'exit' || word === 'quit') return out('# här heter det .quit, med punkt. Utan punkt tror sqlite3 att det är början på SQL.', 'cmt');
+    if (['.help', 'help', 'man', 'get-help'].includes(word)) {
+      const b = S.blocks.filter((/** @type {any} */ x) => x.step < x.steps.length).sort((/** @type {any} */ x, /** @type {any} */ y) => x.landed - y.landed || y.y - x.y)[0];
+      return b ? help(b) : out('.backup FILE    Backup DB (default "main") to FILE\n.quit           Stop interpreting input stream, exit if primary.\n.restore FILE   Restore content of DB (default "main") from FILE\n.schema ?TABLE? Show the CREATE statements matching PATTERN\n.tables         List names of tables matching LIKE pattern TABLE\n# ett urval: riktiga .help är över 60 rader');
+    }
+  }
+  if (Q.buf || raw.trim()[0] !== '.') { const r = sqlSplit(Q.buf ? Q.buf + '\n' + raw : raw); stmts = r.done; Q.buf = r.rest; }
+  for (const st of stmts) {
+    if (!S.sql) break; // .quit
+    const b = mode === 'play' && sqlTarget(st);
+    let lines;
+    try { lines = sqlDo(st); } catch (e) {
+      if (!e.note) errs++;
+      for (const l of (e.kind ? sqlFail(e, st) : e.message).split('\n')) out(l, l.startsWith('#') ? 'cmt' : 'err');
+      continue;
+    }
+    lines.forEach(l => out(l, l.startsWith('#') ? 'cmt' : ''));
+    if (b) { typed += st.length; S.lastU = null; advance(b, hits); }
+  }
+  petWatch(stmts.join(' '));
+  if (S.sql?.buf) {
+    if (KNOWN.has(word.split(' ')[0]) || KNOWNPS.has(word.split(' ')[0]) && word.split(' ')[0] !== 'select') petSay(`${word.split(' ')[0]} hör hemma i skalet, men du är i sqlite3. Ctrl+C släpper raden, .quit tar dig ut.`, 'tips', 9000);
+    if ((S.waits = (S.waits || 0) + 1) < 4) out('# ...> betyder att sqlite3 väntar på resten. Satsen är klar först med ;', 'cmt');
+  }
+  sqlMend();
+  render();
+  settle(hits, typed > 0, errs, typed);
+}
+// COMMIT och .quit stänger transaktionen, så ett block som väntar på ROLLBACK går inte längre att lösa så. Då är det kopian som gäller, som på riktigt.
+function sqlMend() {
+  if (S.sql?.db.tx !== null && S.sql) return;
+  for (const b of S.blocks) {
+    if (b.step >= b.steps.length || b.steps[b.step][0].raw !== 'ROLLBACK;') continue;
+    const raw = '.restore natt.db';
+    b.steps[b.step] = [{raw, key: keyOf(raw)}];
+    if (b.steps.length === 1) { b.text = `Transaktionen är stängd, så ROLLBACK är för sent. Hämta tillbaka allt från natt.db${/ \(\d av \d\)$/.exec(b.text)?.[0] ?? ''}`; b.el.querySelector('p').textContent = b.text; }
+    if (b.landed) b.el.querySelector('.ans').textContent = sig(raw) + raw;
+    b.h = b.el.offsetHeight;
+  }
+}
+// Går blocket att lösa i databasen som den är nu, och ger det ett svar eller en ändring?
+function sqlOk(/** @type {any} */ b) {
+  const raws = b.steps.map((/** @type {any} */ s) => s[0].raw), oops = OOPS[b.task[2]], q = S.sql;
+  if (!isSQL(raws[0])) return !q;
+  if (!q) return false;
+  if (raws[0] === '.quit') return S.blocks.every((/** @type {any} */ x) => x.landed);
+  if (raws[0] === 'ROLLBACK;') return q.db.tx !== null;
+  if (raws[0].startsWith('.restore')) return q.db.tx === null && dbHurt(q.db.t);
+  if (raws[0].startsWith('.backup')) return look(S.fs, resolve(S.cwd, 'kopia.db'), S.ps).node === undefined;
+  if ((oops || raws[0] === 'BEGIN;') && (q.db.tx !== null || (oops && (q.buf || dbHurt(q.db.t))))) return false;
+  const D = {t: noProto(structuredClone({...q.db.t})), tx: q.db.tx};
+  try {
+    for (const l of oops ?? []) sqlRun(D, l);
+    return raws.every((/** @type {string} */ raw) => {
+      if (raw === '.tables') return true;
+      if (raw.startsWith('.schema')) return sqlKey(raw)[1] in D.t;
+      if (raw.startsWith('.restore')) { D.t = noProto(structuredClone({...SQLSEED})); return true; }
+      const was = JSON.stringify(D), r = sqlRun(D, raw);
+      return r.rows ? r.rows.length > 0 : JSON.stringify(D) !== was;
+    });
+  } catch { return false; }
+}
+// Claude lånar terminalen och glömmer WHERE. Felet händer på riktigt i databasen, och blocken som följer är vägen ut.
+function claudeOops(/** @type {any} */ b) {
+  const who = /namn = '(.+?)'/.exec(b.steps.at(-1)[0].raw)?.[1] ?? 'kunden', D = S.sql.db;
+  S.oops = (S.oops || 0) + 1;
+  out(`⏺ Claude lånar din terminal för att flytta ${who} till Kiruna.`, 'agent');
+  for (const l of OOPS[b.task[2]]) { echo(l, new Set()); sqlRun(D, l); }
+  sqlSave();
+  out(`⏺ Klart! ${who} bor i Kiruna nu.`, 'agent');
+  petFeel('scared', 4000);
+  petSay(`Claude glömde WHERE! Alla ${D.t.kunder.rows.length} kunder flyttade, och sqlite3 sa ingenting. Titta i tabellen, sen ordnar vi det.`, 'varning', 12000);
+}
+
 // ---------- påskägg: vim, sl, sudo ----------
 // vim: allt du skriver går till vim tills du skriver :q!. Blocken faller under tiden, det är fällan.
 /** @param {string[]} seg */
@@ -5152,6 +5738,7 @@ const EGGS = {
   bugg: '1 träff: du.\n# Skämt. Läs felmeddelandet en gång till, svaret står ofta där.', bug: '1 träff: du.',
   sudo: '# Sökningen kräver inte sudo. Den här gången.', google: '# Det här är inte Google, men svaret är närmare.',
   vim: '# Du hittade vim. Nu hittar du aldrig ut.\n# :q! stänger utan att spara, :wq sparar och stänger. Skriv vim i terminalen om du vågar.',
+  'bobby tables': "# xkcd 327: eleven heter Robert'); DROP TABLE Students;--\n# Skolan klistrade in namnet i en SQL-sats. Be agenten använda parametrar, ? i stället för värdet, så blir ett namn aldrig ett kommando.",
   stackoverflow: '# Frågan är stängd som dubblett.', claude: '# Jag kan inte spela åt dig. Men skriv claude i terminalen mitt i en runda, så får du träffa mig.',
   'hur avslutar jag vim': '# :q! och Enter. Du är inte ensam: frågan har setts över tre miljoner gånger.',
 };
@@ -5170,7 +5757,7 @@ function explainHTML(raw) {
   try { r = explainLine(raw, S?.ps ?? isPS()); } catch (e) { return `<p class="note">Ett citattecken (${esc(e.message)}) stängs aldrig, så raden är inte hel. Kopiera hela kommandot.</p>`; }
   // Raderar disken: samma lista som spelets låtsaskrasch, som DANGER inte täcker helt
   const risk = WIPE.test(r.line) ? {why: 'det här raderar hela disken eller allt på den, utan att fråga.', safer: 'kör det inte. Fråga agenten vad den vill uppnå.'} : r.risk;
-  return `<p class="cmt"># läst som ${r.ps ? 'PowerShell' : 'bash'}, inget körs</p>${risk ? `<p class="err">⚠ ${esc(risk.why)}</p><p>Säkrare: ${esc(risk.safer)}</p>` : ''}
+  return `<p class="cmt"># läst som ${r.sql ? 'SQL' : r.ps ? 'PowerShell' : 'bash'}, inget körs</p>${risk ? `<p class="err">⚠ ${esc(risk.why)}</p><p>Säkrare: ${esc(risk.safer)}</p>` : ''}
     <dl class="parts">${r.list.map(([p, d]) => `<dt>${esc(p)}</dt><dd${d ? '' : ' class="dim"'}>${esc(d ?? (/^-/.test(p) ? 'okänd flagga för spelet' : 'okänt för spelet, ofta ett namn eller ett värde'))}</dd>`).join('')}</dl>
     <p class="dim">${risk ? '' : 'Ingen varning i spelets lista, men det betyder inte att kommandot är ofarligt. '}${r.miss ? 'Fråga agenten om delarna som är okända innan du kör.' : ''}</p>`;
 }
@@ -5188,7 +5775,7 @@ function hits(q) {
   const found = TASKS.filter(t => !ps || t[5]).map(t => fill(t, a => a[0], ps))
     .filter(b => words.every(w => `${b.text} ${b.steps.map(x => x[0].raw).join(' ')} ${b.why}`.toLowerCase().includes(w)));
   const seen = new Set(), uniq = found.filter(b => !seen.has(b.text) && seen.add(b.text)).slice(0, 8);
-  box.innerHTML = uniq.length ? uniq.map(b => `<p class="cmt"># ${esc(b.text)}</p><p>${sig()}${esc(b.steps.map(x => show(x[0].raw)).join(ps ? '; ' : ' && '))}</p><p class="dim">${esc(b.why)}</p>`).join('')
+  box.innerHTML = uniq.length ? uniq.map(b => `<p class="cmt"># ${esc(b.text)}</p><p>${sig(b.steps[0][0].raw)}${esc(joinRaw(b.steps.map(x => show(x[0].raw)), ps))}</p><p class="dim">${esc(b.why)}</p>`).join('')
     : `<p class="dim">Inga träffar för "${esc(q)}". Prova ett vanligt ord: mapp, fil, radera, commit, gren.</p>`;
 }
 
@@ -5202,6 +5789,9 @@ Uppgifter faller som block. Skriv kommandot som blocket ber om och tryck Enter i
 - ↑ hämtar förra kommandot, Ctrl+R söker i historiken, Esc pausar, exit avslutar
 - ny nivå ger en bossfråga ur quizet på buildapp.se/ai: rätt svar ger en clear-laddning
 - clear (cls i PowerShell) tömmer brunnen när du har en laddning, en per 10 rätt i rad
+
+## SQL
+Paketet SQL har en egen prompt: sqlite3 butik.db öppnar databasen, .quit går ut. Varje sats slutar med ;. BEGIN är ångerknappen.
 
 ## skal
 bash finns på Linux och Mac, och i Git Bash på Windows. PowerShell är Windows. Byt under kugghjulet.
@@ -5281,7 +5871,7 @@ Byggt med Claude Code. Inga riktiga filer kom till skada.`)}<p><a href="https://
   fullscreen: () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch {} },
   problems: () => {
     const landed = S ? S.blocks.filter(b => b.landed) : [];
-    sheet('problems', landed.length ? `<p class="cmt"># problem: block som landade, och svaren</p>${landed.map(b => `<p><span class="err">&#8855;</span> ${esc(b.text)}</p><p class="dim">  ${sig()}${esc(show(b.steps[b.step][0].raw))}</p>`).join('')}` : pre('Inga problem har upptäckts i arbetsytan. Än.'));
+    sheet('problems', landed.length ? `<p class="cmt"># problem: block som landade, och svaren</p>${landed.map(b => `<p><span class="err">&#8855;</span> ${esc(b.text)}</p><p class="dim">  ${sig(b.steps[b.step][0].raw)}${esc(show(b.steps[b.step][0].raw))}</p>`).join('')}` : pre('Inga problem har upptäckts i arbetsytan. Än.'));
   },
   output: () => {
     const sc = scoresLoad();
@@ -5458,7 +6048,7 @@ cmd.addEventListener('keydown', e => {
     e.preventDefault();
     if (performance.now() - (S.agent.cc || 0) < 2000) leaveAgent(); else { S.agent.cc = performance.now(); out('Tryck Ctrl+C igen för att avsluta.', 'dim'); }
   } else if (e.ctrlKey && k === 'c' && !cmd.value.slice(cmd.selectionStart, cmd.selectionEnd)) {
-    e.preventDefault(); echo(cmd.value, new Set(), '^C'); cmd.value = '';
+    e.preventDefault(); echo(cmd.value, new Set(), '^C'); cmd.value = ''; if (S?.sql) { S.sql.buf = ''; applyShell(); }
   } else if (e.ctrlKey && k === 'l') { e.preventDefault(); log.replaceChildren(); }
   else if (k === 'PageUp' || k === 'PageDown') { e.preventDefault(); return void (log.scrollTop += (k === 'PageUp' ? -1 : 1) * log.clientHeight * .8); }
   else if (k === 'Tab' && !e.shiftKey) { e.preventDefault(); tab(); } // Shift+Tab lämnar raden, annars når tangentbordet aldrig knapparna (läge, paket, menyerna)
