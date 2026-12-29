@@ -289,3 +289,12 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [ ] `[P3]` `needs-triage` Två spelare vid samma tangentbord som turas om i samma brunn. Kräver ingen server, men två personer vid en dator, och passar dåligt på telefon.
 - [ ] `[P3]` `needs-triage` Startmenyn får inte plats i 1 280 x 800: läge, paket och nivå ligger under kanten vid första besöket. Mot Claude nås därför även från den fasta knappraden.
 - [ ] `[P3]` Sett, inte ändrat i vanligt spel: ett block som når ett långsammare block i luften (samlad kedja, eller en ledtråd som gör det undre högre) räknas som landat. I läget mot Claude väntar det ovanför (`air` i `tick`).
+
+### Prov av läget mot Claude 2026-12-29 (spelat av någon annan än byggaren)
+
+- [x] `[P2]` Den som svarade strax efter Claude fick ett fel och "inget block bad om det. Läs blocken först", fast blocket nyss fanns (alla fem felen i en duell på nivå 4, bash, Allt). Nu står det att Claude hann före, utan fel, och raden körs inte igen (`cd ..` två gånger tog dig för långt).
+- [x] `[P2]` I Allt flyttade Claude spelaren ut ur repot med `cd ~/backup`, och git-blocken i luften svarade `not a git repository` på rätt kommando. Nu lämnar han `cd` till dig utanför Filer & mappar.
+- [x] `[P2]` Med `sqlite3 x.db` öppen hamnade Claudes rad i spelarens halvskrivna sats, och han tog inga fler block. Nu går den till skalet.
+- [x] `[P3]` Blocket sa "Claude hade fel · 2 poäng" även när hjälpkortet eller sökrutan gjort det värt 0.
+- [x] `[P3]` Bytte man skal i menyn stod Claudes nivå kvar från det andra skalet (nivå 6 i bash fast inget var slaget där). `help` lovade en laddning som inte finns i läget. I WebKit ritades Claudes punkt som en blå emoji. "Claude svarade fel" kunde vara osant för `cd ~/mapp` i kedjan Skapa mappen, gå in, skapa filen.
+- Tester: `terminal.test.js` och en ny kontroll i `uicheck.js`, röda före rättningen (utom emojin, `help`-raden och `cd ~/mapp`, som är kontrollerade för hand). Höll: alla par av uppgift och felsvar lästa, 240 dueller med konstig inmatning i Chromium och WebKit utan JS-fel eller anrop utanför sidan, omladdning mitt i en duell, gammal topplista och Bit kvar.

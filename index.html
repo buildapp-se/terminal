@@ -2749,7 +2749,7 @@ function claudePace(/** @type {number} */ level, /** @type {number} */ chars) {
   return {think: 8 * .81 ** (level - 1), type: Math.min(chars * .26 * .9 ** (level - 1), .3 * fallTime(level))};
 }
 // Skilda svar som ändå löser uppgiften: då vore det osant att Claude svarade fel (quizet får fråga om skillnaden)
-const ALSO = [['Ta bort den tomma mappen {d}', 'Ta bort mappen {d} och allt i den'], ['Ta bort grenen {b}', 'Radera den lokala grenen {b}, även om den inte är ihopslagen'], ['Gå upp en nivå, till mappen ovanför', 'Gå till din hemmapp']];
+const ALSO = [['Ta bort den tomma mappen {d}', 'Ta bort mappen {d} och allt i den'], ['Ta bort grenen {b}', 'Radera den lokala grenen {b}, även om den inte är ihopslagen'], ['Gå upp en nivå, till mappen ovanför', 'Gå till din hemmapp'], ['Skapa mappen {d}, gå in i den och skapa filen {f}', 'Gå direkt till mappen {d} i din hemmapp']];
 // Ett kommando som liknar blockets svar men gör något annat, eller null. Samma krockregler som quizets felsvar, mot alla blockets steg.
 /** @returns {{cmd: string, text: string} | null} */
 function wrongAnswer(/** @type {any} */ b, /** @type {string} */ pack, ps = false) {
@@ -3030,7 +3030,7 @@ function start() {
   fresh();
   const stop = matchMedia('(max-width:700px)').matches ? 'Pausknappen uppe till höger' : 'Esc';
   if (prefs.kind === 'duel') {
-    S.duel = {you: 0, claude: 0, n: 0, b: null, step: 0, bad: false, missed: false, wait: 0, typed: 0, pace: null, text: '', shown: '', wrong: null, took: [], line: null};
+    S.duel = {you: 0, claude: 0, n: 0, b: null, step: 0, bad: false, missed: false, wait: 0, typed: 0, pace: null, text: '', shown: '', wrong: null, took: [], recent: [], line: null};
     duelDraw();
     S.H = well.clientHeight; // ställningen tar en rad av brunnen
     out(`# Du mot Claude på nivå ${S.level}, ${PACKS[S.pack].name}. Först till ${DUELTO} vinner. ${stop} pausar er båda.`, 'cmt');
@@ -3216,6 +3216,7 @@ function points(b, combo, level) {
 const DUEL = 'term-duel', DUELTO = 10, duelRow = $('#duel');
 const beaten = () => duelBeaten(load(DUEL, null));
 const claudeStops = /^(clear|cls|clear-host|exit|help|man|get-help|hint|vim?|sl|sudo|make|sqlite3|claude|codex|opencode|gemini)\b/i; // orden run() tar hand om innan den tittar på blocken
+const claudeMoves = /^(cd|set-location)\b/i; // bara i Filer & mappar, där ett block faller i taget: annars flyttade han dig ut ur repot, och git-blocken i luften gick inte att lösa
 function duelDraw() {
   const D = S.duel, cells = (/** @type {number} */ n) => `<span class="cells" aria-hidden="true">${Array.from({length: DUELTO}, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
   duelRow.innerHTML = `<span>du ${D.you}</span>${cells(D.you)}${cells(D.claude)}<span class="agent">Claude ${D.claude} · nivå ${S.level}</span>`;
@@ -3238,7 +3239,7 @@ function claudeThink() {
 }
 // Hinner han tänka och skriva innan blocket landar? Annars satt han med block som landade och fick nästan inga poäng.
 function claudeCan(/** @type {any} */ b) {
-  if (b.landed || b.foe || b.steps.some((/** @type {any[]} */ st) => claudeStops.test(st[0].raw))) return false;
+  if (b.landed || b.foe || b.steps.some((/** @type {any[]} */ st) => claudeStops.test(st[0].raw) || (S.pack !== 'fs' && claudeMoves.test(st[0].raw)))) return false;
   const floor = Math.min(S.H, ...S.blocks.filter((/** @type {any} */ x) => x.landed && x.lane === b.lane).map((/** @type {any} */ x) => x.y)), left = (floor - b.y - b.h) / S.H * fallTime(S.level) * b.steps.length;
   return left > b.steps.slice(b.step).reduce((/** @type {number} */ s, /** @type {any[]} */ st) => { const p = claudePace(S.level, show(st[0].raw).length); return s + p.think + p.type; }, 0);
 }
@@ -3255,29 +3256,36 @@ function claudeTick(/** @type {number} */ dt) {
   if ((D.wait -= dt) > 0) return;
   D.typed += dt / D.pace.type * D.text.length;
   if (D.typed >= D.text.length) return claudeEnter();
-  const shown = `⏺ ${D.text.slice(0, D.typed)}▌`;
+  const shown = `● ${D.text.slice(0, D.typed)}▌`;
   if (shown !== D.shown) foeLine(D.b, D.shown = shown);
 }
 function claudeEnter() {
   const D = S.duel, b = D.b;
   if (D.wrong) {
     D.missed = true; D.b = null; b.foe = 'fel';
-    foeLine(b, 'Claude hade fel · 2 poäng');
-    out('⏺ Klart!', 'agent');
-    return out(`# Claude svarade fel. ${D.wrong.cmd} gör något annat: ${D.wrong.text.replace(/\.$/, '')}. Blocket är kvar och värt 2 för dig.`, 'hot');
+    foeWrong(b);
+    out('● Klart!', 'agent');
+    return out(`# Claude svarade fel. ${D.wrong.cmd} gör något annat: ${D.wrong.text.replace(/\.$/, '')}. Blocket är kvar${duelPoints(b) ? ' och värt 2 för dig' : ''}.`, 'hot');
   }
-  const {vim, agent} = S;
-  S.by = 'claude'; S.vim = S.agent = null; // raden går till skalet, inte till vim eller agenten du sitter i
-  try { run(D.text); } finally { S.by = null; S.vim = vim; S.agent = agent; if (vim || agent) applyShell(); }
-  if (b.step !== D.step) return;
+  const {vim, agent, sql} = S;
+  S.by = 'claude'; S.vim = S.agent = S.sql = null; // raden går till skalet, inte till vim, agenten eller sqlite3 som du sitter i
+  try { run(D.text); } finally { S.by = null; Object.assign(S, {vim, agent, sql}); if (vim || agent || sql) applyShell(); }
+  if (b.step !== D.step) { D.recent.push({step: b.steps[D.step], at: S.time}); return; }
   // du har ändrat världen så att svaret inte går längre: skalets fel står i loggen, och Claude lämnar blocket
   D.b = null; b.foe = 'kvar';
   foeLine(b, '');
-  D.line?.replaceChildren('⏺ Claude försökte:');
+  D.line?.replaceChildren('● Claude försökte:');
   out('# Det gick inte som världen ser ut nu, så Claude lämnar blocket.', 'cmt');
 }
 // Poängen för ett block du löst: landat eller med hjälpkortet öppnat ger 0, Claudes misstag 2
 const duelPoints = (/** @type {any} */ b) => (b.landed || b.helped ? 0 : b.foe === 'fel' ? 2 : 1);
+const foeWrong = (/** @type {any} */ b) => foeLine(b, `Claude hade fel${duelPoints(b) ? ' · 2 poäng' : ''}`);
+// Skrev du samma svar när Claude just tog blocket (högst 15 s sedan)? Då är det inget fel, och raden körs inte en gång till (cd .. två gånger hade tagit dig för långt)
+function tooLate(/** @type {any} */ key) {
+  const R = S.duel?.recent ?? [], i = R.findIndex((/** @type {any} */ r) => S.time - r.at < 15 && r.step.some((/** @type {any} */ a) => same(key, a.key)));
+  if (i >= 0) R.splice(i, 1);
+  return i >= 0;
+}
 function duelScore(/** @type {any[]} */ hits) {
   const D = S.duel, me = S.by === 'claude';
   if (me) { D.claude += hits.length; D.took.push(...hits); }
@@ -3329,7 +3337,7 @@ function echo(raw, bad, extra = '', cwd = S?.cwd) {
   const d = document.createElement('div');
   d.className = 'line' + (bad.size ? ' bad' : '');
   const words = lineParts(raw).map(w => (bad.has(w.replace(/^['"]|['"]$/g, '')) ? `<span class="err">${esc(w)}</span>` : esc(w)));
-  d.innerHTML = (S?.by ? '<span class="agent">⏺ Claude hann före:</span> ' : promptHTML(S?.ps ?? isPS(), cwd)) + words.join('') + extra;
+  d.innerHTML = (S?.by ? '<span class="agent">● Claude hann före:</span> ' : promptHTML(S?.ps ?? isPS(), cwd)) + words.join('') + extra;
   if (!S?.by) return put(d, true);
   S.duel.line = d.firstChild;
   put(d); // den som läser längre upp i loggen får ligga kvar
@@ -4037,9 +4045,10 @@ function run(raw) {
     const c0 = S.ps ? seg[0].toLowerCase() : seg[0];
     if (['clear', 'cls', 'clear-host'].includes(seg[0].toLowerCase()) && seg.length === 1) { clearCmd(); continue; }
     if (c0 === 'exit') { echo(raw, bad); return mode === 'play' ? gameOver() : menu(); }
-    if (c0 === 'help') { msgs.push(`# Skriv kommandot som blocket beskriver. ${S.ps ? '; mellan kommandon' : '&& eller flera argument'} rensar flera block.\n# hint ger kommandots namn för blocket närmast botten (${S.duel ? 'kostar inget mot Claude' : 'halva poängen'}).\n# man visar hjälpkortet för blocket närmast botten (0 poäng för det blocket). ↑ hämtar förra kommandot, Esc pausar, exit avslutar, ${S.ps ? 'cls' : 'clear'} tömmer brunnen om du har en laddning.`); continue; }
+    if (c0 === 'help') { msgs.push(`# Skriv kommandot som blocket beskriver. ${S.ps ? '; mellan kommandon' : '&& eller flera argument'} rensar flera block.\n# hint ger kommandots namn för blocket närmast botten (${S.duel ? 'kostar inget mot Claude' : 'halva poängen'}).\n# man visar hjälpkortet för blocket närmast botten (0 poäng för det blocket). ↑ hämtar förra kommandot, Esc pausar, exit avslutar${S.duel ? '' : `, ${S.ps ? 'cls' : 'clear'} tömmer brunnen om du har en laddning`}.`); continue; }
     for (const u of units(seg, S.ps)) { const e0 = errs; try { // finally: $? säger om kommandot gick bra, för nästa echo $?
       const key = canon(u, S.ps), b = target(key), killing = kills(key, S.ps);
+      if (!b && tooLate(key)) { msgs.push('# Claude hann före med det blocket. Det räknas inte som fel, och raden kördes inte en gång till.'); continue; }
       if (killing && S.env['?killed'] && !b) { errs++; msgs.push(killing); continue; } // node 4821 är redan borta i den här rundan
       // --help är aldrig fel: program visar sin hjälp i båda skalen. PowerShells cmdlets har ingen --help, där pekar vi på Get-Help.
       const c0l = u[0].toLowerCase(), prog = KNOWN.has(c0l) && (!S.ps || (!Object.hasOwn(PSALIAS, c0l) && !c0l.includes('-')));
@@ -4226,7 +4235,10 @@ function applyShell() {
   stats();
 }
 function setShell(k) {
-  prefs.shell = k;
+  if (k !== prefs.shell) { // slagen nivå är per skal, så Claudes nivå följer med
+    prefs.shell = k;
+    if (prefs.kind === 'duel') prefs.level = nextFoe(); else otherLevel = undefined;
+  }
   save(SHELL, k);
   applyShell();
   if (mode === 'menu') menu();
@@ -4280,9 +4292,11 @@ function setLevel(d) {
 }
 const KINDS = [['game', 'spel', 'block faller, skriv kommandot'], ['quiz', 'quiz', 'flerval och para ihop, i lugn takt'], ['duel', 'mot Claude', 'först till 10 block, samma brunn']];
 /** @type {number | undefined} */
-let otherLevel; // Claudes nivå och startnivån är två val: den som inte visas väntar här
+let otherLevel;
+const nextFoe = () => Math.min(10, beaten()[isPS() ? 'ps' : 'bash'] + 1);
+// Claudes nivå och startnivån är två val: den som inte visas väntar här
 function setKind(k) {
-  if ((k === 'duel') !== (prefs.kind === 'duel')) [prefs.level, otherLevel] = [otherLevel ?? Math.min(10, beaten()[isPS() ? 'ps' : 'bash'] + 1), prefs.level]; // första gången: nivån efter den du slagit
+  if ((k === 'duel') !== (prefs.kind === 'duel')) [prefs.level, otherLevel] = [otherLevel ?? nextFoe(), prefs.level]; // första gången: nivån efter den du slagit
   prefs.kind = k;
   if (k === 'duel' && prefs.pack === 'sql') prefs.pack = 'fs'; // SQL har egen prompt och egen berättelse
   menu();
@@ -4342,6 +4356,7 @@ function tip(b) {
 function help(b) {
   if (mode !== 'play') return;
   b.helped = true;
+  if (b.foe === 'fel') foeWrong(b);
   pause(true);
   bubble.hidden = true; // hjälpkortet ligger där bubblan är
   const step = b.steps[b.step];
@@ -5619,10 +5634,10 @@ function sqlOk(/** @type {any} */ b) {
 function claudeOops(/** @type {any} */ b) {
   const who = /namn = '(.+?)'/.exec(b.steps.at(-1)[0].raw)?.[1] ?? 'kunden', D = S.sql.db;
   S.oops = (S.oops || 0) + 1;
-  out(`⏺ Claude lånar din terminal för att flytta ${who} till Kiruna.`, 'agent');
+  out(`● Claude lånar din terminal för att flytta ${who} till Kiruna.`, 'agent');
   for (const l of OOPS[b.task[2]]) { echo(l, new Set()); sqlRun(D, l); }
   sqlSave();
-  out(`⏺ Klart! ${who} bor i Kiruna nu.`, 'agent');
+  out(`● Klart! ${who} bor i Kiruna nu.`, 'agent');
   petFeel('scared', 4000);
   petSay(`Claude glömde WHERE! Alla ${D.t.kunder.rows.length} kunder flyttade, och sqlite3 sa ingenting. Titta i tabellen, sen ordnar vi det.`, 'varning', 12000);
 }
@@ -5874,9 +5889,9 @@ function agentSay(raw) {
   if (A.ask) {
     const b = A.ask;
     A.ask = null;
-    if (!/^(y|yes|j|ja)$/i.test(t)) return out('⏺ Okej, jag gör ingenting. Det kan jag.', 'agent');
+    if (!/^(y|yes|j|ja)$/i.test(t)) return out('● Okej, jag gör ingenting. Det kan jag.', 'agent');
     if (S.blocks.includes(b) && !b.landed) { remove(b); S.cleared++; sfx('clear'); }
-    out('⏺ Klart, ett block borta.', 'agent');
+    out('● Klart, ett block borta.', 'agent');
     out(`Du har nått din användningsgräns. Den återställs kl 03.00.`, 'err');
     out('# Agenter kostar. Resten får du skriva själv.', 'cmt');
     return leaveAgent();
@@ -5891,7 +5906,7 @@ function agentSay(raw) {
     if (S?.agent !== A) return;
     clearInterval(A.timer); A.busy = false;
     line.className = 'line agent';
-    line.textContent = '⏺ ' + agentReply();
+    line.textContent = '● ' + agentReply();
   }, 2000 + Math.random() * 3000)});
 }
 
@@ -6004,7 +6019,7 @@ const DO = {
   search: icon => {
     if (['boss', 'quiz', 'quizover'].includes(mode)) return;
     if (sideView === 'search' && !icon) return $('#q')?.focus();
-    if (S && (mode === 'play' || mode === 'pause')) { S.blocks.forEach(b => { b.helped = true; }); pause(true); }
+    if (S && (mode === 'play' || mode === 'pause')) { S.blocks.forEach(b => { b.helped = true; if (b.foe === 'fel') foeWrong(b); }); pause(true); }
     openSide('search', icon);
     const q = $('#q');
     if (!q) return;

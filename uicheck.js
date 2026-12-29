@@ -132,7 +132,7 @@ const CHECKS = [
     await p.evaluate(() => { prefs.pack = 'git'; }); await cmd('duel'); await put(); await cmd('git status'); assert.match(await p.innerText('#duel'), /du 1/); assert.strictEqual(await p.evaluate(() => S.score), 0);
     await put(); await p.keyboard.type('git comm'); await p.keyboard.press('ArrowLeft'); assert.ok(await until('S.duel.shown.length > 5'));
     await p.evaluate(() => { S.duel.bad = false; S.duel.wrong = null; S.duel.text = 'git status'; }); assert.ok(await until('S.duel.claude === 1'));
-    assert.deepStrictEqual(await p.evaluate(() => [cmd.value, cmd.selectionStart, document.activeElement.id, hist.at(-1)]), ['git comm', 7, 'cmd', 'git status']); assert.match(await p.innerText('#log'), /⏺ Claude hann före: git status/); assert.match(await p.innerText('#duel'), /Claude 1/);
+    assert.deepStrictEqual(await p.evaluate(() => [cmd.value, cmd.selectionStart, document.activeElement.id, hist.at(-1)]), ['git comm', 7, 'cmd', 'git status']); assert.match(await p.innerText('#log'), /● Claude hann före: git status/); assert.match(await p.innerText('#duel'), /Claude 1/);
     await put(); await until('S.duel.shown.length > 5');
     const box = await p.evaluate(() => { const r = s => $(s).getBoundingClientRect(), b = S.blocks[0].el; return [r('#duel').bottom <= r('#well').top + 1, b.scrollWidth <= b.clientWidth + 1, r('#duel').right <= innerWidth, $('#duel').scrollWidth <= $('#duel').clientWidth + 1]; }); assert.deepStrictEqual(box, [true, true, true, true]);
     await p.keyboard.press('Escape'); const at = () => p.evaluate(() => [mode, S.duel.typed, S.duel.wait]), before = await at(); assert.strictEqual(before[0], 'pause'); await p.waitForTimeout(5000); assert.deepStrictEqual(await at(), before, 'paus stoppar Claude');
@@ -153,6 +153,17 @@ const CHECKS = [
     await p.reload(); assert.match(await p.innerText('[data-kind=duel]'), /slagen: nivå 1/); await p.click('[data-kind=duel]'); assert.strictEqual(await p.innerText('#lv'), '2'); await p.click('[data-kind=game]'); assert.strictEqual(await p.innerText('#lv'), '1', 'startnivån är ett eget val');
     assert.strictEqual(JSON.parse(await p.evaluate(() => localStorage.getItem('term-duel')))[sh], 1);
     await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; }); await cmd('duel'); await p.evaluate(() => { S.duel.you = 10; duelScore([]); }); assert.match(await p.innerText('#screen'), /kunde inte sparas/);
+  }],
+  ['mot Claude: raden om 2 poäng stämmer med poängen, och nivån följer skalet', async (p, {cmd, sh}) => {
+    const wrong = () => p.evaluate(() => { S.spawnIn = 1e9; if (!S.blocks[0] || S.blocks[0].foe) { S.blocks.slice().forEach(remove); release({...fill(TASKS.find(t => t[2] === 'Se vilka filer som ändrats sedan senaste commit'), a => a[0], S.ps), then: []}, 0); } Object.assign(S.duel, {b: null, n: 1, missed: false}); });
+    const go = () => p.evaluate(() => { for (let i = 0; i < 3000 && !S.blocks[0].foe; i++) { S.blocks[0].y = 5; claudeTick(.02); } return [S.blocks[0].el.querySelector('.foe').textContent, duelPoints(S.blocks[0])]; }), line = () => p.evaluate(() => [S.blocks[0].el.querySelector('.foe').textContent, duelPoints(S.blocks[0])]);
+    await p.evaluate(() => { prefs.pack = 'git'; }); await cmd('duel'); await wrong(); assert.deepStrictEqual(await go(), ['Claude hade fel · 2 poäng', 2]);
+    await cmd('man'); await p.keyboard.press('Escape'); assert.deepStrictEqual(await line(), ['Claude hade fel', 0], 'hjälpkortet efteråt');
+    await wrong(); await go(); await p.click('.cmdcenter'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); assert.deepStrictEqual(await line(), ['Claude hade fel', 0], 'sökning');
+    await wrong(); await p.evaluate(() => { S.blocks[0].helped = true; }); assert.deepStrictEqual(await go(), ['Claude hade fel', 0], 'hjälpkortet före'); assert.doesNotMatch((await p.innerText('#log')).split('Klart!').at(-1), /värt 2/);
+    const other = sh === 'ps' ? 'bash' : 'ps'; await p.evaluate(([a, b]) => { gameOver(); menu(); localStorage.setItem('term-duel', JSON.stringify({[a]: 5, [b]: 0})); setKind('game'); }, [sh, other]); await p.reload();
+    await p.click('[data-kind=duel]'); assert.strictEqual(await p.innerText('#lv'), '6'); await p.click(`[data-shell=${other}]`); assert.strictEqual(await p.innerText('#lv'), '1', 'inget slaget i det andra skalet');
+    await p.click('[data-kind=game]'); await p.click(`[data-shell=${sh}]`); assert.strictEqual(await p.innerText('#lv'), '1'); await p.click('[data-kind=duel]'); assert.strictEqual(await p.innerText('#lv'), '6');
   }],
   ['quizets bästa resultat sparas bara när det är bättre', async (p, {sh}) => {
     const play = n => p.evaluate(n => { prefs.pack = 'git'; quiz(); Q.right = n; Q.i = Q.qs.length; quizEnd(); return JSON.parse(localStorage.getItem('term-quiz') ?? '{}'); }, n);

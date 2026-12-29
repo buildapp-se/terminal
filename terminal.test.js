@@ -936,6 +936,15 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
     const b5 = block(mkdir); until(() => b5.foe); assert.strictEqual(b5.foe, 'kvar', 'backup finns redan'); assert.ok(D.blocks.includes(b5)); assert.strictEqual(D.duel.claude, 1); D.blocks = [];
     // i vim fortsätter han, och du sitter kvar i vim efteråt
     if (!ps) { D.vim = {tries: 0}; block(status); until(() => D.duel.claude === 2); assert.deepStrictEqual(D.vim, {tries: 0}); D.vim = null; }
+    // i sqlite3 likaså: hans rad hamnar inte i din halvskrivna sats, och du är kvar i databasen
+    { const had = D.duel.claude; D.sql = null; w.run('sqlite3 min.db'); w.run('SELECT'); const mine = D.sql; assert.strictEqual(mine.buf, 'SELECT'); block(status); until(() => D.duel.claude === had + 1); assert.strictEqual(D.sql, mine); assert.strictEqual(mine.buf, 'SELECT'); D.sql = null; }
+    // Claude hann precis före: samma svar strax efter är inget fel och körs inte en gång till, men bara en gång
+    { D.cwd = ['projekt']; const up = block('Gå upp en nivå, till mappen ovanför'); for (let i = 0; i < 1000; i++) w.claudeTick(.05); assert.ok(D.blocks.includes(up) && !up.foe, 'han byter inte mapp medan git-block faller'); D.blocks = [];
+      D.pack = 'fs'; D.duel.recent = []; D.errors = 0; block('Gå upp en nivå, till mappen ovanför'); const had = D.duel.claude; until(() => D.duel.claude === had + 1); assert.deepStrictEqual(D.cwd, []);
+      w.run('cd projekt'); D.errors = 0; w.run('cd ..'); assert.deepStrictEqual([D.cwd, D.errors], [['projekt'], 0]); w.run('cd ..'); assert.deepStrictEqual(D.cwd, []); D.cwd = ['projekt']; D.pack = 'git';
+      block(status); until(() => D.duel.claude === had + 2); D.errors = 0; w.run('git status'); assert.strictEqual(D.errors, 0); w.run('git status'); assert.strictEqual(D.errors, 1, 'andra gången är det ett vanligt fel');
+      block(status); until(() => D.duel.claude === had + 3); D.time += 60; D.errors = 0; w.run('git status'); assert.strictEqual(D.errors, 1, 'en minut senare också');
+      block(status); until(() => D.duel.claude === had + 4); block('Lista alla grenar, även de på GitHub'); until(() => D.duel.claude === had + 5); D.errors = 0; w.run('git status'); assert.strictEqual(D.errors, 0, 'han hann ta ett block till medan du skrev'); D.blocks = []; }
     // flera steg: den som löser det sista steget får poängen
     D = w.duel(ps, 'git'); D.blocks = []; const chain = {...fill(TASKS.find(t => t[2] === 'Spara allt med meddelandet "{msg}" och skicka till GitHub'), a => a[0], ps), el: dom, step: 0, landed: false, y: 5, h: 0}; D.fs.projekt['ny.txt'] = 'x'; D.blocks.push(chain);
     until(() => D.duel.claude === 1); assert.strictEqual(chain.step, chain.steps.length);
