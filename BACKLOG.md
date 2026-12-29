@@ -310,3 +310,10 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [ ] `[P3]` `needs-triage` Säg att Claudes fel är värt 2 poäng redan i duellens öppningsrad. I dag står det på blocket och i menyn under kanten.
 - [ ] `[P3]` `needs-triage` Bossfrågan vid första nivåhöjningen kommer ur AI-quizet och handlar inte om kommandona nybörjaren just lärt sig. En fråga ur rundans paket vore närmare, men Patrik gillar AI-frågorna, så det kräver hans ja.
 - Spöklinjen mot din egen bästa runda föreslogs igen och står redan under Mot Claude.
+
+### Prov av nya kommandon 2026-12-29 (spelat av någon annan än byggaren)
+
+- [x] `[P2]` Den som gjorde tre fel utan att ha löst något block än fick aldrig Bits "Kört fast?": `S.stuck` saknade startvärde (så sedan 2026-10-17, men det är nybörjaren som behöver rådet). Står bara början av kommandot på blocket säger rådet nu det, i stället för att lova ett namn som redan syns och halva poängen för ett klick som ger 0.
+- [x] `[P2]` Öppnade man inställningarna eller ett blad (Help, About) före första svaret hamnade man i menyn med visningen av, och Ny runda i menyraden (och Run i sidofältet) startade en runda utan svar på blocken. Nu kommer frågan tillbaka, och rundan startar med visningen på. I menyn sa samma Run-knapp "Rundan kör redan" fast ingen gjorde det, nu startar den rundan.
+- [x] `[P3]` Inställningar öppnade från ett blad mitt i en runda (PROBLEMS, sedan kugghjulet) kastade rundan när man stängde dem. `M` med Caps Lock gjorde ingenting på första frågan.
+- Tester: två nya kontroller i `uicheck.js`, röda mot den publicerade versionen, i båda skalen och bredderna. Höll: alla visade svar som går att dra från start (160 i bash, 155 i PowerShell) löser sitt block utan fel när de skrivs av, Claudes glömda WHERE i SQL-paketet, fem simulerade rundor i rad per skal, gammal sparad data utan den nya nyckeln (Bit, topplista och quiz kvar, inga svar oombett), omladdning mitt i frågan och i rundan, tangentbord på knapparna, inga anrop utanför sidan, axe 0 fel i sex lägen. Chromium och WebKit, 393 och 1 280 px.

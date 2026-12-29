@@ -3092,7 +3092,7 @@ function fresh() {
   well.querySelectorAll('.blk').forEach(e => e.remove());
   duelRow.hidden = true;
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
-    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), learned: new Set(), lanes: laneCount(), H: well.clientHeight};
+    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), learned: new Set(), stuck: 0, lanes: laneCount(), H: well.clientHeight};
   S.commits = [...(S.origin.get('main') ?? [])]; S.refs.set('main', S.commits);
   if (prefs.pack === 'sql') addDb(S.fs);
   log.replaceChildren();
@@ -4181,7 +4181,7 @@ function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /*
   if (errs) fail(errs); // varje fel räknas, så att ett makro med ; inte lönar sig
   if (errs && !progressed) {
     petFeel('sad', 1200);
-    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; petSay(S.blocks.some(b => !b.landed && !b.stage) ? 'Kört fast? Skriv precis det som står efter "skriv:" på blocket, och tryck Enter.' : 'Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn' + (S.duel ? '. Det kostar inget mot Claude.' : ' och kan ändå få halva poängen.') + ' Klicka igen för hela svaret.', 'tips', 10000); }
+    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; const up = S.blocks.filter(b => !b.landed); petSay(up.some(b => !b.stage) ? 'Kört fast? Skriv precis det som står efter "skriv:" på blocket, och tryck Enter.' : up.length && up.every(b => b.stage < 2) ? 'Kört fast? Början av kommandot står på blocket. Klicka på det för hela svaret, då ger blocket 0 poäng.' : 'Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn' + (S.duel ? '. Det kostar inget mot Claude.' : ' och kan ändå få halva poängen.') + ' Klicka igen för hela svaret.', 'tips', 10000); }
   }
   stats();
   if (S.duel) duelScore(hits);
@@ -4284,7 +4284,7 @@ function setShell(k) {
     prefs.shell = k;
     if (prefs.kind === 'duel') prefs.level = nextFoe(); else otherLevel = undefined;
   }
-  if (mode !== 'shell') save(SHELL, k); // första besöket sparas av begin(): annars vore en omladdning mitt i frågan ett återbesök
+  if (!asking) save(SHELL, k); // första besöket sparas av begin(): annars vore en omladdning mitt i frågan ett återbesök
   applyShell();
   if (mode === 'menu') menu();
   else screen.querySelectorAll('[data-shell]').forEach(b => b.setAttribute('aria-pressed', b.dataset.shell === k));
@@ -4292,19 +4292,23 @@ function setShell(k) {
 const otherShell = () => (prefs.shell === 'ps' ? 'bash' : 'ps');
 
 // Första besöket: en fråga innan menyn. Förvalet gissas från datorn.
+let asking = false; // första frågan är inte besvarad: inställningar och blad går tillbaka hit, inte till menyn
 function askShell() {
+  asking = true;
   mode = 'shell';
-  prefs.shell = /win/i.test(navigator.userAgentData?.platform || navigator.platform) ? 'ps' : 'bash';
+  const guess = /win/i.test(navigator.userAgentData?.platform || navigator.platform) ? 'ps' : 'bash';
+  prefs.shell ??= guess;
   screen.innerHTML = `<pre class="logo" aria-label="./terminal">${BANNER}</pre>
     <h2># vilket skal kör du?</h2>
     <div class="opts">${shellOpts()}</div>
-    <p class="dim"># förvalt: ${prefs.shell === 'ps' ? 'PowerShell, för att du sitter på Windows' : 'bash'}. ↑ ↓ byter, och det går att ändra sen i menyn.</p>
+    <p class="dim"># förvalt: ${guess === 'ps' ? 'PowerShell, för att du sitter på Windows' : 'bash'}. ↑ ↓ byter, och det går att ändra sen i menyn.</p>
     <p style="margin-top:.8em">Är du ny? Då står det på blocken vad du ska skriva, första gången du möter varje kommando.</p>
     <div class="actions"><button data-act="fresher"><kbd>Enter</kbd> ny i terminalen: börja här</button><button data-act="knower"><kbd>m</kbd> jag kan redan lite: till menyn</button></div>`;
   screen.hidden = false;
 }
 // Svaret på första frågan: rakt in i en runda där nya kommandon står på blocken, eller till menyn som vanligt
 function begin(/** @type {boolean} */ on) {
+  asking = false;
   save(SHELL, prefs.shell);
   known.on = on;
   knownSave();
@@ -4317,7 +4321,7 @@ function settings() {
   if (['boss', 'quiz', 'quizover'].includes(mode)) return;
   if (mode === 'settings') return closeSettings();
   if (mode === 'play') pause(true);
-  backTo = mode === 'pause' ? 'pause' : 'menu';
+  if (mode !== 'sheet') backTo = mode === 'pause' ? 'pause' : 'menu'; // från ett blad mitt i rundan: rundan ligger kvar under
   mode = 'settings';
   const locked = backTo === 'pause';
   screen.innerHTML = `<p class="cmt"># inställningar</p>
@@ -4336,7 +4340,7 @@ function settings() {
 }
 function closeSettings() {
   lit('terminal');
-  if (backTo === 'pause') { mode = 'play'; pause(true); } else menu();
+  if (backTo === 'pause') { mode = 'play'; pause(true); } else asking ? askShell() : menu();
 }
 
 function setLevel(d) {
@@ -5388,7 +5392,7 @@ const VIEWS = {
       ${log.map((c, i) => `<div class="row" style="padding-left:20px"><span class="gdot" aria-hidden="true">&#9679;</span><span>${esc(c.msg)}</span><span class="d">${c.id}${i ? '' : ' · ' + esc(S.branch)}</span></div>`).join('')}
       ${log.length ? '<p class="note">Det här är git log --oneline. Senaste överst.</p>' : '<p class="note">Inga commits än. Committa i terminalen, eller skriv ett meddelande här ovanför och tryck Enter.</p>'}`];
   },
-  run: () => ['Run and Debug', `<button type="button" class="btn" data-side="run">&#9654; ${S ? 'Rundan kör redan' : 'Starta rundan'}</button>
+  run: () => ['Run and Debug', `<button type="button" class="btn" data-side="run">&#9654; ${inRound() ? 'Rundan kör redan' : 'Starta rundan'}</button>
     <p class="note">F5 startar felsökning i VS Code. I en webbläsare laddar F5 om sidan, och då är rundan borta.</p>`],
   ext: () => ['Extensions', `<input class="q" placeholder="Sök tillägg i Marketplace" disabled aria-label="Sök tillägg">
     <div class="sec open"><span class="tw">${CHEV}</span>Installerade<span class="badge" data-n="47">47</span></div>
@@ -5495,7 +5499,7 @@ side.addEventListener('click', e => {
   const r = e.target.closest('[data-path]'), a = e.target.closest('[data-side]')?.dataset.side;
   if (a === 'close') return closeSide();
   if (a === 'commit') return sideCommit();
-  if (a === 'run') return S ? say('# Rundan kör redan.') : start();
+  if (a === 'run') return DO.start();
   if (!r) return;
   const pth = r.dataset.path, n = node(pth);
   if (typeof n === 'object') { openDirs.has(pth) ? openDirs.delete(pth) : openDirs.add(pth); return openSide('explorer'); }
@@ -6070,7 +6074,7 @@ Svårt att hitta ~, | eller $ på tangentbordet? Help, Svåra tecken. ~ är AltG
 // S finns även i menyn (fri lek) och efter rundan, så det är läget som säger om en runda pågår
 const inRound = () => ['play', 'pause', 'boss'].includes(mode);
 const DO = {
-  start: () => (inRound() ? say('# Rundan kör redan. Buggarna också.') : start()),
+  start: () => (inRound() ? say('# Rundan kör redan. Buggarna också.') : asking ? begin(true) : start()),
   quit: () => (inRound() ? gameOver() : mode === 'quiz' ? menu() : say('# Ingen runda att avsluta. I en riktig terminal skriver du exit.')),
   save: () => say('# Sparat. Skämt: terminalen har inget att spara. Topplistan sparas av sig själv.'),
   explorer: icon => openSide('explorer', icon),
@@ -6244,7 +6248,7 @@ cmd.addEventListener('keydown', e => {
   if (e.ctrlKey && k === ',' && mode !== 'shell' && mode !== 'over') { e.preventDefault(); return settings(); }
   if (mode === 'shell') {
     if (k === 'Enter') begin(true);
-    else if (k === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey) begin(false);
+    else if (/^m$/i.test(k) && !e.ctrlKey && !e.metaKey && !e.altKey) begin(false);
     else if (['ArrowUp', 'ArrowDown', '1', '2'].includes(k)) setShell(k === '1' ? 'ps' : k === '2' ? 'bash' : otherShell());
     else if (!typing(e)) return;
     return e.preventDefault();

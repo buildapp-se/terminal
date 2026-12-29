@@ -208,3 +208,9 @@ Omfång: `9bae943` provad av någon annan än byggaren. Hela diffen läst: inget
 reviewedAt: 2026-12-29
 
 Omfång: första gången du möter ett kommando står det på blocket, andra gången bara namnet, sedan inget, plus räknaren "Du kan 4 av 32". Regler i CONTEXT ("Nya kommandon"), verifiering och kvar i BACKLOG. Ny lagringsnyckel `term-known`, integritetstexten 1.6. Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska6-terminal\` (`novice.cjs` spelar en runda genom att skriva av blocken, `axe.cjs`, `shots.cjs`). Inte provat: riktig telefon, skärmläsare.
+
+## Session: prov av nya kommandon på blocket, 2026-12-29 (gren `forska6-prov/2026-12-29`, worktree `C:\dev\_wt\terminal-1229ir`), klar
+
+reviewedAt: 2026-12-29
+
+Omfång: `67afb8e` och `6b63908` provade av någon annan än byggaren. Hela diffen läst: inget nytt beroende, inget externt anrop, ingen ändrad CI. Fynden och rättningarna står i BACKLOG ("Prov av nya kommandon 2026-12-29"). Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `uicheck.js` (27 kontroller, de sju om nya kommandon även i WebKit), `stallcheck.js` (fs, all). Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska6-prov-terminal\`. Inte provat: riktig telefon, skärmläsare.

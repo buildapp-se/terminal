@@ -217,6 +217,19 @@ const CHECKS = [
       const g = fill(TASKS.find(t => t[2] === 'Se vilka filer som ändrats sedan senaste commit'), a => a[0], S.ps); for (let i = 0; i < 2; i++) { release({...g, then: []}, 0); S.blocks[0].y = 5; run('git status'); } bad.push(knownMap()[taskKey(g.task)]); return bad; });
     assert.deepStrictEqual(r, [2], 'minnet räcker under besöket');
   }],
+  ['nya kommandon: inställningar, blad och menyraden före första svaret tappar inte bort frågan', async (p, {sh}) => {
+    const other = sh === 'ps' ? 'bash' : 'ps', st = () => p.evaluate(() => [mode, prefs.shell, localStorage.getItem('term-shell')]);
+    await first(p); await p.evaluate(() => DO.settings()); await p.click(`[data-shell=${other}]`); await p.click(`[data-shell=${sh}]`); await p.keyboard.press('Escape'); assert.deepStrictEqual(await st(), ['shell', sh, null], 'inställningar');
+    await p.evaluate(() => DO.about()); await p.keyboard.press('Escape'); assert.deepStrictEqual(await st(), ['shell', sh, null], 'blad');
+    await p.evaluate(() => DO.start()); assert.deepStrictEqual(await p.evaluate(() => [mode, known.on]), ['play', true], 'Ny runda i menyraden'); assert.ok((await st())[2]);
+    await p.evaluate(() => sessionStorage.removeItem('ny')); await p.reload(); await p.evaluate(() => { openSide('run'); /** @type {HTMLElement} */ (side.querySelector('[data-side=run]')).click(); }); assert.deepStrictEqual(await p.evaluate(() => [mode, known.on]), ['play', true], 'Run i sidofältet');
+    await p.evaluate(() => { DO.about(); DO.settings(); }); await p.keyboard.press('Escape'); assert.strictEqual(await p.evaluate(() => mode), 'pause', 'inställningar från ett blad mitt i rundan tar inte bort rundan');
+    await p.evaluate(() => { sessionStorage.removeItem('ny'); }); await p.reload(); await p.keyboard.press('Shift+M'); assert.deepStrictEqual(await p.evaluate(() => [mode, known.on]), ['menu', false], 'Caps Lock');
+  }],
+  ['nya kommandon: tre fel i rad ger rätt råd, även den som inte löst något än', async (p, {cmd}) => {
+    const tip = async (/** @type {number} */ stage) => { await p.evaluate(stage => { known.on = true; prefs.pack = 'fs'; start(); S.spawnIn = 1e9; const t = TASKS.find(t => t[2] === 'Skapa mappen {d}'); knownMap()[taskKey(t)] = stage; release({...fill(t, () => 'demo', S.ps), then: []}, 0); S.blocks[0].y = 5; window.said = ''; const say = petSay; petSay = (t, ...a) => { said = t; say(t, ...a); }; }, stage); for (const x of ['a1', 'a2', 'a3']) await cmd(x); return p.evaluate(() => said); };
+    assert.match(await tip(0), /står efter "skriv:"/); assert.match(await tip(1), /Början av kommandot står på blocket/); assert.match(await tip(2), /skriv hint/);
+  }],
   ['quizets bästa resultat sparas bara när det är bättre', async (p, {sh}) => {
     const play = n => p.evaluate(n => { prefs.pack = 'git'; quiz(); Q.right = n; Q.i = Q.qs.length; quizEnd(); return JSON.parse(localStorage.getItem('term-quiz') ?? '{}'); }, n);
     const key = `git-${sh}`; assert.deepStrictEqual(await play(0), {}); assert.strictEqual((await play(5))[key].r, 5); assert.strictEqual((await play(3))[key].r, 5); assert.strictEqual((await play(9))[key].r, 9);
