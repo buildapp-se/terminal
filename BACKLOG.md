@@ -279,3 +279,13 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [x] `[P3]` Texterna skilde sig från programmet: NULL visades tomt, `Runtime error: ... (19)` heter `Error near line 3: ...`, felet i en sats på flera rader visade bara en rad, `.tables`, `.backup` och `.restore` utan filnamn.
 - 228 834 slumpade satser mot riktiga SQLite: 159 skilde sig. `IS TRUE` är rättat efter det, resten är decimaltal som görs om till text inuti konstruerade uttryck (`1.0` blir `1`), inte rättat.
 - [ ] `[P3]` `.restore` på en fil som inte finns tömmer databasen i riktiga sqlite3. Spelet säger att filen saknas och gör inget. `.restore` direkt efter BEGIN, utan ändring emellan, går i riktiga sqlite3 men inte i spelet.
+
+
+## Mot Claude 2026-12-29 (idé ur en jämförelse med typing-game-cli, Typon med flera, ingen kod eller text därifrån)
+
+- [x] `[P2]` Nytt läge: du och Claude tävlar om samma block, först till 10, tio nivåer (regler och tempo i CONTEXT). Verifierat: `terminal.test.js` (felsvaren för varje uppgift i alla paket utom SQL och båda skalen, poängen, världen), `uicheck.js` (19 kontroller, 393 och 1 280 px, båda skalen), `stallcheck.js` (även dueller, inga stopp och den som inget gör förlorar), axe på menyn, skrivandet, felet, vinst och förlust (kvar: på 393 px kapar den fasta knappraden paketraden under sig tills man rullar, target-size; kontrastfynden gäller bara rutor mitt i sin 300 ms toning), och hela dueller med riktiga tangenttryck i cirka 4 tecken per sekund: nivå 1 10-0 och 10-0, nivå 3 10-0 och 10-0, nivå 6 10-4 (bash, Filer) och 3-10 (PowerShell, Git).
+- [ ] Patriks smak: är Claudes tempo på nivå 1 och 3 roligt, eller för lätt? Ändras på en rad, `claudePace`.
+- [ ] `[P3]` `needs-triage` Tävla mot din egen bästa runda: en spöklinje visar om du ligger före eller efter rekordet. Billigt, men den som spelar första gången ser det aldrig.
+- [ ] `[P3]` `needs-triage` Två spelare vid samma tangentbord som turas om i samma brunn. Kräver ingen server, men två personer vid en dator, och passar dåligt på telefon.
+- [ ] `[P3]` `needs-triage` Startmenyn får inte plats i 1 280 x 800: läge, paket och nivå ligger under kanten vid första besöket. Mot Claude nås därför även från den fasta knappraden.
+- [ ] `[P3]` Sett, inte ändrat i vanligt spel: ett block som når ett långsammare block i luften (samlad kedja, eller en ledtråd som gör det undre högre) räknas som landat. I läget mot Claude väntar det ovanför (`air` i `tick`).

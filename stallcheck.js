@@ -35,6 +35,23 @@ const SQL = ['sqlite3 butik.db', '.quit', '.tables', 'DROP TABLE kunder;', 'DELE
     }, {pack, cmds: pack === 'sql' ? SQL : CMDS[sh], seed});
     if (r.stall) { stalls.push(`${sh} ${pack}: ${JSON.stringify(r)}`); }
   }
+  // Mot Claude: blocken ska fortsätta komma, och den som inget gör ska förlora, inte fastna
+  for (const sh of (process.argv[4]||'bash,ps').split(',')) for (const pack of (process.argv[3]||'fs,git,vett,cc,stop,moln,all').split(',').filter(x => x !== 'sql')) for (let seed = 0; seed < +(process.argv[5]||12); seed++) {
+    await p.goto(url + '?nc=' + Date.now());
+    await p.evaluate(s => localStorage.setItem('term-shell', JSON.stringify(s)), sh); await p.reload();
+    const r = await p.evaluate(({pack, cmds, seed}) => {
+      prefs.pack = pack; prefs.kind = 'duel'; prefs.level = 1 + seed % 10; start();
+      let quiet = 0, t = 0;
+      for (; t < 9000 && mode === 'play'; t++) {
+        if (seed % 2 && t % 40 === 0) run(cmds[Math.floor(Math.random() * cmds.length)]);
+        if (mode === 'play') tick(.1);
+        quiet = S.blocks.some(x => !x.landed) ? 0 : quiet + .1;
+        if (quiet > 40) return {stall: 'inga block', level: S.level, cwd: S.cwd.join('/')};
+      }
+      return {stall: mode === 'over' ? null : 'ingen förlust på 15 minuter', level: S.level, you: S.duel.you, claude: S.duel.claude};
+    }, {pack, cmds: CMDS[sh], seed});
+    if (r.stall) stalls.push(`mot Claude ${sh} ${pack}: ${JSON.stringify(r)}`);
+  }
   await b.close();
   console.log(stalls.length ? `FAIL ${stalls.length} stopp:\n` + stalls.join('\n') : 'PASS inga stopp');
   if (errs.length) console.log('fel: ' + [...new Set(errs)].join('; '));

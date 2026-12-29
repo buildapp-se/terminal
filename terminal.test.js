@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt};')();
+const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO} =
+  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -881,7 +881,7 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   const dom = new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'then' ? undefined : dom), set: () => true, apply: () => dom, construct: () => dom});
   const boot = new Function('document', 'window', 'localStorage', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'location', 'navigator', 'getComputedStyle', 'ResizeObserver',
     html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')) + '\n;return {bossQuestion, OUT, sample, gitWorld, gitOk, changes, petTip, points, ps(on, pack = "fs") { prefs.shell = on ? "ps" : "bash"; prefs.pack = pack; fresh(); return S; }, oops: b => claudeOops(b), night: () => nightCopy(),'
-    + 'can: b => (b.pack === "fs" ? doable(b) : b.pack === "sql" ? sqlOk(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }, save(f, v) { edFile = f; editing = {tab: "file", text: ""}; saveEdit(v); }};');
+    + 'can: b => (b.pack === "fs" ? doable(b) : b.pack === "sql" ? sqlOk(b) : gitOk(b)), play(b, raw) { const lines = []; out = (x, c = "") => lines.push([c, x]); mode = "play"; S.blocks = b ? [b] : []; run(raw); mode = "menu"; return lines; }, duel(on, pack, level = 1) { prefs.shell = on ? "ps" : "bash"; prefs.pack = pack; prefs.level = level; prefs.kind = "duel"; start(); prefs.kind = "game"; hist = ["mitt"]; hpos = 0; cmd.value = ""; S.H = 1000; return S; }, claudeTick, run, gameOver, mode: () => mode, hist: () => [hist, hpos], bits: () => pet.bits, level: () => prefs.level, save(f, v) { edFile = f; editing = {tab: "file", text: ""}; saveEdit(v); }};');
   const w = boot(dom, dom, {getItem: () => null, setItem: noop, removeItem: noop}, () => ({matches: false, addEventListener: noop}), noop, noop, noop, noop, {hostname: 'x', search: '', href: ''}, {userAgent: '', clipboard: dom}, () => dom, dom);
   // bossfrågan läser ett annat repos fil: saknad, tom, trasig eller i nytt format ger en fråga ur paketet, aldrig en fryst runda
   { const ask = q => { if (q === undefined) delete globalThis.QUIZZES; else globalThis.QUIZZES = q; w.ps(false); try { return w.bossQuestion(); } finally { delete globalThis.QUIZZES; } };
@@ -892,6 +892,60 @@ assert.strictEqual(fake(WORLD, ['projekt'], key('ls -lh'), false).out[0].replace
   const git = s => w.gitWorld(tokenize(s)), out = (s, ps = false) => w.sample(tokenize(s, ps), ps).join('\n'), no = (s, re) => assert.throws(() => git(s), re, s);
   let S = w.ps(false);
   const wr = (f, v) => { if (v === undefined) delete S.fs.projekt[f]; else S.fs.projekt[f] = v; };
+
+  // ---------- mot Claude ----------
+  // tempot: snabbare för varje nivå, och aldrig mer än 30 % av fallet för ett långt svar
+  for (let l = 1; l < 10; l++) { const a = claudePace(l, 12), b = claudePace(l + 1, 12); assert.ok(b.think < a.think, `nivå ${l}`); assert.ok(b.type < a.type, `nivå ${l}`); }
+  for (let l = 1; l <= 10; l++) assert.ok(claudePace(l, 500).type <= .3 * fallTime(l) + 1e-9 && claudePace(l, 1).type > 0);
+  // sparade nivåer: bara heltal 0 till 10
+  for (const [v, want] of [[null, [0, 0]], [5, [0, 0]], ['x', [0, 0]], [[], [0, 0]], [{ps: 3, bash: 1}, [3, 1]], [{ps: '3', bash: 11}, [0, 0]], [{ps: -1, bash: 2.5}, [0, 0]], [{ps: 10}, [10, 0]], [{ps: NaN, bash: null}, [0, 0]]]) { const b = duelBeaten(v); assert.deepStrictEqual([b.ps, b.bash], want, JSON.stringify(v)); }
+  // Claudes felsvar: finns för varje uppgift och godkänns aldrig av blocket, vilket steg det än gäller
+  for (const ps of [false, true]) for (const pack of Object.keys(PACKS).filter(p => p !== 'sql')) for (const t of TASKS.filter(t => (t[0] === pack || pack === 'all' && t[0] !== 'sql') && (!ps || t[5]))) for (let i = 0; i < (pack === 'all' ? 1 : 6); i++) {
+    const full = fill(t, a => a[Math.floor(Math.random() * a.length)], ps);
+    for (const b of [full, ...chainParts(full)]) for (let step = 0; step < b.steps.length; step++) {
+      const w1 = wrongAnswer({...b, step}, pack, ps);
+      assert.ok(w1, `${pack} ${ps ? 'ps' : 'bash'}: inget felsvar till ${b.text}`);
+      const keys = units(segments(tokenize(w1.cmd, ps))[0], ps).map(u => canon(u, ps));
+      for (const st of b.steps) for (const a of st) assert.ok(!keys.some(k => same(k, a.key)), `${w1.cmd} löser ${b.text}`);
+    }
+  }
+  for (const g of ALSO) for (const text of g) { const t = TASKS.find(t => t[2] === text); assert.ok(t, text); for (let i = 0; i < 40; i++) assert.ok(!g.some(o => o !== text && wrongAnswer(fill(t, a => a[0]), 'all')?.text === fill(TASKS.find(x => x[2] === o), a => a[0]).text), text); }
+  // rundan mot Claude, i båda skalen
+  for (const ps of [false, true]) {
+    const block = (/** @type {string} */ text, more = {}) => { const b = {...fill(TASKS.find(t => t[2] === text), a => a.find(x => x === 'backup') ?? a[0], ps), el: dom, step: 0, landed: false, y: 5, h: 0, ...more}; D.blocks.push(b); return b; };
+    let D = w.duel(ps, 'git'); D.blocks = [];
+    const until = (/** @type {() => any} */ ok) => { for (let i = 0; i < 4000 && !ok(); i++) w.claudeTick(.05); assert.ok(ok()); }, status = 'Se vilka filer som ändrats sedan senaste commit', mkdir = 'Skapa mappen {d}';
+    // hans första svar är rätt: världen ändras, men inget av ditt
+    const b1 = block(mkdir), had = w.bits(); until(() => D.duel.claude === 1);
+    assert.ok('backup' in D.fs.projekt, 'mappen finns i den delade världen');
+    assert.ok(!D.blocks.includes(b1)); assert.deepStrictEqual(w.hist(), [['mitt'], 0]);
+    assert.deepStrictEqual([D.score, D.errors, D.streak, D.typed, D.cleared, w.bits(), D.by, D.duel.you], [0, 0, 0, 0, 0, had, null, 0]);
+    // andra valet är fel: kommandot körs inte, blocket ligger kvar, är värt 2 och Claude rör det inte igen
+    const b2 = block(status), world = JSON.stringify([D.fs, D.cwd, D.branch, D.commits.length]); until(() => b2.foe === 'fel');
+    assert.ok(D.blocks.includes(b2) && b2.step === 0); assert.strictEqual(JSON.stringify([D.fs, D.cwd, D.branch, D.commits.length]), world); assert.strictEqual(D.duel.claude, 1);
+    for (let i = 0; i < 1000; i++) w.claudeTick(.05); assert.strictEqual(D.duel.b, null); assert.ok(D.blocks.includes(b2));
+    w.run('git status'); assert.strictEqual(D.duel.you, 2); assert.strictEqual(D.score, 0); assert.strictEqual(w.bits(), had + 1, 'Bit äter det du löser');
+    // landat block och hjälpkort ger 0, ledtråden kostar inget
+    for (const [more, p] of [[{landed: true}, 0], [{helped: true}, 0], [{hinted: true}, 1], [{landed: true, foe: 'fel'}, 0]]) { const you = D.duel.you; block(status, more); w.run('git status'); assert.strictEqual(D.duel.you - you, p, JSON.stringify(more)); }
+    // du löser blocket medan han skriver: han släpper det
+    const b3 = block(status); w.claudeTick(.05); assert.strictEqual(D.duel.b, b3); w.run('git status'); w.claudeTick(.05); assert.strictEqual(D.duel.b, null);
+    // landar blocket släpper han det, och svaret kommer inte sent
+    const b4 = block(status); w.claudeTick(.05); b4.landed = true; for (let i = 0; i < 1000; i++) w.claudeTick(.05); assert.strictEqual(D.duel.claude, 1); D.blocks = [];
+    // du ändrade världen så att svaret inte går: inget poäng, och han lämnar blocket
+    const rnd1 = Math.random; Math.random = () => .9; // inga fler avsiktliga fel
+    const b5 = block(mkdir); until(() => b5.foe); assert.strictEqual(b5.foe, 'kvar', 'backup finns redan'); assert.ok(D.blocks.includes(b5)); assert.strictEqual(D.duel.claude, 1); D.blocks = [];
+    // i vim fortsätter han, och du sitter kvar i vim efteråt
+    if (!ps) { D.vim = {tries: 0}; block(status); until(() => D.duel.claude === 2); assert.deepStrictEqual(D.vim, {tries: 0}); D.vim = null; }
+    // flera steg: den som löser det sista steget får poängen
+    D = w.duel(ps, 'git'); D.blocks = []; const chain = {...fill(TASKS.find(t => t[2] === 'Spara allt med meddelandet "{msg}" och skicka till GitHub'), a => a[0], ps), el: dom, step: 0, landed: false, y: 5, h: 0}; D.fs.projekt['ny.txt'] = 'x'; D.blocks.push(chain);
+    until(() => D.duel.claude === 1); assert.strictEqual(chain.step, chain.steps.length);
+    // först till 10 avslutar en gång, visningen stannar på 10 och nästa nivå väljs
+    D.duel.you = 9; D.blocks = []; block(status, {foe: 'fel'}); w.run('git status'); assert.strictEqual(D.duel.you, 10); assert.strictEqual(w.mode(), 'over'); assert.strictEqual(w.level(), 2);
+    assert.strictEqual(D.duel.claude, 1);
+    D = w.duel(ps, 'git', 10); D.blocks = []; D.duel.claude = 9; block(mkdir); until(() => D.duel.claude === 10); assert.strictEqual(w.mode(), 'over'); assert.strictEqual(w.level(), 10, 'förlust: samma nivå igen');
+    Math.random = rnd1;
+  }
+  S = w.ps(false);
 
   // changes: rad per skillnad, U ny, M ändrad, D borttagen, .git räknas inte
   assert.deepStrictEqual(w.changes({a: '1', b: '1', d: {x: '1'}, '.git': {}}, {a: '1', b: '2', d: {y: '1'}}), [[['b'], 'M'], [['d', 'x'], 'D'], [['d', 'y'], 'U']]);

@@ -139,6 +139,8 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 
 .blk .prog{color:var(--c);font-size:12px;margin-top:.2em}
 .blk .tip{color:var(--yellow);font-size:13px;margin-top:.25em}.blk.landed .tip{display:none}
+.blk .foe{color:#D97757;font-size:13px;margin-top:.25em}.blk.landed .foe{display:none}
+.blk.done.taken{border-color:#D97757;box-shadow:0 0 18px #D97757} /* Claude hann före: hans färg, inte din gröna */
 .blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}
 .blk.landed{border-color:#4A4A4A;--c:#6E6E6E}
 .blk.landed p{color:var(--dim)}
@@ -152,10 +154,18 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .parts dt{color:var(--yellow);white-space:nowrap}.parts dd{margin:0}
 @media (max-width:600px){.parts{grid-template-columns:minmax(0,1fr)}.parts dt{white-space:normal;overflow-wrap:anywhere}.parts dd{margin-bottom:.4em}} /* smal skärm: kommandot över förklaringen */
 
+/* Ställningen mot Claude: tio rutor var som fylls mot mitten */
+.duel{flex:none;display:flex;align-items:center;gap:1ch;padding:3px 0 5px;border-bottom:1px solid var(--border);white-space:nowrap}
+.duel[hidden]{display:none}
+.duel .cells{flex:1 1 60px;max-width:220px;display:flex;gap:2px;color:var(--green)}
+.duel .cells+.cells{flex-direction:row-reverse;color:#D97757;margin-left:1ch}
+.duel i{flex:1;height:10px;border:1px solid #5A5A5A}.duel i.on{background:currentColor;border-color:currentColor}
 .screen{position:absolute;inset:0;overflow:auto;padding:12px 0 8px;z-index:5;background:var(--bg)}
 .screen[hidden]{display:none}
 .logo{font:clamp(5px,1.5vw,12px)/1.1 var(--mono);color:var(--blue);white-space:pre;margin:4px 0 10px}
 .logo.over{color:var(--red)}
+.verdict{font-size:18px;line-height:1.3;font-weight:700;margin:.5em 0}.verdict.lost{color:#D97757}
+@media (min-width:601px){.took{grid-template-columns:fit-content(44ch) 1fr}.took dt{white-space:normal;overflow-wrap:anywhere}} /* långa PowerShell-svar bryts i stället för att tränga undan förklaringen */
 .screen h2{font:inherit;color:var(--comment);margin-top:1.1em}
 .cols{display:grid;gap:0 6ch}
 .screen{container-type:inline-size}@container (min-width:1000px){.cols{grid-template-columns:auto minmax(0,64ch)}} /* terminalens bredd, inte fönstrets: Bits panel tar 270 px */
@@ -179,7 +189,7 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 @media (max-width:600px){.cols{grid-template-columns:minmax(0,1fr)}.scores td{padding-right:1ch;white-space:normal}.scores td:nth-child(-n+4){white-space:nowrap}} /* topplistan får plats på 390 px */
 .actions{display:flex;flex-wrap:wrap;gap:1ch 3ch;margin-top:1.1em}
 .screen .actions{position:sticky;bottom:-8px;padding:6px 0 8px;background:var(--bg)} /* Enter starta syns även när bladet är längre än terminalen */
-.actions button{color:var(--blue)}
+.actions button{color:var(--blue);min-height:24px}
 .actions button:hover,.lvl button:hover{text-decoration:underline}
 kbd{font:inherit;color:var(--yellow)}
 
@@ -243,7 +253,7 @@ kbd{font:inherit;color:var(--yellow)}
 @media (max-width:700px){ /* klickytor minst 44 px på telefon (Fitts); sökrutan ser ut som förut tack vare genomskinlig kant */
   .titlebar,.ptabs{height:44px}.status{min-height:45px}.side{inset:44px 0 45px}.ptabs>button{line-height:44px}.mob button{width:44px;height:44px}
   .cmdcenter{height:44px;border:9px solid transparent;border-radius:15px;background-clip:padding-box;box-shadow:inset 0 0 0 1px #3C3C3C}
-  .status button{align-self:stretch}.opt{min-height:44px}#cmd{inset:-13px 0}}
+  .status button{align-self:stretch}.opt,.actions button{min-height:44px}.actions{row-gap:0}.screen .actions{padding:0 0 8px}.opt,#lv,.screen>p,.screen>dl{scroll-margin-bottom:88px}#cmd{inset:-13px 0}}
 @media (prefers-reduced-motion:reduce){.pet,.pet *{animation:none!important}.sl{animation:none;left:16px}.blk{transition:none}.line.bad,.blk.miss,.msg.new{animation:none}}
 @media (forced-colors:active){.sash:focus-visible{outline:2px solid}} /* fokus syns annars bara som bakgrund, och den tas bort i forced colors */
 @media (pointer:coarse){#cmd{font-size:16px}} /* iOS Safari zoomar in vid fokus på fält under 16 px; texten i #cmd är genomskinlig (#mirror visar den), så inget syns ändras */
@@ -290,6 +300,7 @@ kbd{font:inherit;color:var(--yellow)}
           <div class="pright" aria-hidden="true"><span id="shname">bash</span><span>+</span><span>&#8943;</span></div>
         </div>
         <div class="term" id="term">
+          <div class="duel" id="duel" role="status" hidden></div>
           <div class="well" id="well"><div class="screen" id="screen"></div></div>
           <div class="log" id="log" role="log" aria-live="polite" aria-label="Utskrift i terminalen" tabindex="0"></div>
           <div class="prompt"><span id="ps1"></span><span class="cmdbox"><span id="mirror"></span><span class="sr" id="found" role="status"></span><input id="cmd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Skriv kommando"></span></div>
@@ -2676,9 +2687,9 @@ function sqlParts(/** @type {string} */ raw) {
 // Felsvaren tas helst från samma kommando (ls -a mot ls -l), aldrig från en uppgift vars svar också godkänns.
 const show = raw => raw.replace(ANY, '"meddelande"');
 const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-function quizItems(pack, ps) {
+function quizItems(pack, ps, like = '') {
   const vars = {}; // samma mallord i hela quizet, så att "mkdir musik" inte avslöjas av att bara rätt svar säger musik
-  const pick = (list, k) => (vars[k] ??= rnd0(list.filter(x => !Object.values(vars).includes(x))));
+  const pick = (list, k) => (vars[k] ??= (free => free.find(x => like.includes(x)) ?? rnd0(free))(list.filter(x => !Object.values(vars).includes(x)))); // like: orden i den raden först
   return TASKS.filter(t => inPack(t, pack) && (!ps || t[5])).map(t => {
     const b = fill(t, pick, ps);
     return {tpl: t[2], text: b.text, why: b.why, cmd: show(joinRaw(b.steps.map(st => st[0].raw), ps)),
@@ -2731,6 +2742,29 @@ function makeQuiz(pack, ps) {
   return ['vilket', 'vad', 'vilket', 'vad', 'par', 'vilket', 'vad', 'vilket', 'vad', 'par']
     .map(kind => (kind === 'par' ? quizPairs(pool) : pool.length ? quizQuestion(items, pool.shift(), kind) : null)).filter(Boolean);
 }
+// ---------- mot Claude ----------
+// Claudes tempo på nivå 1 till 10: betänketiden och hur länge han skriver på ett svar, i sekunder. Långa svar kapas vid 30 % av blockets fall. Avstämt med simulerade rundor, se CONTEXT.
+const fallTime = (/** @type {number} */ level) => Math.max(7, 26 - 2 * (level - 1));
+function claudePace(/** @type {number} */ level, /** @type {number} */ chars) {
+  return {think: 8 * .81 ** (level - 1), type: Math.min(chars * .26 * .9 ** (level - 1), .3 * fallTime(level))};
+}
+// Skilda svar som ändå löser uppgiften: då vore det osant att Claude svarade fel (quizet får fråga om skillnaden)
+const ALSO = [['Ta bort den tomma mappen {d}', 'Ta bort mappen {d} och allt i den'], ['Ta bort grenen {b}', 'Radera den lokala grenen {b}, även om den inte är ihopslagen'], ['Gå upp en nivå, till mappen ovanför', 'Gå till din hemmapp']];
+// Ett kommando som liknar blockets svar men gör något annat, eller null. Samma krockregler som quizets felsvar, mot alla blockets steg.
+/** @returns {{cmd: string, text: string} | null} */
+function wrongAnswer(/** @type {any} */ b, /** @type {string} */ pack, ps = false) {
+  const cmd = show(b.steps[b.step ?? 0][0].raw), words = (/** @type {string} */ c) => c.split(/[ |;"]+/), mine = words(cmd);
+  const it = {tpl: b.task[2], text: b.text, cmd, forms: b.steps.flatMap((/** @type {any[]} */ st) => st.map(a => [a.key]))};
+  const like = (/** @type {any} */ x) => 2 * Number(words(x.cmd)[0] === mine[0]) + words(x.cmd).filter(w => mine.includes(w)).length;
+  const ok = shuffle(quizItems(pack, ps, cmd).filter(x => x.forms[0].length === 1 && !clash(x, it) && !ALSO.some(g => g.includes(String(x.tpl)) && g.includes(it.tpl)))).sort((x, y) => like(y) - like(x));
+  return ok.length ? {cmd: ok[0].cmd, text: ok[0].text} : null;
+}
+// Högsta slagna nivån per skal, som den låg i lagringen: allt utom heltal 0 till 10 blir 0
+function duelBeaten(/** @type {any} */ v) {
+  const n = (/** @type {any} */ x) => (Number.isInteger(x) && x >= 0 && x <= 10 ? x : 0);
+  return {ps: n(v?.ps), bash: n(v?.bash)};
+}
+
 // Grenarna som riktig git: lokala i g.branches, GitHubs (POOLS.b) under remotes/origin/ tills man byter till dem.
 // Ändrar g, ger utskriften (undefined: OUT svarar) eller kastar gits riktiga fel. inRepo false: mappen är inte ett repo.
 const REMOTE = ['main', ...POOLS.b], NEEDREPO = new Set(['status', 'add', 'commit', 'log', 'show', 'branch', 'switch', 'checkout', 'merge', 'diff', 'restore', 'stash', 'reset', 'push', 'pull', 'fetch', 'remote', 'blame', 'tag', 'ls-files', 'check-ignore']);
@@ -2994,7 +3028,13 @@ function relane() {
 
 function start() {
   fresh();
-  out(`# ${PACKS[S.pack].name}, nivå ${S.level}. Lös vilket block som helst. ${matchMedia('(max-width:700px)').matches ? 'Pausknappen uppe till höger' : 'Esc'} pausar.`, 'cmt');
+  const stop = matchMedia('(max-width:700px)').matches ? 'Pausknappen uppe till höger' : 'Esc';
+  if (prefs.kind === 'duel') {
+    S.duel = {you: 0, claude: 0, n: 0, b: null, step: 0, bad: false, missed: false, wait: 0, typed: 0, pace: null, text: '', shown: '', wrong: null, took: [], line: null};
+    duelDraw();
+    S.H = well.clientHeight; // ställningen tar en rad av brunnen
+    out(`# Du mot Claude på nivå ${S.level}, ${PACKS[S.pack].name}. Först till ${DUELTO} vinner. ${stop} pausar er båda.`, 'cmt');
+  } else out(`# ${PACKS[S.pack].name}, nivå ${S.level}. Lös vilket block som helst. ${stop} pausar.`, 'cmt');
   if (S.pack === 'sql') out('# I mappen ligger butik.db: en liten påhittad butik med kunder och ordrar.', 'cmt');
   mode = 'play';
   screen.hidden = true;
@@ -3010,6 +3050,7 @@ function fresh() {
   seekEnd(false);
   if (editing) stopEdit(); // osparad text hör till förra världen: Ctrl+S skrev annars in den i den nya
   well.querySelectorAll('.blk').forEach(e => e.remove());
+  duelRow.hidden = true;
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
     typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), lanes: laneCount(), H: well.clientHeight};
   S.commits = [...(S.origin.get('main') ?? [])]; S.refs.set('main', S.commits);
@@ -3065,7 +3106,7 @@ function spawn() {
   // Filer & mappar: ett block i taget, i ordning. Ny mapp: lista först, kör programmen som finns där, gå sedan in i en mapp.
   const story = S.pack === 'fs', here = S.cwd.join('/');
   if (story && S.blocks.some(b => !b.landed)) return false;
-  if (S.blocks.filter(b => !b.landed).length > S.level) return false; // högst nivå + 1 i luften: lugn början utan lugnt läge (Patrik 2026-10-17)
+  if (S.blocks.filter(b => !b.landed).length > (S.duel ? Math.min(S.level, 2) : S.level)) return false; // högst nivå + 1 i luften: lugn början utan lugnt läge (Patrik 2026-10-17). Mot Claude högst tre, annars avgör brunnen och inte tävlingen
   const maxLv = maxLvFor(S.pack, S.ps, S.level);
   const fits = t => inPack(t, S.pack) && lvOf(t, S.ps) <= maxLv && (!S.ps || t[5]);
   const lists = t => t[2] === 'Lista filerna i mappen du står i', runs = t => t[0] === 'fs' && /^(python|node) /.test(t[5] === '=' ? t[3] : t[5]);
@@ -3103,7 +3144,7 @@ function release(b, lane) {
   toLane(el, lane, S.lanes);
   const risk = b.steps.map(s => danger(s[0].raw)).find(Boolean); // dcg hade stoppat svaret: syns innan man skriver
   el.innerHTML = `<span class="tag">${PACKS[b.pack].tag}</span>${risk ? `<span class="risk" title="${esc(risk.rule ? 'dcg hade stoppat Claude här' : 'farligt, fast dcg släpper igenom det')}">⚠</span>` : ''}<button class="hlp" tabindex="-1" aria-label="hjälp för blocket">?</button><p>${esc(b.text)}</p>` +
-    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + '<p class="tip" hidden></p><code class="ans"></code>';
+    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + '<p class="tip" hidden></p><p class="foe" aria-hidden="true" hidden></p><code class="ans"></code>';
   el.addEventListener('click', () => tip(b));
   well.append(el);
   Object.assign(b, {el, lane, step: 0, landed: false, h: el.offsetHeight});
@@ -3124,12 +3165,12 @@ function land(b) {
 
 function tick(dt) {
   S.time += dt;
-  const speed = S.H / Math.max(7, 26 - 2 * (S.level - 1)); // sekunder från topp till botten
+  const speed = S.H / fallTime(S.level); // sekunder från topp till botten
   if (!S.blocks.some(b => !b.landed)) S.spawnIn = Math.min(S.spawnIn, .5);
   if ((S.spawnIn -= dt) <= 0) S.spawnIn = spawn() ? Math.max(1.8, 7 - .55 * (S.level - 1)) : .3;
 
   for (let lane = 0; lane < S.lanes; lane++) {
-    let floor = S.H;
+    let floor = S.H, air = false;
     const inLane = S.blocks.filter(b => b.lane === lane);
     for (const b of inLane.filter(b => b.landed).sort((a, c) => a.order - c.order)) {
       b.y = Math.min(b.y + 900 * dt, floor - b.h); // faller ner när ett block under rensats
@@ -3139,12 +3180,15 @@ function tick(dt) {
       b.y += speed * dt / b.steps.length; // samlat kedjeblock: samma tid per steg som ett vanligt block
       if (b.y + b.h >= floor) {
         b.y = floor - b.h;
+        if (air) { floor = b.y; continue; } // Claudes rad gjorde blocket under högre: vänta ovanför, landa inte i luften
         land(b);
         if (b.y < 0) return gameOver();
       }
+      if (S.duel && !b.landed) air = true;
       floor = Math.min(floor, b.y);
     }
   }
+  if (S.duel) { claudeTick(dt); if (mode !== 'play') return; }
   for (const b of S.blocks) b.el.style.transform = `translateY(${b.y}px)`;
   if (!bubble.hidden) placeBubble(); // den flyttar sig för ett block som faller
   stats();
@@ -3164,6 +3208,105 @@ function points(b, combo, level) {
   const base = 10 * level * b.steps.length;
   if (b.landed) return Math.round(base / 2); // ingen kombo på missade block, annars lönar det sig att vänta. En ledtråd halverar inte en gång till: svaret syns redan
   return Math.round(base * (2 - Math.max(0, b.y) / S.H) / (b.hinted ? 2 : 1)) * combo;
+}
+
+// ---------- mot Claude ----------
+// Samma brunn, samma värld: Claude tar det lägsta blocket han hinner med, tänker, skriver svaret bokstav för bokstav och kör det med run().
+// Allt går på tick(), så paus, hjälpkort och fönsterbyte stoppar honom också. Sitter du i vim eller i en agent fortsätter han.
+const DUEL = 'term-duel', DUELTO = 10, duelRow = $('#duel');
+const beaten = () => duelBeaten(load(DUEL, null));
+const claudeStops = /^(clear|cls|clear-host|exit|help|man|get-help|hint|vim?|sl|sudo|make|sqlite3|claude|codex|opencode|gemini)\b/i; // orden run() tar hand om innan den tittar på blocken
+function duelDraw() {
+  const D = S.duel, cells = (/** @type {number} */ n) => `<span class="cells" aria-hidden="true">${Array.from({length: DUELTO}, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  duelRow.innerHTML = `<span>du ${D.you}</span>${cells(D.you)}${cells(D.claude)}<span class="agent">Claude ${D.claude} · nivå ${S.level}</span>`;
+  duelRow.hidden = false;
+}
+// Claudes rad i blocket. Raden kan göra blocket högre, så höjden mäts om.
+function foeLine(/** @type {any} */ b, /** @type {string} */ text) {
+  const p = b.el.querySelector('.foe');
+  p.textContent = text; p.hidden = !text;
+  b.h = b.el.offsetHeight;
+}
+// Ny betänketid för blocket (eller nästa steg i det)
+function claudeThink() {
+  const D = S.duel, b = D.b;
+  D.step = b.step; D.typed = 0; D.shown = '';
+  D.wrong = D.bad ? wrongAnswer(b, S.pack, S.ps) : null;
+  D.text = D.wrong?.cmd ?? show(b.steps[b.step][0].raw);
+  D.pace = claudePace(S.level, D.text.length); D.wait = D.pace.think;
+  foeLine(b, '✻ tänker…');
+}
+// Hinner han tänka och skriva innan blocket landar? Annars satt han med block som landade och fick nästan inga poäng.
+function claudeCan(/** @type {any} */ b) {
+  if (b.landed || b.foe || b.steps.some((/** @type {any[]} */ st) => claudeStops.test(st[0].raw))) return false;
+  const floor = Math.min(S.H, ...S.blocks.filter((/** @type {any} */ x) => x.landed && x.lane === b.lane).map((/** @type {any} */ x) => x.y)), left = (floor - b.y - b.h) / S.H * fallTime(S.level) * b.steps.length;
+  return left > b.steps.slice(b.step).reduce((/** @type {number} */ s, /** @type {any[]} */ st) => { const p = claudePace(S.level, show(st[0].raw).length); return s + p.think + p.type; }, 0);
+}
+function claudeTick(/** @type {number} */ dt) {
+  const D = S.duel;
+  if (D.b && (D.b.landed || !S.blocks.includes(D.b))) D.b = null; // landade, eller du hann före
+  if (!D.b) {
+    D.b = S.blocks.filter(claudeCan).sort((/** @type {any} */ x, /** @type {any} */ y) => y.y - x.y)[0] ?? null;
+    if (!D.b) return;
+    D.n++;
+    D.bad = D.n > 1 && (!D.missed || Math.random() < .25); // andra valet är alltid fel, och hinner du före kommer felet på nästa: alla ska få se det
+    claudeThink();
+  } else if (D.b.step !== D.step) claudeThink(); // steget är löst, av dig eller av honom
+  if ((D.wait -= dt) > 0) return;
+  D.typed += dt / D.pace.type * D.text.length;
+  if (D.typed >= D.text.length) return claudeEnter();
+  const shown = `⏺ ${D.text.slice(0, D.typed)}▌`;
+  if (shown !== D.shown) foeLine(D.b, D.shown = shown);
+}
+function claudeEnter() {
+  const D = S.duel, b = D.b;
+  if (D.wrong) {
+    D.missed = true; D.b = null; b.foe = 'fel';
+    foeLine(b, 'Claude hade fel · 2 poäng');
+    out('⏺ Klart!', 'agent');
+    return out(`# Claude svarade fel. ${D.wrong.cmd} gör något annat: ${D.wrong.text.replace(/\.$/, '')}. Blocket är kvar och värt 2 för dig.`, 'hot');
+  }
+  const {vim, agent} = S;
+  S.by = 'claude'; S.vim = S.agent = null; // raden går till skalet, inte till vim eller agenten du sitter i
+  try { run(D.text); } finally { S.by = null; S.vim = vim; S.agent = agent; if (vim || agent) applyShell(); }
+  if (b.step !== D.step) return;
+  // du har ändrat världen så att svaret inte går längre: skalets fel står i loggen, och Claude lämnar blocket
+  D.b = null; b.foe = 'kvar';
+  foeLine(b, '');
+  D.line?.replaceChildren('⏺ Claude försökte:');
+  out('# Det gick inte som världen ser ut nu, så Claude lämnar blocket.', 'cmt');
+}
+// Poängen för ett block du löst: landat eller med hjälpkortet öppnat ger 0, Claudes misstag 2
+const duelPoints = (/** @type {any} */ b) => (b.landed || b.helped ? 0 : b.foe === 'fel' ? 2 : 1);
+function duelScore(/** @type {any[]} */ hits) {
+  const D = S.duel, me = S.by === 'claude';
+  if (me) { D.claude += hits.length; D.took.push(...hits); }
+  else D.you = Math.min(DUELTO, D.you + hits.reduce((n, b) => n + duelPoints(b), 0));
+  if (hits.length) duelDraw();
+  if (D.you >= DUELTO || D.claude >= DUELTO) gameOver();
+}
+function duelOver() {
+  const D = S.duel, won = D.you >= DUELTO, lost = D.claude >= DUELTO, full = S.blocks.some((/** @type {any} */ b) => b.landed && b.y < 0), sh = S.ps ? 'ps' : 'bash', at = `på nivå ${S.level}`;
+  let unsaved = false;
+  if (won && S.level > beaten()[sh]) { const v = {...beaten(), [sh]: S.level}; save(DUEL, v); unsaved = !kept(DUEL, v); }
+  if (won) prefs.level = Math.min(10, S.level + 1);
+  stats();
+  try { snd()?.stop(); } catch {}
+  sfx(won ? 'newHighscore' : 'gameOver');
+  petFeel(won ? 'happy' : 'sad', 3000);
+  bubble.hidden = true; // en kvarglömd bubbla låg över resultatet
+  const said = won ? `Du slog Claude ${D.you} mot ${D.claude} ${at}` : lost ? `Claude vann ${D.claude} mot ${D.you} ${at}` : full ? `Brunnen blev full, så Claude vann ${at}` : `Du avbröt ${at}`;
+  shared = `./terminal · ${won ? `jag slog Claude ${D.you} mot ${D.claude}` : `Claude ${lost || full ? 'slog mig' : 'mot mig'} ${D.claude} mot ${D.you}`} ${at} · ${PACKS[S.pack].name} · ${shName(sh)}\nhttps://buildapp.se/terminal/`;
+  const took = D.took.filter((/** @type {any} */ b, /** @type {number} */ i) => D.took.findIndex((/** @type {any} */ x) => x.text === b.text) === i).slice(-5);
+  screen.innerHTML = `<p class="dim">The terminal process terminated with exit code: ${won ? '0. Noll betyder att allt gick bra.' : '1.'}</p>
+    <p class="verdict ${won ? 'hot' : 'lost'}">${said}</p>
+    <p>${won || lost ? '' : `Ställningen var ${D.you} mot ${D.claude}. `}${S.cleared} ${S.cleared === 1 ? 'löst' : 'lösta'} block · ${cpm()} CPM · ${S.errors} fel</p>
+    ${full && !won && !lost ? '<p class="cmt"># landade block ger inga poäng, men skriver du svaret som står på dem försvinner de och du får plats</p>' : ''}${won && S.level === 10 ? '<p class="hot">Claude har inga fler nivåer.</p>' : ''}${unsaved ? UNSAVED : ''}
+    ${took.length ? `<h2># de här tog Claude</h2><dl class="parts took">${took.map((/** @type {any} */ b) => `<dt>${esc(b.steps.map((/** @type {any[]} */ st) => show(st[0].raw)).join(S.ps ? '; ' : ' && '))}</dt><dd>${esc(b.why)}</dd>`).join('')}</dl>` : ''}
+    <div class="actions"><button data-act="start"><kbd>Enter</kbd> ${!won ? 'revansch' : S.level < 10 ? `nästa: nivå ${prefs.level}` : 'en gång till'}</button><button data-act="share"><kbd>d</kbd> dela</button><button data-act="menu"><kbd>Esc</kbd> meny</button></div>
+    <p id="shared" class="cmt"></p>`;
+  screen.hidden = false;
+  screen.scrollTop = 0;
 }
 
 // ---------- terminalen ----------
@@ -3186,13 +3329,15 @@ function echo(raw, bad, extra = '', cwd = S?.cwd) {
   const d = document.createElement('div');
   d.className = 'line' + (bad.size ? ' bad' : '');
   const words = lineParts(raw).map(w => (bad.has(w.replace(/^['"]|['"]$/g, '')) ? `<span class="err">${esc(w)}</span>` : esc(w)));
-  d.innerHTML = promptHTML(S?.ps ?? isPS(), cwd) + words.join('') + extra;
-  put(d, true);
+  d.innerHTML = (S?.by ? '<span class="agent">⏺ Claude hann före:</span> ' : promptHTML(S?.ps ?? isPS(), cwd)) + words.join('') + extra;
+  if (!S?.by) return put(d, true);
+  S.duel.line = d.firstChild;
+  put(d); // den som läser längre upp i loggen får ligga kvar
 }
 
 // Hittar blocket som ett kommando löser: fallande före landade, lägst först
 function target(key) {
-  return S.blocks
+  return (S.by ? [S.duel.b] : S.blocks) // Claude löser bara blocket han valt
     .filter(b => b.step < b.steps.length && b.steps[b.step].some(a => !isSQL(a.raw) && same(key, a.key)))
     .sort((a, c) => a.landed - c.landed || c.y - a.y)[0];
 }
@@ -3836,7 +3981,7 @@ function hintNext() {
 }
 function run(raw) {
   if (!raw.trim()) return echo(raw, new Set());
-  hist.push(raw); hpos = hist.length;
+  if (!S.by) { hist.push(raw); hpos = hist.length; }
   if (S.vim) return vimSay(raw);
   if (S.sql) return sqlSay(raw);
   if (S.agent && !raw.trimStart().startsWith('!')) return agentSay(raw);
@@ -3892,7 +4037,7 @@ function run(raw) {
     const c0 = S.ps ? seg[0].toLowerCase() : seg[0];
     if (['clear', 'cls', 'clear-host'].includes(seg[0].toLowerCase()) && seg.length === 1) { clearCmd(); continue; }
     if (c0 === 'exit') { echo(raw, bad); return mode === 'play' ? gameOver() : menu(); }
-    if (c0 === 'help') { msgs.push(`# Skriv kommandot som blocket beskriver. ${S.ps ? '; mellan kommandon' : '&& eller flera argument'} rensar flera block.\n# hint ger kommandots namn för blocket närmast botten (halva poängen).\n# man visar hjälpkortet för blocket närmast botten (0 poäng för det blocket). ↑ hämtar förra kommandot, Esc pausar, exit avslutar, ${S.ps ? 'cls' : 'clear'} tömmer brunnen om du har en laddning.`); continue; }
+    if (c0 === 'help') { msgs.push(`# Skriv kommandot som blocket beskriver. ${S.ps ? '; mellan kommandon' : '&& eller flera argument'} rensar flera block.\n# hint ger kommandots namn för blocket närmast botten (${S.duel ? 'kostar inget mot Claude' : 'halva poängen'}).\n# man visar hjälpkortet för blocket närmast botten (0 poäng för det blocket). ↑ hämtar förra kommandot, Esc pausar, exit avslutar, ${S.ps ? 'cls' : 'clear'} tömmer brunnen om du har en laddning.`); continue; }
     for (const u of units(seg, S.ps)) { const e0 = errs; try { // finally: $? säger om kommandot gick bra, för nästa echo $?
       const key = canon(u, S.ps), b = target(key), killing = kills(key, S.ps);
       if (killing && S.env['?killed'] && !b) { errs++; msgs.push(killing); continue; } // node 4821 är redan borta i den här rundan
@@ -3955,14 +4100,20 @@ function run(raw) {
 }
 // Efter en rad i skalet eller i sqlite3: poäng, kombo, mat till Bit, ny nivå och fel
 function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /** @type {number} */ errs, /** @type {number} */ typed) {
+  if (S.by) { // Claudes rad: bara ställningen ändras, inget av ditt
+    for (const b of hits) { out(`# ${b.why}`, 'cmt'); b.el.classList.add('taken'); remove(b); }
+    if (hits.length) sfx('land');
+    return duelScore(hits);
+  }
   S.typed += typed;
 
   const n = hits.length;
   for (const b of hits) {
-    const p = points(b, n, S.level);
-    S.score += p; S.cleared++;
-    if (++S.streak % 10 === 0 && S.charges < 3) { S.charges++; out('# 10 rätt i rad: +1 clear. Skriv clear när brunnen börjar bli full.', 'hot'); petSay('Tio rätt i rad! Du fick en clear. Skriv clear när brunnen börjar bli full, så rensas allt.', 'nytt'); }
-    out(`# +${fmt(p)}  ${b.why}`, 'cmt');
+    const p = S.duel ? duelPoints(b) : points(b, n, S.level);
+    if (!S.duel) S.score += p;
+    S.cleared++;
+    if (++S.streak % 10 === 0 && S.charges < 3 && !S.duel) { S.charges++; out('# 10 rätt i rad: +1 clear. Skriv clear när brunnen börjar bli full.', 'hot'); petSay('Tio rätt i rad! Du fick en clear. Skriv clear när brunnen börjar bli full, så rensas allt.', 'nytt'); }
+    out(`# ${!S.duel ? `+${fmt(p)}` : p ? `du hann före Claude: +${p}` : b.landed ? 'landat block, ingen poäng' : 'hjälpkortet var öppet, ingen poäng'}  ${b.why}`, 'cmt');
     remove(b);
   }
   if (n > 1) { out(`# kombo x${n}`, 'hot'); sfx('combo', n); if (n > 2) petSay(`Kombo x${n}! Flera block med samma Enter: ; kör kommandona efter varandra.`, 'nytt'); } else if (n || progressed) sfx('clear');
@@ -3973,16 +4124,18 @@ function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /*
   S.half %= 2;
 
   const lv = S.start + Math.floor(S.cleared / 10);
-  if (lv > S.level) { S.level = lv; out(`# nivå ${lv}: tempot ökar`, 'hot'); petSay(`Nivå ${lv}! Blocken faller fortare nu, och svårare kommandon kan dyka upp.`, 'nytt'); sfx('levelUp'); music(); setTimeout(boss, 700); }
+  if (lv > S.level && !S.duel) { S.level = lv; out(`# nivå ${lv}: tempot ökar`, 'hot'); petSay(`Nivå ${lv}! Blocken faller fortare nu, och svårare kommandon kan dyka upp.`, 'nytt'); sfx('levelUp'); music(); setTimeout(boss, 700); }
   if (errs) fail(errs); // varje fel räknas, så att ett makro med ; inte lönar sig
   if (errs && !progressed) {
     petFeel('sad', 1200);
-    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; petSay('Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn och kan ändå få halva poängen. Klicka igen för hela svaret.', 'tips', 10000); }
+    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; petSay('Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn' + (S.duel ? '. Det kostar inget mot Claude.' : ' och kan ändå få halva poängen.') + ' Klicka igen för hela svaret.', 'tips', 10000); }
   }
   stats();
+  if (S.duel) duelScore(hits);
 }
 
 function fail(n = 1) {
+  if (S.by) return;
   S.streak = 0; S.errors += n; S.env['?'] = '1';
   sfx('error');
 }
@@ -4001,7 +4154,7 @@ const cpm = () => (S && S.time > 5 ? Math.round(S.typed / (S.time / 60)) : 0);
 const best = () => scoresLoad()[0]?.s ?? 0;
 let lastStats = '';
 const statRows = () => [['shell', (S?.ps ?? isPS()) ? 'PowerShell' : 'bash'], ['pack', PACKS[S?.pack ?? prefs.pack].name], ['score', S?.score ?? 0], ['level', S?.level ?? prefs.level],
-  ['cpm', cpm()], ['streak', S?.streak ?? 0], ['clear', S?.charges ?? 0], ['best', best()]];
+  ['cpm', cpm()], ...(S?.duel ? [['you', S.duel.you], ['claude', S.duel.claude]] : [['streak', S?.streak ?? 0], ['clear', S?.charges ?? 0]]), ['best', best()]];
 function stats() {
   const landed = S ? S.blocks.filter(b => b.landed).length : 0, rows = statRows();
   const key = rows.join() + landed + (S?.errors ?? 0);
@@ -4013,7 +4166,8 @@ function stats() {
   $('#problems').textContent = $('#problems').dataset.n = landed;
   $('#st-err').innerHTML = `&#8855; ${S?.errors ?? 0} &#9888; ${landed}`;
   $('#st-level').textContent = `nivå ${S?.level ?? prefs.level}`;
-  $('#st-score').textContent = `${fmt(S?.score ?? 0)} p`;
+  $('#st-score').textContent = S?.duel ? `${S.duel.you} mot ${S.duel.claude}` : `${fmt(S?.score ?? 0)} p`;
+  $('#st-clear').style.display = S?.duel ? 'none' : ''; // inga laddningar mot Claude
   $('#st-cpm').textContent = `${cpm()} CPM`;
   $('#st-clear').textContent = `clear ×${S?.charges ?? 0}`;
 }
@@ -4028,27 +4182,28 @@ function menu() {
     fresh();
     S.sandbox = true;
     delete S.pack; delete S.level; // statusraden visar menyns val, prefs, inte lekvärldens
-    out(`# fri lek: prova vad du vill här, inget räknas. Tom rad och Enter, eller start, startar ${prefs.kind === 'quiz' ? 'quizet' : 'spelet'}.`, 'cmt');
+    out(`# fri lek: prova vad du vill här, inget räknas. Tom rad och Enter, eller start, startar ${({quiz: 'quizet', duel: 'tävlingen'})[prefs.kind] ?? 'spelet'}. duel tävlar mot Claude.`, 'cmt');
   }
   petFeel('sleep', 1);
-  const scores = scoresLoad(), quizKind = prefs.kind === 'quiz';
+  const scores = scoresLoad(), quizKind = prefs.kind === 'quiz', duelKind = prefs.kind === 'duel', top = beaten()[isPS() ? 'ps' : 'bash'];
   screen.innerHTML = `<pre class="logo" aria-label="./terminal">${BANNER}</pre>
     <p>Uppgifter faller som block. Skriv rätt kommando innan de når botten. <span class="dim">Kommandoraden längst ner fungerar redan nu: prova <span class="hot">${isPS() ? 'Get-ChildItem' : 'ls'}</span>, <span class="hot">cd server</span> eller <span class="hot">git status</span>.</span></p>
     <div class="cols"><div>
     <h2># skal <span class="dim">(klicka, eller Ctrl+,)</span></h2>
     <div class="opts">${shellOpts()}</div>
     <h2># läge <span class="dim">(klicka)</span></h2>
-    <div class="opts">${KINDS.map(([k, name, hint]) => `<button class="opt" data-kind="${k}" aria-pressed="${k === prefs.kind}">${name.padEnd(12)}<span class="dim">${hint}</span></button>`).join('')}</div>
+    <div class="opts">${KINDS.map(([k, name, hint]) => `<button class="opt" data-kind="${k}" aria-pressed="${k === prefs.kind}">${name.padEnd(12)}<span class="dim">${hint}${k === 'duel' && top ? ` · slagen: nivå ${top}` : ''}</span></button>`).join('')}</div>
     <h2># paket <span class="dim">(↑ ↓ eller 1 till ${Object.keys(PACKS).length})</span></h2>
     <div class="opts">${Object.entries(PACKS).map(([k, p], i) =>
-      `<button class="opt" data-pack="${k}" aria-pressed="${k === prefs.pack}">[${i + 1}] ${p.name.padEnd(20)}<span class="dim">${quizKind ? (b => (b ? `bäst ${esc(b.r)} av ${esc(b.t)}` : 'inte gjort än'))(quizBest(k, isPS())) : isPS() && p.psHint || p.hint}</span></button>`).join('')}</div>
-    ${quizKind ? '' : `<h2># startnivå <span class="dim">(← →)</span></h2>
+      `<button class="opt" data-pack="${k}" aria-pressed="${k === prefs.pack}"${duelKind && k === 'sql' ? ' disabled' : ''}>[${i + 1}] ${p.name.padEnd(20)}<span class="dim">${quizKind ? (b => (b ? `bäst ${esc(b.r)} av ${esc(b.t)}` : 'inte gjort än'))(quizBest(k, isPS())) : duelKind && k === 'sql' ? 'bara i spel' : isPS() && p.psHint || p.hint}</span></button>`).join('')}</div>
+    ${quizKind ? '' : `<h2># ${duelKind ? 'Claudes nivå' : 'startnivå'} <span class="dim">(← →)</span></h2>
     <div class="lvl"><button data-lv="-1" aria-label="Lägre nivå">&lsaquo;</button><b id="lv">${prefs.level}</b><span class="hot" id="bar">[${'#'.repeat(prefs.level)}${'-'.repeat(10 - prefs.level)}]</span><button data-lv="1" aria-label="Högre nivå">&rsaquo;</button></div>`}
-    <div class="actions"><button data-act="go"><kbd>Enter</kbd> ${quizKind ? 'starta quiz' : 'starta'}</button><span class="dim">på tom rad, eller skriv start</span></div>
+    <div class="actions"><button data-act="go"><kbd>Enter</kbd> ${quizKind ? 'starta quiz' : duelKind ? 'tävla mot Claude' : 'starta'}</button>${prefs.kind === 'game' ? `<button data-act="duel"${prefs.pack === 'sql' ? ' hidden' : ''}>tävla mot Claude</button>` : ''}<span class="dim">på tom rad, eller skriv start</span></div>
     </div><div>
     <h2># så funkar det</h2>
     ${quizKind ? '<p>Tio frågor om paketets kommandon: välj kommandot till en uppgift, välj vad ett kommando gör, och para ihop fyra åt gången. Ingen tid, ingen brunn. Efteråt ser du hur många rätt du fick och vilka du ska öva på.</p>' : ''}
-    <p${quizKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block, eller skriv <span class="hot">hint</span>, för en ledtråd (halva poängen), och en gång till för hela svaret. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen.</p>
+    ${duelKind ? '<p>Du och Claude delar terminal. Lös ett block före Claude och du får poängen. Först till 10 vinner. Du ser vad Claude skriver, men lita inte på det: ibland svarar Claude fel, och då är blocket värt 2 för dig.</p>' : ''}
+    <p${quizKind || duelKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block, eller skriv <span class="hot">hint</span>, för en ledtråd (halva poängen), och en gång till för hela svaret. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen.</p>
     ${matchMedia('(pointer:coarse)').matches ? '<p class="hot">Spelas bäst med tangentbord.</p>' : ''}
     <h2># topplista</h2>
     ${scores.length ? `<table class="scores">${scores.map((s, i) => `<tr><td>${i + 1}.</td><td>${fmt(s.s)} p</td><td>nivå ${esc(s.l)}</td><td>${esc(s.c)} CPM</td><td class="dim">${esc(PACKS[s.p]?.name ?? '')}</td><td class="dim">${shName(s.sh)}</td><td class="dim">${new Date(s.d + 'T12:00').toLocaleDateString('sv-SE', {day: 'numeric', month: 'short'})}</td></tr>`).join('')}</table>` : '<p class="dim">Inga resultat än.</p>'}
@@ -4123,10 +4278,20 @@ function setLevel(d) {
   $('#lv').scrollIntoView({block: 'nearest'});
   stats();
 }
-const KINDS = [['game', 'spel', 'block faller, skriv kommandot'], ['quiz', 'quiz', 'flerval och para ihop, i lugn takt']];
-function setKind(k) { prefs.kind = k; menu(); }
+const KINDS = [['game', 'spel', 'block faller, skriv kommandot'], ['quiz', 'quiz', 'flerval och para ihop, i lugn takt'], ['duel', 'mot Claude', 'först till 10 block, samma brunn']];
+/** @type {number | undefined} */
+let otherLevel; // Claudes nivå och startnivån är två val: den som inte visas väntar här
+function setKind(k) {
+  if ((k === 'duel') !== (prefs.kind === 'duel')) [prefs.level, otherLevel] = [otherLevel ?? Math.min(10, beaten()[isPS() ? 'ps' : 'bash'] + 1), prefs.level]; // första gången: nivån efter den du slagit
+  prefs.kind = k;
+  if (k === 'duel' && prefs.pack === 'sql') prefs.pack = 'fs'; // SQL har egen prompt och egen berättelse
+  menu();
+}
 const go = () => (prefs.kind === 'quiz' ? quiz() : start());
+const duel = () => { setKind('duel'); start(); };
 function setPack(k) {
+  if (k === 'sql' && prefs.kind === 'duel') return;
+  screen.querySelector('[data-act=duel]')?.toggleAttribute('hidden', k === 'sql');
   prefs.pack = k;
   if (k === 'sql' && S?.sandbox) { addDb(S.fs); refreshSide(); } // butiken går att prova redan i menyn
   screen.querySelectorAll('[data-pack]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pack === k));
@@ -4140,6 +4305,7 @@ function gameOver() {
   mode = 'over';
   overAt = performance.now();
   document.body.className = '';
+  if (S.duel) return duelOver();
   const entry = {s: S.score, l: S.level, c: cpm(), p: S.pack, sh: S.ps ? 'ps' : 'bash', d: isoDay()};
   const scores = scoresLoad();
   if (S.score > 0) { scores.push(entry); scores.sort((a, b) => b.s - a.s); save(HS, scores.slice(0, 10)); }
@@ -4168,7 +4334,7 @@ function tip(b) {
   p.textContent = all ? name : `${name} …`;
   p.hidden = false;
   b.h = b.el.offsetHeight;
-  out(`# ledtråd: ${all ? `${name}, det är hela kommandot` : `kommandot börjar med ${name}`}. Blocket ger halva poängen. Klicka igen för hela svaret (0 poäng).`, 'cmt');
+  out(`# ledtråd: ${all ? `${name}, det är hela kommandot` : `kommandot börjar med ${name}`}. ${S.duel ? 'Den kostar inget mot Claude.' : 'Blocket ger halva poängen.'} Klicka igen för hela svaret (0 poäng).`, 'cmt');
   cmd.focus();
 }
 
@@ -4328,7 +4494,7 @@ screen.addEventListener('click', e => {
   if (t.dataset.qc) quizPick(+t.dataset.qc);
   if (t.dataset.qd) quizMatch(+t.dataset.qd);
   if (t.dataset.kind) setKind(t.dataset.kind);
-  ({start, share, menu, bossEnd, quiz, quizNext, go, resume: () => pause(false), quit: gameOver, back: closeSettings})[t.dataset.act]?.();
+  ({start, duel, share, menu, bossEnd, quiz, quizNext, go, resume: () => pause(false), quit: gameOver, back: closeSettings})[t.dataset.act]?.();
   cmd.focus();
 });
 
@@ -5177,7 +5343,7 @@ const refreshSide = () => { if (sideView && sideView !== 'search') openSide(side
 function render() {
   applyShell(); // prompt, skal och stats
   S?.cwd.forEach((_, i) => openDirs.add(S.cwd.slice(0, i + 1).join('/'))); // utforskaren visar var du står
-  refreshSide();
+  if (!(S?.by && (side.contains(document.activeElement) || $('#sideb textarea')?.value))) refreshSide(); // Claudes rad får inte sudda ett halvskrivet commit-meddelande
   if (edTab === 'file' && !editing) { const y = $('#code').scrollTop; showEditor('file'); $('#code').scrollTop = y; }
   $('#branch').textContent = S?.branch ?? 'main';
 }
@@ -5811,6 +5977,9 @@ Uppgifter faller som block. Skriv kommandot som blocket ber om och tryck Enter i
 - ny nivå ger en bossfråga ur quizet på buildapp.se/ai: rätt svar ger en clear-laddning
 - clear (cls i PowerShell) tömmer brunnen när du har en laddning, en per 10 rätt i rad
 
+## mot Claude
+Skriv duel i menyn. Du och Claude tävlar om samma block, först till 10. Claude är snabb men har ibland fel, och säger "Klart!" ändå. De blocken ger dig 2 poäng.
+
 ## SQL
 Paketet SQL har en egen prompt: sqlite3 butik.db öppnar databasen, .quit går ut. Varje sats slutar med ;. BEGIN är ångerknappen.
 
@@ -6017,14 +6186,15 @@ cmd.addEventListener('keydown', e => {
   }
   // Menyn är också ett skal (fri lek). Tom rad: Enter startar och siffror och pilar styr menyn. Med text på raden, eller i vim och agenterna, gäller skalets tangenter längre ner.
   if (mode === 'menu' && !cmd.value.trim() && !S.agent && !S.vim && !seek) {
-    const keys = Object.keys(PACKS);
+    const keys = Object.keys(PACKS), open = keys.filter(x => x !== 'sql' || prefs.kind !== 'duel');
     if (k === 'Enter') { e.preventDefault(); return go(); }
     if (k >= '1' && k <= String(keys.length)) setPack(keys[k - 1]);
-    else if ((k === 'ArrowUp' || k === 'ArrowDown') && !S.tried) setPack(keys[(keys.indexOf(prefs.pack) + (k === 'ArrowUp' ? -1 : 1) + keys.length) % keys.length]); // efter första kommandot hämtar pilarna historiken, som i ett skal
+    else if ((k === 'ArrowUp' || k === 'ArrowDown') && !S.tried) setPack(open[(open.indexOf(prefs.pack) + (k === 'ArrowUp' ? -1 : 1) + open.length) % open.length]); // efter första kommandot hämtar pilarna historiken, som i ett skal
     else if (k === 'ArrowLeft' || k === 'ArrowRight') setLevel(k === 'ArrowLeft' ? -1 : 1);
     if (/^([1-9]|Arrow(Left|Right))$/.test(k) || (/^Arrow(Up|Down)$/.test(k) && !S.tried)) { e.preventDefault(); return music(); }
   }
   if (mode === 'menu' && k === 'Enter' && /^start$/i.test(cmd.value.trim()) && !S.agent && !S.vim) { e.preventDefault(); cmd.value = ''; sync(); return go(); }
+  if (mode === 'menu' && k === 'Enter' && /^duel$/i.test(cmd.value.trim()) && !S.agent && !S.vim) { e.preventDefault(); cmd.value = ''; sync(); return duel(); }
   if (mode === 'menu' && k === 'Enter') S.tried = true;
   if (mode === 'quiz' || mode === 'quizover') {
     if (k === 'Escape') { e.preventDefault(); return menu(); }

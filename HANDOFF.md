@@ -189,3 +189,10 @@ reviewedAt: 2026-12-26
 Omfång: ha sönder med flit: lagring som inte tar emot, trasig indata, kontroller som säger ok ändå, och farliga kommandon som sökrutans `?` inte varnar för. Gjort: varningar för fler farliga kommandon, `?` förklarar dubbelt så mycket av vanliga agentrader, resultatet säger när det inte sparades, bossfrågan tål en trasig quizfil, `shell-check` larmar när spelet inte svarar, `mv`/`cp`/`>>` säger vad de gör med en fil som finns. Listan i BACKLOG under "Runda 6". Alla godkända förslag i elwyn-dash är redan byggda. Verifierat lokalt: `terminal.test.js` (nya tester röda före), `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `tools/shell-check.mjs`, `stallcheck.js` (fs, git, stop), `uicheck.js`, skärmbilder i 393 och 1 280 px. Inte provat: riktig telefon, skärmläsare.
 
 Pushat till `main` (`74a1231`) och live 2026-12-26: Pages-körningen 51962446043 gick igenom, `uicheck.js` grön mot buildapp.se/terminal/.
+
+
+## Session: mot Claude, 2026-12-29 (gren `forska3/2026-12-29`, worktree `C:\dev\_wt\terminal-1229f`), klar
+
+reviewedAt: 2026-12-29
+
+Omfång: ett nytt spelläge där du tävlar mot en simulerad Claude. Regler, tempo och avsteg i CONTEXT ("Mot Claude"), verifiering och kvar i BACKLOG ("Mot Claude 2026-12-29"). Ny lagringsnyckel `term-duel`, integritetstexten 1.5. Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska3-terminal\` (`sim.cjs` simulerar spelare för tempot, `play.cjs` spelar med tangenttryck, `shots.cjs` skärmbilder och axe). Inte provat: riktig telefon, skärmläsare.
