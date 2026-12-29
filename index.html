@@ -140,10 +140,10 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .blk .prog{color:var(--c);font-size:12px;margin-top:.2em}
 .blk .tip{color:var(--yellow);font-size:13px;margin-top:.25em}.blk.landed .tip{display:none}
 .blk .say{color:#E7E7E7;margin-top:.25em}.blk .say b{color:var(--yellow);font-weight:700}.blk.landed .say{display:none} /* nytt kommando: svaret står på blocket */
-.say i{font-style:normal}.say .lit{color:var(--green)}.say .next{text-decoration:underline 2px;text-underline-offset:3px} /* bokstäverna du skrivit; bara färg och streck, så att blockets höjd inte ändras */
+.blk i{font-style:normal}.blk .lit{color:var(--green)}.blk .next{text-decoration:underline 2px;text-underline-offset:3px} /* bokstäverna du skrivit; bara färg och streck, så att blockets höjd inte ändras */
 .blk .foe{color:#D97757;font-size:13px;margin-top:.25em}.blk.landed .foe{display:none}
 .blk.done.taken{border-color:#D97757;box-shadow:0 0 18px #D97757} /* Claude hann före: hans färg, inte din gröna */
-.blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}
+.blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}.ans b{font-weight:inherit}
 .blk.landed{border-color:#4A4A4A;--c:#6E6E6E}
 .blk.landed p{color:var(--dim)}
 .blk.landed .ans{display:block}
@@ -3204,17 +3204,19 @@ function sayLine(/** @type {any} */ b) {
   const raw = b.steps[0][0].raw, name = nameOf(raw, S.ps);
   return b.stage ? `<b>${esc(name)}</b>${name === raw ? '' : ' …'}` : `skriv: <b>${esc(show(raw))}</b>`;
 }
-// Bokstäverna i svaret på blocket tänds medan du skriver av det. Bara där hela svaret redan står (stage 0): annars gick det att gissa sig fram
+// Svaret på ett landat block
+const ansLine = (/** @type {any} */ b) => { const {raw} = b.steps[b.step][0]; return `${sig(raw)}<b>${esc(show(raw))}</b>`; };
+// Bokstäverna i svaret på blocket tänds medan du skriver av det. Bara där hela svaret redan står (stage 0, eller landat): annars gick det att gissa sig fram
 // bokstav för bokstav utan att det kostade. Aldrig rött: ls och gci är också rätt.
 function lightUp() {
   if (!S) return;
-  const v = cmd.value, line = seek || S.vim ? '' : !S.agent ? v : v.trimStart()[0] === '!' ? v.trimStart().slice(1) : '';
+  const v = cmd.value, buf = S.sql?.buf, line = seek || S.vim ? '' : buf ? `${buf.trim().replace(/\s*\n\s*/g, ' ')} ${v.trimStart()}` : !S.agent ? v : v.trimStart()[0] === '!' ? v.trimStart().slice(1) : '';
   for (const b of S.blocks) {
-    if (b.stage !== 0 || b.landed) continue;
-    const ans = show(b.steps[0][0].raw), n = typedPart(ans, line, S.ps || isSQL(ans));
+    if (b.stage !== 0 && !b.landed || b.step >= b.steps.length) continue; // löst block väntar på settle()
+    const ans = show(b.steps[b.step][0].raw), n = typedPart(ans, line, S.ps || isSQL(ans));
     if (n === b.lit) continue; // sync() går också på selectionchange
     b.lit = n;
-    b.el.querySelector('.say b').innerHTML = n ? `<i class="lit">${esc(ans.slice(0, n))}</i><i class="next">${esc(ans.slice(n, n + 1))}</i>${esc(ans.slice(n + 1))}` : esc(ans);
+    b.el.querySelector(b.landed ? '.ans b' : '.say b').innerHTML = n ? `<i class="lit">${esc(ans.slice(0, n))}</i><i class="next">${esc(ans.slice(n, n + 1))}</i>${esc(ans.slice(n + 1))}` : esc(ans);
   }
 }
 function release(b, lane) {
@@ -3239,7 +3241,8 @@ function land(b) {
   b.landed = true;
   b.order = ++S.seq;
   b.el.classList.add('landed');
-  b.el.querySelector('.ans').textContent = sig(b.steps[b.step][0].raw) + show(b.steps[b.step][0].raw);
+  b.el.querySelector('.ans').innerHTML = ansLine(b);
+  b.lit = 0; lightUp(); // blocket kan landa mitt i ordet
   b.h = b.el.offsetHeight; // svarsraden gör blocket högre: utan ny höjd hamnar svaret under kanten
   S.streak = 0;
   out(`# missat: ${show(b.steps[b.step][0].raw)}`, 'hot');
@@ -4095,7 +4098,7 @@ function explain(u, bad, msgs) {
 // Ett steg i blocket är löst: klart, nästa steg i samma block, eller nästa block i kedjan
 function advance(b, hits) {
   if (++b.step === b.steps.length) hits.push(b);
-  else if (b.step < b.steps.length) { b.el.querySelector('.tip').hidden = true; b.h = b.el.offsetHeight; b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').textContent = sig(b.steps[b.step][0].raw) + show(b.steps[b.step][0].raw); b.h = b.el.offsetHeight; } }
+  else if (b.step < b.steps.length) { b.el.querySelector('.tip').hidden = true; b.h = b.el.offsetHeight; b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').innerHTML = ansLine(b); b.lit = 0; b.h = b.el.offsetHeight; } }
   if (b.then?.length) { const [next, ...rest] = b.then; b.then = null; release(Object.assign(next, {then: rest, aided: b.aided || b.helped || b.hinted || b.landed}), b.lane); }
 }
 function hintNext() {
@@ -5743,8 +5746,9 @@ function sqlMend() {
     const raw = '.restore natt.db';
     b.steps[b.step] = [{raw, key: keyOf(raw)}];
     if (b.steps.length === 1) { b.text = `Transaktionen är stängd, så ROLLBACK är för sent. Hämta tillbaka allt från natt.db${/ \(\d av \d\)$/.exec(b.text)?.[0] ?? ''}`; b.el.querySelector('p').textContent = b.text; }
-    if (b.landed) b.el.querySelector('.ans').textContent = sig(raw) + raw;
-    if (b.stage < 2) { b.el.querySelector('.say').innerHTML = sayLine(b); b.lit = 0; }
+    if (b.landed) b.el.querySelector('.ans').innerHTML = ansLine(b);
+    if (b.stage < 2) b.el.querySelector('.say').innerHTML = sayLine(b);
+    b.lit = 0;
     b.h = b.el.offsetHeight;
   }
 }

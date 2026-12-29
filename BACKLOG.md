@@ -327,3 +327,11 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [ ] `[P3]` Bits logg (`#chatlog`) går inte att rulla med tangentbordet när den blivit längre än panelen (axe: scrollable-region-focusable, även i versionen före). `tabindex="0"` räcker troligen.
 - [ ] `[P3]` `needs-triage` Färglägg kommandoraden medan man skriver i PowerShell, som PSReadLine gör på riktigt. Färgerna i 5.1 måste först läsas av i en riktig konsol.
 - Föreslogs igen och står redan ovan: startmenyn i 1 280 x 800, bossfrågan ur rundans paket, spöklinjen mot egen bästa runda (alla `needs-triage`).
+
+### Prov av blocken som svarar 2026-12-30 (spelat av någon annan än byggaren)
+
+- [x] `[P2]` Landade blocket medan man skrev av det slocknade alla gröna bokstäver, fast hela svaret stod kvar på blocket. Nu tänds de även på landade block, också steg för steg i en samlad kedja.
+- [x] `[P3]` En SQL-sats på två rader slocknade efter första raden. Nu fortsätter den där man var.
+- [x] `[P3]` Kontrollen av träffen i `uicheck.js` kunde falla: tre block på samma ställe hann landa före Enter (alltid i WebKit).
+- Tester: ny kontroll i `uicheck.js`, röd mot den publicerade versionen. Höll i Chromium och WebKit, 393 och 1 280 px, båda skalen: fyra block i rad med riktiga tangenttryck (etiketten är samma tal som räknaren ökar med), konstig inmatning, omladdning mitt i ett ord, sparad data från före ändringen, inga JS-fel, inget anrop utanför sidan, inget kvar på skärmen efteråt.
+- [ ] Patriks smak: den som spelat före 2026-12-29 har "nya kommandon" avslaget och ser därför bara gröna bokstäver på landade block, tills det slås på i inställningarna. Skottet och poängen syns för alla.
