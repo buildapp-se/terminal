@@ -244,8 +244,9 @@ async function first(/** @type {any} */ p) {
   await p.reload(); await p.waitForFunction(() => document.activeElement?.id === 'cmd');
 }
 (async () => {
+  const RUN = CHECKS.filter(([n]) => n.includes(process.argv[3] ?? '')); assert.ok(RUN.length, 'ingen kontroll heter så');
   const b = await chromium.launch(), bad = [];
-  for (const sh of ['bash', 'ps']) for (const w of [393, 1280]) for (const [name, fn] of CHECKS.filter(([n]) => n.includes(process.argv[3] ?? ''))) {
+  for (const sh of ['bash', 'ps']) for (const w of [393, 1280]) for (const [name, fn] of RUN) {
     const wide = w > 700, c = await b.newContext({viewport: {width: w, height: wide ? 800 : 851}, hasTouch: !wide, isMobile: !wide}), p = await c.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message));
     await p.addInitScript(s => { localStorage.setItem('term-shell', JSON.stringify(s)); localStorage.setItem('term-sound', 'false'); }, sh);
@@ -255,6 +256,6 @@ async function first(/** @type {any} */ p) {
     await c.close();
   }
   await b.close();
-  console.log(bad.length ? `FAIL ${bad.length}:\n${bad.join('\n')}` : `PASS ${CHECKS.length} kontroller, båda skalen, 393 och 1280 px`);
+  console.log(bad.length ? `FAIL ${bad.length}:\n${bad.join('\n')}` : `PASS ${RUN.length} av ${CHECKS.length} kontroller, båda skalen, 393 och 1280 px`);
   process.exit(bad.length ? 1 : 0);
 })();
