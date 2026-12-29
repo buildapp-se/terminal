@@ -35,7 +35,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   `stallcheck.js` (lokal server på 8766, Playwright ur fackligastudier) leker med slumpade kommandon
   i alla paket och skal och larmar om blocken slutar komma. Fångade 2026-10-17 att `spawn` fastnade i
   hemmappen när de nyss använda uppgifterna var de enda som gick där; sista fasen tar nu alla uppgifter.
-  `node uicheck.js <url>` (Playwright ur fackligastudier) spelar sidan i båda skalen, 393 och 1 280 px, och kontrollerar det
+  `node uicheck.js <url> [del av namnet]` (Playwright ur fackligastudier) spelar sidan i båda skalen, 393 och 1 280 px, och kontrollerar det
   testet inte ser: layout, fokus, tangenter, poäng, topplista, quizets bästa och kraschen. Kör den när gränssnittet ändras.
   Tabellerna som slås upp med spelarens text saknar prototyp (`Object.setPrototypeOf(o, null)`),
   annars kraschar `toString` och `constructor`.
@@ -48,6 +48,11 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
   - Poäng: 1 per block, 0 för landat block eller öppnat hjälpkort, ledtråd gratis. Inga nivåhöjningar, bossfrågor eller laddningar, och inget i `term-highscores`. Full brunn: Claude vinner.
   - SQL är inte med: egen prompt, och en egen berättelse där Claude redan glömmer WHERE.
   - `term-duel` är `{"ps": 3, "bash": 1}`, högsta slagna nivån per skal (`duelBeaten` gör allt utom heltal 0 till 10 till 0). Claudes nivå är skild från startnivån (`otherLevel`).
+- **Nya kommandon** (2026-12-29): första gången visar blocket hela svaret ("skriv: ls"), andra gången bara namnet (`nameOf`), sedan inget. Ändrar bara vad som står på blocket, aldrig tempo, antal eller vilka uppgifter som dras: "ingen lugn start" gäller, och Repetera är ett nej, så inget schema och ingen lista över missade kommandon.
+  - Första besöket (`askShell`, `begin`): Enter startar en runda i Filer & mappar med visningen på, `m` går till menyn med den av. Skalet sparas först där, så att en omladdning mitt i frågan inte räknas som återbesök. Saknas `term-known` men `term-shell` finns är visningen av. Byts under inställningar, gäller nästa block.
+  - `term-known` är `{"on": true, "ps": {"fs|Lista filerna i mappen du står i": 2}, "bash": {}}`: paket och mall ur `TASKS`, 1 till 3. 3 är "kan" och det enda räknaren visar (`knownCount`). Löst utan ledtråd, hjälpkort eller landning ger ett steg om blocket visade något, annars 3 direkt (`knownStep`, `learn`). En kedja räknas på sista steget, och hjälp i ett tidigare steg följer med (`b.aided`). Ändras en uppgifts text i `TASKS` börjar den om på 0.
+  - `release()` sätter `b.stage` (0 svaret, 1 namnet, annars inget) och ritar raden före höjdmätningen. Samlade kedjor, quizet och Mot Claude visar inget; de två sista räknar inget heller.
+  - Halva poängen när svaret eller namnet stod på blocket, som en ledtråd, men full mat till Bit. Klick på ett sådant block går direkt till hjälpkortet, `hint` hoppar över det.
 - **Fri lek i menyn** (Patrik 2026-10-18): menyn har en egen värld utan block (`S.sandbox`, skapas i `menu()`), så att kommandoraden går att prova innan rundan. Allt skrivet körs med `run()` och inget räknas. Tom rad: Enter startar, siffror byter paket, ← → nivå, ↑ ↓ paket tills första kommandot (sedan historik). `start` startar också. `start()` och `quiz()` börjar om med `fresh()`, så leken följer inte med. Bokstavsgenvägarna `s` och `m` togs bort: de krockade med `mkdir` och `ls`. Testat i `sandbox.js` i scratchpad.
 - **Skal:** väljs vid första besöket (förval PowerShell på Windows), byts med klick i menyn
   och under inställningar (kugghjulet eller Ctrl+,), låst under en runda (`S.ps`). Spelet
@@ -142,7 +147,7 @@ Den gamla adressen `buildapp.se/ai/terminal.html` togs bort, ingen vidarebefordr
 - **Små påskägg (`egg`, `enterVim`, `train`, `KONAMI`, `palette`):** `vim`/`vi` i bash låser allt du skriver i vim tills `:q!`, `:wq` med flera (blocken faller under tiden; tips var tredje försök, Ctrl+C ger vims riktiga svar). `sl` kör ett tåg över brunnen och låser prompten i 3 sekunder. `sudo su`/`-i`/`-s` ger sudoers-raden, `sudo make me a sandwich` xkcd 149; `sudo` i PowerShell ger Windows 11:s riktiga "Sudo is disabled" (avläst på Patriks dator). Konami-koden växlar en grön CRT-skärm (`html.crt`), sparas inte. Ctrl+Shift+P, eller `>` i sökrutan, listar menyernas kommandon som en palett. Help, Svåra tecken (`DO.chars`) visar var ~, |, \, $ med flera sitter på svenskt tangentbord i Windows och Mac (Patrik hittade inte ~ 2026-10-17); hjälpkortet för ~ säger AltGr + ¨. Test `eggcheck.js` i scratchpad.
 - **Påskägget formatera om datorn:** `WIPE` fångar `rm -rf / --no-preserve-root`, `rm -rf /*`, `dd ... of=/dev/sd`, `mkfs`, `format C:`, `Format-Volume` och `Clear-Disk` (direkt, utan fråga, med flit: Patrik 2026-10-17, sådant ska aldrig köras på chans), `Remove-Item C:\ -Recurse`, `del /s /q C:\`. Vanlig `rm -rf /` ger fortfarande GNU:s spärr. bash ger kernel panic, PowerShell blåskärm med procent; sedan en svart skärm där man installerar om i fyra steg (`SETUP`), fel steg börjar om. Steget sparas i `term-crash`, så vanlig F5 startar i kraschen igen. Ctrl+F5 och Ctrl+Shift+R fångas i `keydown` och rensar nyckeln innan omladdningen (efteråt syns ingen skillnad mot F5); Shift-klick på omladdningsknappen går inte att se, rensad webbplatsdata fungerar alltid. Reducerad rörelse hoppar över procenträkningen. Test: `crashcheck.js`, `wipecheck.js` i scratchpad.
 - **Lagring:** `localStorage` på `buildapp.se`: `term-highscores`, `term-sound`,
-  `term-shell`, `term-crash`, `term-quiz`, `term-pet`, `term-duel`. Ursprunget är delat med `/ai/`, så data
+  `term-shell`, `term-crash`, `term-quiz`, `term-pet`, `term-duel`, `term-known`. Ursprunget är delat med `/ai/`, så data
   följde med flytten. Nycklarna redovisas i spelets egen `integritet.html` (sedan 2026-10-17,
   tidigare i `buildapp.se/ai/integritet.html`); en ny nyckel kräver att den sidan uppdateras.
 

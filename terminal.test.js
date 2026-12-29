@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO} =
-  new Function(src + '; return {TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO};')();
+const {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO} =
+  new Function(src + '; return {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -655,6 +655,27 @@ assert.ok(TASKS.some(t => /av en slump/.test(t[4]) && /find/.test([].concat(t[3]
 sh = shell(true);
 sh('Add-Content todo.md "- [ ] ny"'); assert.ok(sh.out('Get-Content todo.md').endsWith('\n- [ ] ny'));
 sh('echo "- [ ] två" >> todo.md'); assert.ok(sh.out('cat todo.md').endsWith('\n- [ ] två'));
+
+// Nya kommandon: det sparade läget tål vad som helst, och räknaren följer TASKS
+{
+  const flat = v => { const k = knownClean(v); return [k.on, {...k.ps}, {...k.bash}]; };
+  for (const v of [null, undefined, 5, 'x', [], true, {}, {on: 1, ps: 'x', bash: [3]}, {on: 'true', ps: {a: 99, b: -1, c: 1.5, d: '2', e: null, f: 0, g: [1]}}]) assert.deepStrictEqual(flat(v), [false, {}, {}], JSON.stringify(v));
+  assert.deepStrictEqual(flat({on: true, ps: {a: 1, b: 7}, bash: {c: 3}}), [true, {a: 1}, {c: 3}]);
+  const evil = knownClean(JSON.parse('{"on":true,"ps":{"__proto__":3,"x":2},"bash":{"__proto__":{"x":3}}}'));
+  assert.strictEqual(evil.ps.x, 2); assert.strictEqual(evil.bash.x, undefined); assert.strictEqual(evil.ps.toString, undefined); assert.strictEqual(/** @type {any} */ ({}).x, undefined);
+  assert.deepStrictEqual([0, 1, 2, 3].map(v => knownStep(v, true)), [1, 2, 3, 3]); assert.deepStrictEqual([0, 1, 2, 3].map(v => knownStep(v, false)), [3, 3, 3, 3]);
+  assert.strictEqual(new Set(TASKS.map(taskKey)).size, TASKS.length, 'varje uppgift har en egen nyckel');
+  for (const ps of [false, true]) {
+    let sum = 0;
+    for (const pack of Object.keys(PACKS).filter(k => k !== 'all')) {
+      const mine = TASKS.filter(x => x[0] === pack && (!ps || x[5])), map = Object.fromEntries(mine.map((x, i) => [taskKey(x), i < 2 ? 3 : 2]));
+      assert.deepStrictEqual(knownCount({}, pack, ps), {n: 0, of: mine.length}); assert.deepStrictEqual(knownCount(map, pack, ps), {n: 2, of: mine.length}, 'bara 3 räknas');
+      if (pack !== 'sql') sum += mine.length;
+    }
+    assert.strictEqual(knownCount({}, 'all', ps).of, sum, 'Allt är paketen utom SQL');
+  }
+  assert.ok(knownCount({}, 'fs', false).of > knownCount({}, 'fs', true).of, 'uppgifter som bara finns i bash räknas inte i PowerShell');
+}
 
 console.log(`ok: ${TASKS.length} uppgifter, ${n} bash-svar och ${np} PowerShell-svar kontrollerade, låtsasskalet i båda skalen`);
 // Kedjor faller som block efter varandra: en text per steg, samma ifyllda namn i alla delar

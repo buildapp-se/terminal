@@ -13,6 +13,7 @@ Ett gratis webbläsarspel som lär ut bash, PowerShell och git i en låtsas-VS C
 - Mot Claude: du och en simulerad Claude tävlar om samma block, först till 10. Han är snabb men svarar ibland fel, och säger "Klart!" ändå. Tio nivåer. Allt körs lokalt, ingen AI-tjänst anropas.
 - Bit, terminaldjuret i sidopanelen, som växer i tvåpotenser, lär ut bitar och varnar för farliga kommandon.
 - Sök på `?` och klistra in ett kommando, så förklaras varje del och farliga kommandon får en varning. Inget körs.
+- Ny i terminalen? Första gången du möter ett kommando står det på blocket, andra gången bara namnet, sedan inget. Menyn räknar hur många du kan.
 - Ledtråd för halva poängen, Ctrl+R i historiken och en rad med Tab, pil upp och svåra tecken på telefon.
 - Kedjor, kombos med `&&`, agentläge (`claude`), quizläge och fri lek i menyn.
 - Inget konto, inget att installera. Bara inställningar och topplista sparas, lokalt i webbläsaren.

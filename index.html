@@ -139,6 +139,7 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 
 .blk .prog{color:var(--c);font-size:12px;margin-top:.2em}
 .blk .tip{color:var(--yellow);font-size:13px;margin-top:.25em}.blk.landed .tip{display:none}
+.blk .say{color:#E7E7E7;margin-top:.25em}.blk .say b{color:var(--yellow);font-weight:700}.blk.landed .say{display:none} /* nytt kommando: svaret står på blocket */
 .blk .foe{color:#D97757;font-size:13px;margin-top:.25em}.blk.landed .foe{display:none}
 .blk.done.taken{border-color:#D97757;box-shadow:0 0 18px #D97757} /* Claude hann före: hans färg, inte din gröna */
 .blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}
@@ -340,7 +341,7 @@ const PACKS = {
   fs: {name: 'Filer & mappar', tag: 'fil', c: '#4FC1FF', hint: 'mkdir, cd, ls, rm, mv, cp', psHint: 'New-Item, Set-Location, Get-ChildItem'},
   git: {name: 'Git & GitHub', tag: 'git', c: '#DCDCAA', hint: 'git, gh'},
   vett: {name: 'Terminalvett', tag: 'vett', c: '#4EC9B0', hint: 'ping, PATH, uv, ssh-keygen, winget', psHint: 'ipconfig, Resolve-DnsName, $env:PATH'},
-  cc: {name: 'Vad Claude gör', tag: 'claude', c: '#C586C0', hint: 'det Claude kör oftast: grep -n, head, git, curl -s, uv run', psHint: 'det Claude kör oftast: Get-Content, Select-String, Stop-Process, Get-NetTCPConnection'},
+  cc: {name: 'Vad Claude gör', tag: 'claude', c: '#C586C0', hint: 'det Claude kör oftast: grep -n, head, git, curl -s, uv run', psHint: 'det Claude kör oftast: Get-Content, Select-String, Stop-Process'},
   stop: {name: 'Vibe-kodaren', tag: 'du', c: '#D97757', hint: 'det du kör utan att veta vad det är: gh auth, git push, wrangler'},
   moln: {name: 'Cloudflare & Firebase', tag: 'moln', c: '#F38020', hint: 'wrangler, firebase'},
   sql: {name: 'SQL', tag: 'sql', c: '#6CB6FF', hint: 'sqlite3, SELECT, WHERE, BEGIN och ROLLBACK'},
@@ -2765,6 +2766,21 @@ function duelBeaten(/** @type {any} */ v) {
   return {ps: n(v?.ps), bash: n(v?.bash)};
 }
 
+// Hur väl du kan varje uppgift, som det låg i lagringen (term-known): {on, ps: {uppgift: 1 till 3}, bash: {...}}. Allt annat tas bort. 3 = kan.
+// Utan prototyp: nycklarna kommer ur lagringen.
+function knownClean(/** @type {any} */ raw) {
+  const side = (/** @type {any} */ o) => { const m = Object.create(null); if (o && typeof o === 'object' && !Array.isArray(o)) for (const [k, v] of Object.entries(o)) if (Number.isInteger(v) && v >= 1 && v <= 3) m[k] = v; return m; };
+  return {on: raw?.on === true, ps: side(raw?.ps), bash: side(raw?.bash)};
+}
+// Löst utan hjälp: ett steg i taget medan blocket visar något (hela svaret, sedan bara namnet), annars kan du det direkt
+const knownStep = (/** @type {number} */ value, /** @type {boolean} */ shown) => (shown ? Math.min(3, value + 1) : 3);
+const taskKey = (/** @type {any[]} */ t) => `${t[0]}|${t[2]}`;
+// Hur många av paketets uppgifter du kan, av dem som finns i skalet
+function knownCount(/** @type {Record<string, number>} */ map, /** @type {string} */ pack, /** @type {boolean} */ ps) {
+  const all = TASKS.filter(t => inPack(t, pack) && (!ps || t[5]));
+  return {n: all.filter(t => map[taskKey(t)] === 3).length, of: all.length};
+}
+
 // Grenarna som riktig git: lokala i g.branches, GitHubs (POOLS.b) under remotes/origin/ tills man byter till dem.
 // Ändrar g, ger utskriften (undefined: OUT svarar) eller kastar gits riktiga fel. inRepo false: mappen är inte ett repo.
 const REMOTE = ['main', ...POOLS.b], NEEDREPO = new Set(['status', 'add', 'commit', 'log', 'show', 'branch', 'switch', 'checkout', 'merge', 'diff', 'restore', 'stash', 'reset', 'push', 'pull', 'fetch', 'remote', 'blame', 'tag', 'ls-files', 'check-ignore']);
@@ -3006,6 +3022,28 @@ const promptHTML = (ps, cwd = ['projekt']) => S?.vim ? '<span class="dim">~</spa
   `<span class="u">du@buildapp</span>:<span class="p">${esc(['~', ...cwd].join('/'))}</span>$ `;
 let mode = 'menu', S = null, last = performance.now(), hist = [], hpos = 0, draft = '', shared = '';
 
+// ---------- nya kommandon ----------
+// Första gången står hela svaret på blocket, andra gången bara kommandots namn, sedan inget (known.on). Styr bara det och räknaren, aldrig vilka block som kommer.
+// Den som redan spelat (term-shell finns) har ingen nyckel än: known.on är då falskt, så att inga svar dyker upp oombett.
+const LEARN = 'term-known';
+let known = knownClean(load(LEARN, null));
+const knownMap = () => known[(S?.ps ?? isPS()) ? 'ps' : 'bash'];
+// Det högsta av flikens och lagringens värden: en annan flik kan ha sparat sedan sidan laddades, och en full lagring kan ligga efter
+function knownSave() {
+  const old = knownClean(load(LEARN, null));
+  for (const sh of ['ps', 'bash']) for (const k in old[sh]) known[sh][k] = Math.max(old[sh][k], known[sh][k] ?? 0);
+  save(LEARN, known);
+}
+window.addEventListener('storage', e => { if (e.key === LEARN && e.newValue) known.on = knownClean(load(LEARN, null)).on; }); // av eller på i en annan flik
+function learn(/** @type {any} */ b) {
+  const map = knownMap(), k = taskKey(b.task), was = map[k] ?? 0;
+  map[k] = knownStep(was, b.stage < 2);
+  if (map[k] === was) return;
+  knownSave();
+  for (const st of fill(b.task, a => a[0], S.ps).steps) S.learned.add(nameOf(st[0].raw, S.ps));
+}
+const knownLine = (/** @type {string} */ pack) => { const {n, of} = knownCount(knownMap(), pack, S?.ps ?? isPS()); return n ? `Du kan ${n} av ${of} kommandon i ${PACKS[pack].name}.` : ''; };
+
 function laneCount() { const w = well.clientWidth; return w < 560 ? 1 : w < 980 ? 2 : 3; }
 const toLane = (el, lane, n) => { el.style.left = `calc(${lane * 100 / n}% + 4px)`; el.style.width = `calc(${100 / n}% - 8px)`; };
 // Antalet filer följer brunnens bredd (fönstret, Bits panel) mitt i rundan. Landade block flyttas inte: två staplar
@@ -3035,6 +3073,8 @@ function start() {
     S.H = well.clientHeight; // ställningen tar en rad av brunnen
     out(`# Du mot Claude på nivå ${S.level}, ${PACKS[S.pack].name}. Först till ${DUELTO} vinner. ${stop} pausar er båda.`, 'cmt');
   } else out(`# ${PACKS[S.pack].name}, nivå ${S.level}. Lös vilket block som helst. ${stop} pausar.`, 'cmt');
+  const shows = known.on && !S.duel;
+  if (shows) out('# Nya kommandon står på blocket första gången. Skriv av det och tryck Enter.', 'cmt');
   if (S.pack === 'sql') out('# I mappen ligger butik.db: en liten påhittad butik med kunder och ordrar.', 'cmt');
   mode = 'play';
   screen.hidden = true;
@@ -3043,7 +3083,7 @@ function start() {
   music();
   render();
   petFeel('happy', 1200);
-  if (!pet.hello) { pet.hello = true; save(PET, pet); petSay('Hej, jag är Bit! Jag äter en bit för varje steg du löser och växer vid 1, 2, 4, 8 och så vidare. Klicka på mig så ser du hur det går.', 'nytt', 12000); }
+  if (!pet.hello) { pet.hello = true; save(PET, pet); petSay(shows ? 'Hej, jag är Bit! Skriv kommandot som står på blocket och tryck Enter, så äter jag min första bit.' : 'Hej, jag är Bit! Jag äter en bit för varje steg du löser och växer vid 1, 2, 4, 8 och så vidare. Klicka på mig så ser du hur det går.', 'nytt', 12000); }
 }
 // Ny värld: filsystemet, mappen, git och en tom logg. Spelet och quizet börjar båda här.
 function fresh() {
@@ -3052,7 +3092,7 @@ function fresh() {
   well.querySelectorAll('.blk').forEach(e => e.remove());
   duelRow.hidden = true;
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
-    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), lanes: laneCount(), H: well.clientHeight};
+    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), learned: new Set(), lanes: laneCount(), H: well.clientHeight};
   S.commits = [...(S.origin.get('main') ?? [])]; S.refs.set('main', S.commits);
   if (prefs.pack === 'sql') addDb(S.fs);
   log.replaceChildren();
@@ -3142,9 +3182,12 @@ function release(b, lane) {
   el.className = 'blk';
   el.style.setProperty('--c', PACKS[b.pack].c);
   toLane(el, lane, S.lanes);
+  const raw = b.steps[0][0].raw, name = nameOf(raw, S.ps);
+  b.stage = known.on && !S.duel && b.steps.length === 1 ? knownMap()[taskKey(b.task)] ?? 0 : 2; // 0: hela svaret, 1: namnet, annars inget. Samlade kedjor visar inget
+  b.last = !b.then?.length; // sista steget i kedjan: advance() nollar then
   const risk = b.steps.map(s => danger(s[0].raw)).find(Boolean); // dcg hade stoppat svaret: syns innan man skriver
   el.innerHTML = `<span class="tag">${PACKS[b.pack].tag}</span>${risk ? `<span class="risk" title="${esc(risk.rule ? 'dcg hade stoppat Claude här' : 'farligt, fast dcg släpper igenom det')}">⚠</span>` : ''}<button class="hlp" tabindex="-1" aria-label="hjälp för blocket">?</button><p>${esc(b.text)}</p>` +
-    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + '<p class="tip" hidden></p><p class="foe" aria-hidden="true" hidden></p><code class="ans"></code>';
+    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + (b.stage > 1 ? '' : `<p class="say">${b.stage ? `<b>${esc(name)}</b>${name === raw ? '' : ' …'}` : `skriv: <b>${esc(show(raw))}</b>`}</p>`) + '<p class="tip" hidden></p><p class="foe" aria-hidden="true" hidden></p><code class="ans"></code>';
   el.addEventListener('click', () => tip(b));
   well.append(el);
   Object.assign(b, {el, lane, step: 0, landed: false, h: el.offsetHeight});
@@ -3207,7 +3250,7 @@ function points(b, combo, level) {
   if (b.helped) return 0; // hjälpkort eller sökning: blocket räknas, men ger inga poäng
   const base = 10 * level * b.steps.length;
   if (b.landed) return Math.round(base / 2); // ingen kombo på missade block, annars lönar det sig att vänta. En ledtråd halverar inte en gång till: svaret syns redan
-  return Math.round(base * (2 - Math.max(0, b.y) / S.H) / (b.hinted ? 2 : 1)) * combo;
+  return Math.round(base * (2 - Math.max(0, b.y) / S.H) / (b.hinted || b.stage < 2 ? 2 : 1)) * combo; // svaret eller namnet på blocket är värt lika mycket som en ledtråd
 }
 
 // ---------- mot Claude ----------
@@ -3981,11 +4024,11 @@ function explain(u, bad, msgs) {
 function advance(b, hits) {
   if (++b.step === b.steps.length) hits.push(b);
   else if (b.step < b.steps.length) { b.el.querySelector('.tip').hidden = true; b.h = b.el.offsetHeight; b.el.querySelector('.prog').textContent = `steg ${b.step + 1} av ${b.steps.length}`; if (b.landed) { b.el.querySelector('.ans').textContent = sig(b.steps[b.step][0].raw) + show(b.steps[b.step][0].raw); b.h = b.el.offsetHeight; } }
-  if (b.then?.length) { const [next, ...rest] = b.then; b.then = null; release(Object.assign(next, {then: rest}), b.lane); }
+  if (b.then?.length) { const [next, ...rest] = b.then; b.then = null; release(Object.assign(next, {then: rest, aided: b.aided || b.helped || b.hinted || b.landed}), b.lane); }
 }
 function hintNext() {
-  const b = S.blocks.filter(x => !x.landed && !x.helped && x.hintAt !== x.step).sort((x, y) => y.y - x.y)[0];
-  return b && mode === 'play' ? tip(b) : out(`# inget block att ge ledtråd för just nu.${S.blocks.length ? ` ${S.sql ? '.help' : S.ps ? 'Get-Help' : 'man'} visar hela svaret.` : ''}`, 'cmt');
+  const b = S.blocks.filter(x => !x.landed && !x.helped && x.stage > 1 && x.hintAt !== x.step).sort((x, y) => y.y - x.y)[0]; // stage 0 och 1 visar redan namnet
+  return b && mode === 'play' ? tip(b) : out(`# ${S.blocks.some(x => !x.landed && x.stage < 2) ? 'kommandot står redan på blocket.' : 'inget block att ge ledtråd för just nu.'}${S.blocks.length ? ` ${S.sql ? '.help' : S.ps ? 'Get-Help' : 'man'} visar hela svaret.` : ''}`, 'cmt');
 }
 function run(raw) {
   if (!raw.trim()) return echo(raw, new Set());
@@ -4120,6 +4163,7 @@ function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /*
   for (const b of hits) {
     const p = S.duel ? duelPoints(b) : points(b, n, S.level);
     if (!S.duel) S.score += p;
+    if (!S.duel && b.last && !b.aided && !b.helped && !b.hinted && !b.landed) learn(b);
     S.cleared++;
     if (++S.streak % 10 === 0 && S.charges < 3 && !S.duel) { S.charges++; out('# 10 rätt i rad: +1 clear. Skriv clear när brunnen börjar bli full.', 'hot'); petSay('Tio rätt i rad! Du fick en clear. Skriv clear när brunnen börjar bli full, så rensas allt.', 'nytt'); }
     out(`# ${!S.duel ? `+${fmt(p)}` : p ? `du hann före Claude: +${p}` : b.landed ? 'landat block, ingen poäng' : 'hjälpkortet var öppet, ingen poäng'}  ${b.why}`, 'cmt');
@@ -4137,7 +4181,7 @@ function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /*
   if (errs) fail(errs); // varje fel räknas, så att ett makro med ; inte lönar sig
   if (errs && !progressed) {
     petFeel('sad', 1200);
-    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; petSay('Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn' + (S.duel ? '. Det kostar inget mot Claude.' : ' och kan ändå få halva poängen.') + ' Klicka igen för hela svaret.', 'tips', 10000); }
+    if (++S.stuck === 3 && !S.nudged) { S.nudged = true; petSay(S.blocks.some(b => !b.landed && !b.stage) ? 'Kört fast? Skriv precis det som står efter "skriv:" på blocket, och tryck Enter.' : 'Kört fast? Klicka på ett block, eller skriv hint, så får du kommandots namn' + (S.duel ? '. Det kostar inget mot Claude.' : ' och kan ändå få halva poängen.') + ' Klicka igen för hela svaret.', 'tips', 10000); }
   }
   stats();
   if (S.duel) duelScore(hits);
@@ -4197,6 +4241,7 @@ function menu() {
   const scores = scoresLoad(), quizKind = prefs.kind === 'quiz', duelKind = prefs.kind === 'duel', top = beaten()[isPS() ? 'ps' : 'bash'];
   screen.innerHTML = `<pre class="logo" aria-label="./terminal">${BANNER}</pre>
     <p>Uppgifter faller som block. Skriv rätt kommando innan de når botten. <span class="dim">Kommandoraden längst ner fungerar redan nu: prova <span class="hot">${isPS() ? 'Get-ChildItem' : 'ls'}</span>, <span class="hot">cd server</span> eller <span class="hot">git status</span>.</span></p>
+    ${prefs.kind === 'game' ? `<p id="known" class="hot"${knownLine(prefs.pack) ? '' : ' hidden'}>${knownLine(prefs.pack)}</p>` : ''}
     <div class="cols"><div>
     <h2># skal <span class="dim">(klicka, eller Ctrl+,)</span></h2>
     <div class="opts">${shellOpts()}</div>
@@ -4204,7 +4249,7 @@ function menu() {
     <div class="opts">${KINDS.map(([k, name, hint]) => `<button class="opt" data-kind="${k}" aria-pressed="${k === prefs.kind}">${name.padEnd(12)}<span class="dim">${hint}${k === 'duel' && top ? ` · slagen: nivå ${top}` : ''}</span></button>`).join('')}</div>
     <h2># paket <span class="dim">(↑ ↓ eller 1 till ${Object.keys(PACKS).length})</span></h2>
     <div class="opts">${Object.entries(PACKS).map(([k, p], i) =>
-      `<button class="opt" data-pack="${k}" aria-pressed="${k === prefs.pack}"${duelKind && k === 'sql' ? ' disabled' : ''}>[${i + 1}] ${p.name.padEnd(20)}<span class="dim">${quizKind ? (b => (b ? `bäst ${esc(b.r)} av ${esc(b.t)}` : 'inte gjort än'))(quizBest(k, isPS())) : duelKind && k === 'sql' ? 'bara i spel' : isPS() && p.psHint || p.hint}</span></button>`).join('')}</div>
+      `<button class="opt" data-pack="${k}" aria-pressed="${k === prefs.pack}"${duelKind && k === 'sql' ? ' disabled' : ''}>[${i + 1}] ${p.name.padEnd(20)}<span class="dim">${quizKind ? (b => (b ? `bäst ${esc(b.r)} av ${esc(b.t)}` : 'inte gjort än'))(quizBest(k, isPS())) : duelKind && k === 'sql' ? 'bara i spel' : (c => (!duelKind && c.n ? `kan ${c.n} av ${c.of} · ` : ''))(knownCount(knownMap(), k, isPS())) + (isPS() && p.psHint || p.hint)}</span></button>`).join('')}</div>
     ${quizKind ? '' : `<h2># ${duelKind ? 'Claudes nivå' : 'startnivå'} <span class="dim">(← →)</span></h2>
     <div class="lvl"><button data-lv="-1" aria-label="Lägre nivå">&lsaquo;</button><b id="lv">${prefs.level}</b><span class="hot" id="bar">[${'#'.repeat(prefs.level)}${'-'.repeat(10 - prefs.level)}]</span><button data-lv="1" aria-label="Högre nivå">&rsaquo;</button></div>`}
     <div class="actions"><button data-act="go"><kbd>Enter</kbd> ${quizKind ? 'starta quiz' : duelKind ? 'tävla mot Claude' : 'starta'}</button>${prefs.kind === 'game' ? `<button data-act="duel"${prefs.pack === 'sql' ? ' hidden' : ''}>tävla mot Claude</button>` : ''}<span class="dim">på tom rad, eller skriv start</span></div>
@@ -4212,7 +4257,7 @@ function menu() {
     <h2># så funkar det</h2>
     ${quizKind ? '<p>Tio frågor om paketets kommandon: välj kommandot till en uppgift, välj vad ett kommando gör, och para ihop fyra åt gången. Ingen tid, ingen brunn. Efteråt ser du hur många rätt du fick och vilka du ska öva på.</p>' : ''}
     ${duelKind ? '<p>Du och Claude delar terminal. Lös ett block före Claude och du får poängen. Först till 10 vinner. Du ser vad Claude skriver, men lita inte på det: ibland svarar Claude fel, och då är blocket värt 2 för dig.</p>' : ''}
-    <p${quizKind || duelKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block, eller skriv <span class="hot">hint</span>, för en ledtråd (halva poängen), och en gång till för hela svaret. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen.</p>
+    <p${quizKind || duelKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block, eller skriv <span class="hot">hint</span>, för en ledtråd (halva poängen), och en gång till för hela svaret. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen. ${known.on ? 'Ett nytt kommando står på blocket första gången, andra gången bara namnet, för halva poängen. Kugghjulet stänger av det.' : 'Vill du se svaret första gången du möter ett kommando? Slå på det under kugghjulet.'}</p>
     ${matchMedia('(pointer:coarse)').matches ? '<p class="hot">Spelas bäst med tangentbord.</p>' : ''}
     <h2># topplista</h2>
     ${scores.length ? `<table class="scores">${scores.map((s, i) => `<tr><td>${i + 1}.</td><td>${fmt(s.s)} p</td><td>nivå ${esc(s.l)}</td><td>${esc(s.c)} CPM</td><td class="dim">${esc(PACKS[s.p]?.name ?? '')}</td><td class="dim">${shName(s.sh)}</td><td class="dim">${new Date(s.d + 'T12:00').toLocaleDateString('sv-SE', {day: 'numeric', month: 'short'})}</td></tr>`).join('')}</table>` : '<p class="dim">Inga resultat än.</p>'}
@@ -4239,7 +4284,7 @@ function setShell(k) {
     prefs.shell = k;
     if (prefs.kind === 'duel') prefs.level = nextFoe(); else otherLevel = undefined;
   }
-  save(SHELL, k);
+  if (mode !== 'shell') save(SHELL, k); // första besöket sparas av begin(): annars vore en omladdning mitt i frågan ett återbesök
   applyShell();
   if (mode === 'menu') menu();
   else screen.querySelectorAll('[data-shell]').forEach(b => b.setAttribute('aria-pressed', b.dataset.shell === k));
@@ -4253,9 +4298,17 @@ function askShell() {
   screen.innerHTML = `<pre class="logo" aria-label="./terminal">${BANNER}</pre>
     <h2># vilket skal kör du?</h2>
     <div class="opts">${shellOpts()}</div>
-    <p class="dim"># förvalt: ${prefs.shell === 'ps' ? 'PowerShell, för att du sitter på Windows' : 'bash'}. Enter väljer, ↑ ↓ byter.</p>
-    <p class="dim"># går att ändra sen i menyn och under inställningar.</p>`;
+    <p class="dim"># förvalt: ${prefs.shell === 'ps' ? 'PowerShell, för att du sitter på Windows' : 'bash'}. ↑ ↓ byter, och det går att ändra sen i menyn.</p>
+    <p style="margin-top:.8em">Är du ny? Då står det på blocken vad du ska skriva, första gången du möter varje kommando.</p>
+    <div class="actions"><button data-act="fresher"><kbd>Enter</kbd> ny i terminalen: börja här</button><button data-act="knower"><kbd>m</kbd> jag kan redan lite: till menyn</button></div>`;
   screen.hidden = false;
+}
+// Svaret på första frågan: rakt in i en runda där nya kommandon står på blocken, eller till menyn som vanligt
+function begin(/** @type {boolean} */ on) {
+  save(SHELL, prefs.shell);
+  known.on = on;
+  knownSave();
+  on ? start() : menu();
 }
 
 // Inställningar, som i VS Code: kugghjulet längst ner i sidofältet eller Ctrl+,
@@ -4270,6 +4323,8 @@ function settings() {
   screen.innerHTML = `<p class="cmt"># inställningar</p>
     <h2># skal <span class="dim">${locked ? '(byts när rundan är slut)' : '(s byter)'}</span></h2>
     <div class="opts">${shellOpts(prefs.shell, locked)}</div>
+    <h2># nya kommandon <span class="dim">(svaret första gången, namnet andra gången, för halva poängen)</span></h2>
+    <div class="opts row"><button class="opt" data-known="1" aria-pressed="${known.on}">visa första gången</button><button class="opt" data-known="0" aria-pressed="${!known.on}">visa inte</button></div>
     <h2># ljud</h2>
     <div class="opts row"><button class="opt" data-snd="1" aria-pressed="${soundOn}">på</button><button class="opt" data-snd="0" aria-pressed="${!soundOn}">av</button></div>
     <h2># ljudmotor <span class="dim">(laddar om sidan)</span></h2>
@@ -4277,6 +4332,7 @@ function settings() {
     <p class="dim"># samma ruta: Ctrl+, eller kugghjulet längst ner till vänster</p>
     <div class="actions"><button data-act="back"><kbd>Esc</kbd> tillbaka</button></div>`;
   screen.hidden = false;
+  screen.scrollTop = 0; // menyn kan ha varit nedrullad
 }
 function closeSettings() {
   lit('terminal');
@@ -4307,6 +4363,8 @@ function setPack(k) {
   if (k === 'sql' && prefs.kind === 'duel') return;
   screen.querySelector('[data-act=duel]')?.toggleAttribute('hidden', k === 'sql');
   prefs.pack = k;
+  const can = screen.querySelector('#known');
+  if (can) can.hidden = !(can.textContent = knownLine(k));
   if (k === 'sql' && S?.sandbox) { addDb(S.fs); refreshSide(); } // butiken går att prova redan i menyn
   screen.querySelectorAll('[data-pack]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pack === k));
   screen.querySelector(`[data-pack="${k}"]`)?.scrollIntoView({block: 'nearest'}); // listan ligger ofta under kanten: pilarna valde något som inte syntes
@@ -4329,20 +4387,22 @@ function gameOver() {
   sfx(place === 1 && S.score > 0 ? 'newHighscore' : 'gameOver');
   petSay(`Rundan slut: ${fmt(S.score)} p på nivå ${S.level}, ${S.cleared} block.${S.fed ? ` Jag åt ${bitar(S.fed)}. Tack!` : ''}${place === 1 && S.score > 0 ? ' Nytt rekord!' : ''}`, 'nytt');
   shared = `./terminal · ${PACKS[S.pack].name} · ${shName(entry.sh)} · nivå ${S.level} · ${fmt(S.score)} p · ${cpm()} CPM\nhttps://buildapp.se/terminal/`;
+  const drilled = [...S.learned], can = knownLine(S.pack);
   screen.innerHTML = `<p class="dim">The terminal process "${S.ps ? 'C:&#92;WINDOWS&#92;System32&#92;WindowsPowerShell&#92;v1.0&#92;powershell.exe' : '/usr/bin/bash'}" terminated with exit code: 1.</p>
     <pre class="logo over" aria-label="Game over">${OVER}</pre>
     <p><span class="hot">${fmt(S.score)} p</span> · nivå ${S.level} · ${cpm()} CPM · ${S.cleared} block · ${S.errors} fel</p>
     <p class="${place === 1 ? 'hot' : 'dim'}">${place === 1 && S.score > 0 ? 'Nytt rekord!' : !place ? 'Rundor utan poäng hamnar inte på topplistan.' : place <= 10 ? `Plats ${place} på din topplista.` : 'Utanför topp 10.'}</p>${lost ? UNSAVED : ''}
+    ${drilled.length ? `<p>Övat den här rundan: <span class="hot">${esc(drilled.slice(0, 6).join(', '))}</span>${drilled.length > 6 ? ` och ${drilled.length - 6} till` : ''}</p>` : ''}${can ? `<p>${can}</p>` : ''}
     <div class="actions"><button data-act="start"><kbd>Enter</kbd> spela igen</button><button data-act="share"><kbd>d</kbd> dela</button><button data-act="menu"><kbd>Esc</kbd> meny</button></div>
     <p id="shared" class="cmt"></p>`;
   screen.hidden = false;
 }
 
 // Första klicket på ett block, och kommandot hint: kommandots namn, för halva poängen. Andra klicket öppnar hjälpkortet.
-// Ett landat block visar redan svaret, så där finns ingen ledtråd att ge.
+// Ett landat block visar redan svaret, och ett nytt kommando svaret eller namnet, så där finns ingen ledtråd att ge.
 function tip(b) {
   if (mode !== 'play') return;
-  if (b.landed || b.helped || b.hintAt === b.step) return help(b);
+  if (b.landed || b.helped || b.stage < 2 || b.hintAt === b.step) return help(b);
   b.hinted = true; b.hintAt = b.step;
   const raw = b.steps[b.step][0].raw, name = nameOf(raw, S.ps), all = name === raw, p = b.el.querySelector('.tip');
   p.textContent = all ? name : `${name} …`;
@@ -4501,7 +4561,7 @@ screen.addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.pack) setPack(t.dataset.pack);
-  if (t.dataset.shell && !t.disabled) { setShell(t.dataset.shell); if (mode === 'shell') menu(); }
+  if (t.dataset.shell && !t.disabled) setShell(t.dataset.shell);
   if (t.dataset.ljud !== undefined && t.dataset.ljud !== ljud) { const u = new URL(location.href); t.dataset.ljud ? u.searchParams.set('ljud', t.dataset.ljud) : u.searchParams.delete('ljud'); location.href = u.href; return; }
   if (t.dataset.snd) { setSound(t.dataset.snd === '1'); screen.querySelectorAll('[data-snd]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.snd === '1') === soundOn)); }
   if (t.dataset.lv) setLevel(+t.dataset.lv);
@@ -4509,7 +4569,8 @@ screen.addEventListener('click', e => {
   if (t.dataset.qc) quizPick(+t.dataset.qc);
   if (t.dataset.qd) quizMatch(+t.dataset.qd);
   if (t.dataset.kind) setKind(t.dataset.kind);
-  ({start, duel, share, menu, bossEnd, quiz, quizNext, go, resume: () => pause(false), quit: gameOver, back: closeSettings})[t.dataset.act]?.();
+  if (t.dataset.known) { known.on = t.dataset.known === '1'; knownSave(); screen.querySelectorAll('[data-known]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.known === '1') === known.on)); }
+  ({start, fresher: () => begin(true), knower: () => begin(false), duel, share, menu, bossEnd, quiz, quizNext, go, resume: () => pause(false), quit: gameOver, back: closeSettings})[t.dataset.act]?.();
   cmd.focus();
 });
 
@@ -6182,7 +6243,8 @@ cmd.addEventListener('keydown', e => {
   if (k !== 'ArrowUp') upRow = 0;
   if (e.ctrlKey && k === ',' && mode !== 'shell' && mode !== 'over') { e.preventDefault(); return settings(); }
   if (mode === 'shell') {
-    if (k === 'Enter') { setShell(prefs.shell); menu(); }
+    if (k === 'Enter') begin(true);
+    else if (k === 'm' && !e.ctrlKey && !e.metaKey && !e.altKey) begin(false);
     else if (['ArrowUp', 'ArrowDown', '1', '2'].includes(k)) setShell(k === '1' ? 'ps' : k === '2' ? 'bash' : otherShell());
     else if (!typing(e)) return;
     return e.preventDefault();

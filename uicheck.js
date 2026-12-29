@@ -1,5 +1,5 @@
 // Spelar sidan som en användare i 393 och 1280 px, båda skalen, och kontrollerar det terminal.test.js inte ser (layout, fokus, tangenter).
-// node uicheck.js [url], standard http://localhost:8766/
+// node uicheck.js [url] [del av namnet], standard http://localhost:8766/ och alla
 const {chromium} = require('C:/dev/abf-fackligastudier/node_modules/playwright');
 const assert = require('assert'), url = process.argv[2] || 'http://localhost:8766/';
 /** @type {[string, (p: any, x: any) => Promise<void>][]} */
@@ -165,6 +165,58 @@ const CHECKS = [
     await p.click('[data-kind=duel]'); assert.strictEqual(await p.innerText('#lv'), '6'); await p.click(`[data-shell=${other}]`); assert.strictEqual(await p.innerText('#lv'), '1', 'inget slaget i det andra skalet');
     await p.click('[data-kind=game]'); await p.click(`[data-shell=${sh}]`); assert.strictEqual(await p.innerText('#lv'), '1'); await p.click('[data-kind=duel]'); assert.strictEqual(await p.innerText('#lv'), '6');
   }],
+  ['nya kommandon: första besöket går rakt till ett block som visar svaret, och det svaret löser blocket', async (p, {sh}) => {
+    await first(p); assert.strictEqual(await p.evaluate(() => mode), 'shell');
+    await p.click(`[data-shell=${sh}]`); assert.deepStrictEqual(await p.evaluate(() => [mode, prefs.shell, localStorage.getItem('term-shell')]), ['shell', sh, null], 'ett klick på skalet väljer bara');
+    for (const a of ['fresher', 'knower']) assert.ok(await p.evaluate(a => { const e = $(`[data-act=${a}]`), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, a), a + ' syns');
+    await p.keyboard.press('Enter'); assert.deepStrictEqual(await p.evaluate(() => [mode, S.pack, S.level, !!S.duel, S.ps]), ['play', 'fs', 1, false, sh === 'ps']);
+    await p.waitForSelector('.blk .say'); assert.match(await p.innerText('.say'), /^skriv: /); assert.match(await p.innerText('#log'), /Nya kommandon står på blocket/);
+    const text = await p.innerText('.say b'), key = await p.evaluate(() => taskKey(S.blocks[0].task)); await p.keyboard.type(text); await p.keyboard.press('Enter');
+    assert.deepStrictEqual(await p.evaluate(() => [S.cleared, S.score > 0 && S.score <= 10, pet.bits, S.errors]), [1, true, 1, 0]); assert.deepStrictEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('term-known'))), {on: true, ps: {}, bash: {}, [sh]: {[key]: 1}});
+  }],
+  ['nya kommandon: hela svaret, namnet, inget, och räknaren stiger när du kan det', async (p, {cmd, wide}) => {
+    const put = (o = {}) => p.evaluate(o => { S.spawnIn = 1e9; S.blocks.slice().forEach(remove); release({...fill(TASKS.find(t => t[2] === 'Se vilka filer som ändrats sedan senaste commit'), a => a[0], S.ps), then: []}, 0); const b = S.blocks[0]; b.y = 5; if (o.low) { b.y = S.H; tick(.05); } return [b.el.querySelector('.say')?.textContent ?? null, b.h === b.el.offsetHeight]; }, o);
+    const val = () => p.evaluate(() => knownMap()['git|Se vilka filer som ändrats sedan senaste commit'] ?? 0);
+    await p.evaluate(() => { known.on = true; prefs.pack = 'git'; start(); });
+    assert.deepStrictEqual(await put(), ['skriv: git status', true]); await p.click('.blk:not(.done)'); assert.strictEqual(await p.evaluate(() => mode), 'pause', 'klick går direkt till hjälpkortet'); await p.keyboard.press('Escape'); await cmd('git status'); assert.strictEqual(await val(), 0, 'hjälpkortet räknas inte');
+    await put({low: true}); assert.ok(!await p.isVisible('.blk:not(.done) .say'), 'landat block visar svaret en gång'); await cmd('git status'); assert.strictEqual(await val(), 0, 'landat räknas inte');
+    await put(); await cmd('hint'); assert.strictEqual(await p.evaluate(() => mode), 'play'); await cmd('git status'); assert.strictEqual(await val(), 1);
+    assert.strictEqual((await put())[0], 'git status'); await cmd('git status'); assert.strictEqual(await val(), 2);
+    assert.strictEqual((await put())[0], null); await cmd('hint'); await cmd('git status'); assert.strictEqual(await val(), 2, 'ledtråd räknas inte');
+    await p.evaluate(() => { gameOver(); }); assert.match(await p.innerText('#screen'), /Övat den här rundan: git status/); assert.doesNotMatch(await p.innerText('#screen'), /Du kan/); await p.evaluate(() => menu()); assert.ok(!await p.isVisible('#known'));
+    await p.evaluate(() => start()); await put(); await cmd('git status'); assert.strictEqual(await val(), 3);
+    const of = await p.evaluate(() => TASKS.filter(t => t[0] === 'git' && (!S.ps || t[5])).length); await p.evaluate(() => gameOver()); assert.ok((await p.innerText('#screen')).includes(`Du kan 1 av ${of} kommandon i Git & GitHub.`));
+    await p.reload(); await p.keyboard.press('2'); assert.strictEqual(await p.innerText('#known'), `Du kan 1 av ${of} kommandon i Git & GitHub.`); assert.ok((await p.innerText('[data-pack=git]')).includes(`kan 1 av ${of}`));
+    if (wide) assert.ok(await p.evaluate(() => { $('#screen').scrollTop = 0; const r = $('#known').getBoundingClientRect(), w = $('#screen').getBoundingClientRect(), a = $('.screen .actions').getBoundingClientRect(); return r.top >= w.top && r.bottom <= a.top; }), 'syns utan att rulla');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && $('#screen').scrollWidth <= $('#screen').clientWidth), 'ingen sidledsrullning'); await p.keyboard.press('1'); assert.ok(!await p.isVisible('#known'));
+  }],
+  ['nya kommandon: en kedja är ett steg, och hjälp i ett tidigare led räknas', async p => {
+    const r = await p.evaluate(() => {
+      const o = [], pick = (a, k) => (k === 'd' ? 'demo' : a[0]), t = TASKS.find(t => t[2] === 'Skapa mappen {d}, gå in i den och skapa filen {f}'), k = taskKey(t);
+      const play = help => { known.on = true; prefs.pack = 'fs'; start(); S.spawnIn = 1e9; const [a, ...rest] = chainParts(fill(t, pick, S.ps)); release(Object.assign(a, {then: rest}), 0); let n = 0; while (S.blocks.length && n < 9) { const b = S.blocks[0]; b.y = 5; o.push(b.stage); if (help && !n) b.helped = true; run(show(b.steps[0][0].raw)); n++; } o.push('=' + (knownMap()[k] ?? 0), n > 1); };
+      play(true); play(false); play(false);
+      S.blocks.length = 0; release({...fill(t, pick, S.ps), then: []}, 0); o.push(S.blocks[0].el.querySelector('.say')); return o;
+    });
+    const n = r.indexOf('=0'); assert.ok(n > 1, r.join()); assert.deepStrictEqual(r, [...Array(n).fill(0), '=0', true, ...Array(n).fill(0), '=1', true, ...Array(n).fill(1), '=2', true, null]);
+  }],
+  ['nya kommandon: av för den som redan spelat, m går till menyn, inställningen och Mot Claude', async (p, {cmd, sh}) => {
+    const says = () => p.evaluate(() => { for (let i = 0; i < 30; i++) tick(.05); return [S.blocks.length > 0, !!$('.blk:not(.done) .say')]; });
+    await cmd('start'); assert.deepStrictEqual(await says(), [true, false], 'bara term-shell sparat'); assert.doesNotMatch(await p.innerText('#log'), /Nya kommandon/);
+    await p.evaluate(() => { const b = S.blocks[0]; run(show(b.steps[0][0].raw)); }); assert.ok(await p.evaluate(() => Object.values(knownMap()).includes(3)), 'löst utan hjälp: kan');
+    await p.evaluate(() => { gameOver(); menu(); settings(); }); await p.click('[data-known="1"]'); assert.strictEqual(await p.getAttribute('[data-known="1"]', 'aria-pressed'), 'true'); await p.keyboard.press('Escape'); await p.evaluate(() => { known[S.ps ? 'ps' : 'bash'] = {}; });
+    await cmd('start'); assert.deepStrictEqual(await says(), [true, true]);
+    await p.evaluate(() => { gameOver(); menu(); }); const before = await p.evaluate(() => localStorage.getItem('term-known')); await cmd('duel'); assert.deepStrictEqual(await says(), [true, false], 'Mot Claude'); await p.evaluate(() => { const b = S.blocks[0]; run(show(b.steps[0][0].raw)); }); assert.strictEqual(await p.evaluate(() => S.duel.you), 1); assert.strictEqual(await p.evaluate(() => localStorage.getItem('term-known')), before);
+    // en annan flik har sparat mer: det skrivs inte över
+    await p.evaluate(sh => { localStorage.setItem('term-known', JSON.stringify({on: true, [sh]: {'git|x': 3}})); gameOver(); setKind('game'); prefs.pack = 'fs'; start(); for (let i = 0; i < 30; i++) tick(.05); const b = S.blocks[0]; run(show(b.steps[0][0].raw)); }, sh); assert.strictEqual(await p.evaluate(sh => JSON.parse(localStorage.getItem('term-known'))[sh]['git|x'], sh), 3);
+    await first(p); await p.keyboard.press('m'); assert.deepStrictEqual(await p.evaluate(() => [mode, known.on, JSON.parse(localStorage.getItem('term-known')).on, cmd.value]), ['menu', false, false, '']);
+  }],
+  ['nya kommandon: trasigt värde och full lagring stoppar inget, och långa svar ryms i blocket', async p => {
+    for (const v of ['5', '[]', '{"on":true,"ps":7,"bash":{"x":99}}', '{']) { await p.evaluate(v => localStorage.setItem('term-known', v), v); await p.reload(); assert.strictEqual(await p.evaluate(() => mode), 'menu'); }
+    const r = await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; known.on = true; prefs.pack = 'all'; start(); S.spawnIn = 1e9; const bad = [];
+      for (const t of TASKS.filter(t => !S.ps || t[5])) for (const b of chainParts(fill(t, a => a.at(-1), S.ps))) { release({...b, then: []}, 0); const x = S.blocks.pop(); if (x.h !== x.el.offsetHeight || x.el.scrollWidth > x.el.clientWidth + 1 || !x.el.querySelector('.say')) bad.push(b.text); x.el.remove(); }
+      const g = fill(TASKS.find(t => t[2] === 'Se vilka filer som ändrats sedan senaste commit'), a => a[0], S.ps); for (let i = 0; i < 2; i++) { release({...g, then: []}, 0); S.blocks[0].y = 5; run('git status'); } bad.push(knownMap()[taskKey(g.task)]); return bad; });
+    assert.deepStrictEqual(r, [2], 'minnet räcker under besöket');
+  }],
   ['quizets bästa resultat sparas bara när det är bättre', async (p, {sh}) => {
     const play = n => p.evaluate(n => { prefs.pack = 'git'; quiz(); Q.right = n; Q.i = Q.qs.length; quizEnd(); return JSON.parse(localStorage.getItem('term-quiz') ?? '{}'); }, n);
     const key = `git-${sh}`; assert.deepStrictEqual(await play(0), {}); assert.strictEqual((await play(5))[key].r, 5); assert.strictEqual((await play(3))[key].r, 5); assert.strictEqual((await play(9))[key].r, 9);
@@ -186,9 +238,14 @@ const CHECKS = [
     assert.deepStrictEqual(await p.evaluate(() => [mode, document.activeElement.id]), ['menu', 'cmd']);
   }],
 ];
+// Som en ny besökare: tom lagring (init-skriptet nedan sätter annars term-shell)
+async function first(/** @type {any} */ p) {
+  await p.addInitScript(() => { if (!sessionStorage.getItem('ny')) { sessionStorage.setItem('ny', '1'); localStorage.clear(); localStorage.setItem('term-sound', 'false'); } });
+  await p.reload(); await p.waitForFunction(() => document.activeElement?.id === 'cmd');
+}
 (async () => {
   const b = await chromium.launch(), bad = [];
-  for (const sh of ['bash', 'ps']) for (const w of [393, 1280]) for (const [name, fn] of CHECKS) {
+  for (const sh of ['bash', 'ps']) for (const w of [393, 1280]) for (const [name, fn] of CHECKS.filter(([n]) => n.includes(process.argv[3] ?? ''))) {
     const wide = w > 700, c = await b.newContext({viewport: {width: w, height: wide ? 800 : 851}, hasTouch: !wide, isMobile: !wide}), p = await c.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message));
     await p.addInitScript(s => { localStorage.setItem('term-shell', JSON.stringify(s)); localStorage.setItem('term-sound', 'false'); }, sh);

@@ -298,3 +298,15 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [x] `[P3]` Blocket sa "Claude hade fel · 2 poäng" även när hjälpkortet eller sökrutan gjort det värt 0.
 - [x] `[P3]` Bytte man skal i menyn stod Claudes nivå kvar från det andra skalet (nivå 6 i bash fast inget var slaget där). `help` lovade en laddning som inte finns i läget. I WebKit ritades Claudes punkt som en blå emoji. "Claude svarade fel" kunde vara osant för `cd ~/mapp` i kedjan Skapa mappen, gå in, skapa filen.
 - Tester: `terminal.test.js` och en ny kontroll i `uicheck.js`, röda före rättningen (utom emojin, `help`-raden och `cd ~/mapp`, som är kontrollerade för hand). Höll: alla par av uppgift och felsvar lästa, 240 dueller med konstig inmatning i Chromium och WebKit utan JS-fel eller anrop utanför sidan, omladdning mitt i en duell, gammal topplista och Bit kvar.
+
+## Nya kommandon visas på blocket 2026-12-29 (idé ur en jämförelse med CLI Adventures, WebTerm Learn med flera, ingen kod eller text därifrån)
+
+- [x] `[P2]` Den som aldrig öppnat en terminal fick "Lista filerna i mappen du står i" utan att något sa vad man skriver. Nu går första besöket rakt in i en runda där nya kommandon står på blocket, och menyn och resultatet räknar hur många du kan (regler i CONTEXT, "Nya kommandon"). Verifierat: `terminal.test.js`, `uicheck.js` (fem nya kontroller, 393 och 1 280 px, båda skalen), `stallcheck.js` (fs, git, sql, all och dueller), axe 0 fel i sex lägen. En robot som bara skriver av blocken i två tecken per sekund spelade fyra rundor på knappt fem minuter: första blocket löst inom 8 sekunder, 14 till 20 lösta block per runda, fem av de fem första försöken rätt i tre rundor och fyra av fem i den fjärde (PowerShell, 393 px: andra gången `Set-Location` står bara namnet, och roboten la inte till mappen).
+- På köpet: inställningarna öppnas överst även när menyn var nedrullad.
+- [ ] Patriks smak: är svaret, namnet, inget rätt takt, eller ska svaret stå två gånger? `release()` och `knownStep`.
+- [ ] Patriks smak: halva poängen för ett visat svar, eller full poäng för det allra första?
+- [ ] `[P3]` `needs-triage` Startmenyn får inte plats i 1 280 x 800 (redan noterat under Mot Claude). Nya besökare går nu förbi den, så det gäller mest återbesök.
+- [ ] `[P3]` `needs-triage` Gör Claude snabbare på nivå 1 (`claudePace`): duellerna i 4 tecken per sekund slutade 10-0. Samma smakfråga som under Mot Claude.
+- [ ] `[P3]` `needs-triage` Säg att Claudes fel är värt 2 poäng redan i duellens öppningsrad. I dag står det på blocket och i menyn under kanten.
+- [ ] `[P3]` `needs-triage` Bossfrågan vid första nivåhöjningen kommer ur AI-quizet och handlar inte om kommandona nybörjaren just lärt sig. En fråga ur rundans paket vore närmare, men Patrik gillar AI-frågorna, så det kräver hans ja.
+- Spöklinjen mot din egen bästa runda föreslogs igen och står redan under Mot Claude.
