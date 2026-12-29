@@ -140,6 +140,7 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .blk .prog{color:var(--c);font-size:12px;margin-top:.2em}
 .blk .tip{color:var(--yellow);font-size:13px;margin-top:.25em}.blk.landed .tip{display:none}
 .blk .say{color:#E7E7E7;margin-top:.25em}.blk .say b{color:var(--yellow);font-weight:700}.blk.landed .say{display:none} /* nytt kommando: svaret står på blocket */
+.say i{font-style:normal}.say .lit{color:var(--green)}.say .next{text-decoration:underline 2px;text-underline-offset:3px} /* bokstäverna du skrivit; bara färg och streck, så att blockets höjd inte ändras */
 .blk .foe{color:#D97757;font-size:13px;margin-top:.25em}.blk.landed .foe{display:none}
 .blk.done.taken{border-color:#D97757;box-shadow:0 0 18px #D97757} /* Claude hann före: hans färg, inte din gröna */
 .blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}
@@ -147,6 +148,15 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .blk.landed p{color:var(--dim)}
 .blk.landed .ans{display:block}
 .blk.done{opacity:0;border-color:var(--green);box-shadow:0 0 18px var(--green)}
+/* Träffen: raden skjuts upp från prompten (.shot), blocket väntar in den (.aim) och poängen visas där (.gain). Tiderna hör ihop med shoot() */
+.blk.aim{transition:opacity .12s .18s,border-color 0s .18s,box-shadow 0s .18s}
+.shot,.gain{position:absolute;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.shot{z-index:4;max-width:min(40ch,100%);font-size:13px;color:var(--green);text-shadow:0 0 12px var(--green);animation:shot .18s ease-in both}
+@keyframes shot{to{transform:translate(var(--dx),var(--dy))}}
+.gain{z-index:6;max-width:min(40ch,100%);padding:2px 12px 4px;background:var(--bg);color:var(--fg);font-size:13px;text-align:center;animation:gain .62s .18s both}
+.gain b,.gain span{display:block;overflow:hidden;text-overflow:ellipsis}.gain b{color:var(--green);font-size:26px;line-height:1.2}.gain.none b{color:var(--dim);font-weight:400}
+.screen:not([hidden])~.gain{display:none} /* paus, bossfråga eller resultat mitt i träffen */
+@keyframes gain{0%{opacity:0;transform:translateY(10px)}12%{opacity:1}75%{opacity:1}100%{opacity:0;transform:none}}
 .blk.miss{animation:shake .25s}
 .blk{cursor:help}.blk:hover{box-shadow:0 0 0 1px var(--c)}
 .blk .risk{position:absolute;top:-.75em;right:2.6em;padding:0 .25em;background:var(--bg);color:#F14C4C;font-size:12px}
@@ -255,7 +265,7 @@ kbd{font:inherit;color:var(--yellow)}
   .titlebar,.ptabs{height:44px}.status{min-height:45px}.side{inset:44px 0 45px}.ptabs>button{line-height:44px}.mob button{width:44px;height:44px}
   .cmdcenter{height:44px;border:9px solid transparent;border-radius:15px;background-clip:padding-box;box-shadow:inset 0 0 0 1px #3C3C3C}
   .status button{align-self:stretch}.opt,.actions button{min-height:44px}.actions{row-gap:0}.screen .actions{padding:0 0 8px}.opt,#lv,.screen>p,.screen>dl{scroll-margin-bottom:88px}#cmd{inset:-13px 0}}
-@media (prefers-reduced-motion:reduce){.pet,.pet *{animation:none!important}.sl{animation:none;left:16px}.blk{transition:none}.line.bad,.blk.miss,.msg.new{animation:none}}
+@media (prefers-reduced-motion:reduce){.pet,.pet *{animation:none!important}.sl{animation:none;left:16px}.blk,.blk.aim{transition:none}.gain{animation:none}.line.bad,.blk.miss,.msg.new{animation:none}}
 @media (forced-colors:active){.sash:focus-visible{outline:2px solid}} /* fokus syns annars bara som bakgrund, och den tas bort i forced colors */
 @media (pointer:coarse){#cmd{font-size:16px}} /* iOS Safari zoomar in vid fokus på fält under 16 px; texten i #cmd är genomskinlig (#mirror visar den), så inget syns ändras */
 </style>
@@ -2883,6 +2893,18 @@ function pathspec(sub, files, cwd, fs, index, ps, head) {
 const isoDay = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 // Tabellerna slås upp med det spelaren skriver. Utan prototyp blir toString och constructor vanliga okända ord.
 for (const o of [PACKS, POOLS, VALS, LONGFLAG, ...Object.values(LONGFLAG), NOOP, SIGS, PSDROP, PSALIAS, PSPARAMALIAS, ...Object.values(PSPARAMALIAS), PSPARAMS, PSPOS, GLOSS, GLOSSPS, GLOSSMORE, POOLNAME, NUMS, POOLOF, PROGS, FSKIND, PSOP, PSCMD, ENV0.ps, ENV0.bash, WINPATH]) Object.setPrototypeOf(o, null);
+// Hur många bokstäver av svaret på blocket raden har fått rätt, från början. fold: PowerShell och SQL skiljer inte på stora och små.
+// Efter ; && och || räknas det sista kommandot, men hela raden prövas också: ett ; kan stå inom citattecken i svaret.
+/** @param {string} answer @param {string} line @param {boolean} fold */
+function typedPart(answer, line, fold) {
+  const low = (/** @type {string} */ x) => (fold ? x.toLowerCase() : x);
+  return Math.max(...[line, line.split(/;|&&|\|\|/).at(-1) ?? ''].map(part => {
+    const p = part.trimStart();
+    let i = 0;
+    while (i < p.length && i < answer.length && low(p[i]) === low(answer[i])) i++;
+    return i;
+  }));
+}
 /* pure:end */
 
 // ---------- spelet ----------
@@ -3089,7 +3111,7 @@ function start() {
 function fresh() {
   seekEnd(false);
   if (editing) stopEdit(); // osparad text hör till förra världen: Ctrl+S skrev annars in den i den nya
-  well.querySelectorAll('.blk').forEach(e => e.remove());
+  term.querySelectorAll('.blk,.gain,.shot').forEach(e => e.remove());
   duelRow.hidden = true;
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
     typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), learned: new Set(), stuck: 0, lanes: laneCount(), H: well.clientHeight};
@@ -3177,22 +3199,40 @@ function spawn() {
   if (OOPS[b.task[2]]) claudeOops(b);
   return true;
 }
+// Raden på ett nytt kommando: hela svaret eller bara namnet
+function sayLine(/** @type {any} */ b) {
+  const raw = b.steps[0][0].raw, name = nameOf(raw, S.ps);
+  return b.stage ? `<b>${esc(name)}</b>${name === raw ? '' : ' …'}` : `skriv: <b>${esc(show(raw))}</b>`;
+}
+// Bokstäverna i svaret på blocket tänds medan du skriver av det. Bara där hela svaret redan står (stage 0): annars gick det att gissa sig fram
+// bokstav för bokstav utan att det kostade. Aldrig rött: ls och gci är också rätt.
+function lightUp() {
+  if (!S) return;
+  const v = cmd.value, line = seek || S.vim ? '' : !S.agent ? v : v.trimStart()[0] === '!' ? v.trimStart().slice(1) : '';
+  for (const b of S.blocks) {
+    if (b.stage !== 0 || b.landed) continue;
+    const ans = show(b.steps[0][0].raw), n = typedPart(ans, line, S.ps || isSQL(ans));
+    if (n === b.lit) continue; // sync() går också på selectionchange
+    b.lit = n;
+    b.el.querySelector('.say b').innerHTML = n ? `<i class="lit">${esc(ans.slice(0, n))}</i><i class="next">${esc(ans.slice(n, n + 1))}</i>${esc(ans.slice(n + 1))}` : esc(ans);
+  }
+}
 function release(b, lane) {
   const el = document.createElement('div');
   el.className = 'blk';
   el.style.setProperty('--c', PACKS[b.pack].c);
   toLane(el, lane, S.lanes);
-  const raw = b.steps[0][0].raw, name = nameOf(raw, S.ps);
   b.stage = known.on && !S.duel && b.steps.length === 1 ? knownMap()[taskKey(b.task)] ?? 0 : 2; // 0: hela svaret, 1: namnet, annars inget. Samlade kedjor visar inget
   b.last = !b.then?.length; // sista steget i kedjan: advance() nollar then
   const risk = b.steps.map(s => danger(s[0].raw)).find(Boolean); // dcg hade stoppat svaret: syns innan man skriver
   el.innerHTML = `<span class="tag">${PACKS[b.pack].tag}</span>${risk ? `<span class="risk" title="${esc(risk.rule ? 'dcg hade stoppat Claude här' : 'farligt, fast dcg släpper igenom det')}">⚠</span>` : ''}<button class="hlp" tabindex="-1" aria-label="hjälp för blocket">?</button><p>${esc(b.text)}</p>` +
-    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + (b.stage > 1 ? '' : `<p class="say">${b.stage ? `<b>${esc(name)}</b>${name === raw ? '' : ' …'}` : `skriv: <b>${esc(show(raw))}</b>`}</p>`) + '<p class="tip" hidden></p><p class="foe" aria-hidden="true" hidden></p><code class="ans"></code>';
+    (b.steps.length > 1 ? `<p class="prog">steg 1 av ${b.steps.length}</p>` : '') + (b.stage > 1 ? '' : `<p class="say">${sayLine(b)}</p>`) + '<p class="tip" hidden></p><p class="foe" aria-hidden="true" hidden></p><code class="ans"></code>';
   el.addEventListener('click', () => tip(b));
   well.append(el);
-  Object.assign(b, {el, lane, step: 0, landed: false, h: el.offsetHeight});
+  Object.assign(b, {el, lane, step: 0, landed: false, lit: 0, h: el.offsetHeight});
   b.y = -b.h;
   S.blocks.push(b);
+  lightUp(); // texten kan redan stå på raden
 }
 
 function land(b) {
@@ -3242,6 +3282,38 @@ function remove(b) {
   S.blocks.splice(S.blocks.indexOf(b), 1);
   b.el.classList.add('done');
   setTimeout(() => b.el.remove(), 300);
+}
+
+// Träffen: kommandot flyger från prompten till blocket, och poängen visas där. Bara bild, loggen säger samma sak i text.
+function shoot(/** @type {any} */ b, /** @type {number} */ p, /** @type {number} */ n) {
+  const line = n === 1 ? hist.at(-1).trim() : show(b.steps.at(-1)[0].raw); // en rad som löser flera block: varje block får sitt eget svar
+  const g = document.createElement('div'), pts = document.createElement('b'), said = document.createElement('span');
+  g.className = p ? 'gain' : 'gain none';
+  g.setAttribute('aria-hidden', 'true');
+  pts.textContent = (p ? `+${fmt(p)}` : '0 p') + (n > 1 ? ` ×${n}` : '');
+  said.textContent = line;
+  g.append(pts, said);
+  const others = /** @type {HTMLElement[]} */ ([...well.querySelectorAll('.gain')]);
+  well.append(g);
+  // mitt på blocket men alltid helt inne i brunnen, och inte ovanpå en annan träff (en kedja på en rad: alla block ligger på samma ställe)
+  const w = g.offsetWidth, h = g.offsetHeight, max = S.H - h - 10, x = Math.max(0, Math.min(b.el.offsetLeft + (b.el.offsetWidth - w) / 2, well.clientWidth - w)); // 10: vägen etiketten stiger
+  let y = Math.max(0, Math.min(b.y + (b.h - h) / 2, max));
+  const step = y > S.H / 2 ? -4 : 4;
+  while (y + step >= 0 && y + step <= max && others.some(o => Math.abs(o.offsetTop - y) < h + 2 && o.offsetLeft < x + w && x < o.offsetLeft + o.offsetWidth)) y += step;
+  g.style.left = x + 'px'; g.style.top = y + 'px';
+  setTimeout(() => g.remove(), 800);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  b.el.classList.add('aim');
+  const s = document.createElement('div');
+  s.className = 'shot';
+  s.setAttribute('aria-hidden', 'true');
+  s.textContent = line;
+  term.append(s);
+  const t = term.getBoundingClientRect(), m = mirror.getBoundingClientRect(), r = well.getBoundingClientRect();
+  s.style.left = m.left - t.left + 'px'; s.style.top = m.top - t.top + 'px';
+  s.style.setProperty('--dx', r.left + x + w / 2 - m.left - s.offsetWidth / 2 + 'px');
+  s.style.setProperty('--dy', r.top + y + h / 2 - m.top - s.offsetHeight / 2 + 'px');
+  setTimeout(() => s.remove(), 180);
 }
 
 // Poäng per rensat block. Ju högre upp blocket är när du löser det, desto snabbare var du.
@@ -4167,6 +4239,7 @@ function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /*
     S.cleared++;
     if (++S.streak % 10 === 0 && S.charges < 3 && !S.duel) { S.charges++; out('# 10 rätt i rad: +1 clear. Skriv clear när brunnen börjar bli full.', 'hot'); petSay('Tio rätt i rad! Du fick en clear. Skriv clear när brunnen börjar bli full, så rensas allt.', 'nytt'); }
     out(`# ${!S.duel ? `+${fmt(p)}` : p ? `du hann före Claude: +${p}` : b.landed ? 'landat block, ingen poäng' : 'hjälpkortet var öppet, ingen poäng'}  ${b.why}`, 'cmt');
+    shoot(b, p, n);
     remove(b);
   }
   if (n > 1) { out(`# kombo x${n}`, 'hot'); sfx('combo', n); if (n > 2) petSay(`Kombo x${n}! Flera block med samma Enter: ; kör kommandona efter varandra.`, 'nytt'); } else if (n || progressed) sfx('clear');
@@ -4229,7 +4302,7 @@ function stats() {
 function menu() {
   mode = 'menu';
   document.body.className = 'menu-on';
-  well.querySelectorAll('.blk').forEach(e => e.remove());
+  term.querySelectorAll('.blk,.gain,.shot').forEach(e => e.remove());
   // Fri lek: menyn har en egen värld utan block, så att kommandoraden går att prova innan rundan. start() och quiz() börjar om med fresh().
   if (!S?.sandbox || S.ps !== isPS()) {
     fresh();
@@ -4461,6 +4534,7 @@ function pause(on) {
 // ---------- inmatning ----------
 // Egen blockmarkör: inputfältet är osynligt och spegeln ritar texten med markören där den står
 function sync() {
+  lightUp();
   const v = cmd.value, i = cmd.selectionStart ?? v.length;
   if (seek) {
     const m = seek.i < 0 ? '' : hist[seek.i], q = `${esc(v.slice(0, i))}<span class="cur">${esc(v[i] ?? ' ')}</span>${esc(v.slice(i + 1))}`;
@@ -5670,6 +5744,7 @@ function sqlMend() {
     b.steps[b.step] = [{raw, key: keyOf(raw)}];
     if (b.steps.length === 1) { b.text = `Transaktionen är stängd, så ROLLBACK är för sent. Hämta tillbaka allt från natt.db${/ \(\d av \d\)$/.exec(b.text)?.[0] ?? ''}`; b.el.querySelector('p').textContent = b.text; }
     if (b.landed) b.el.querySelector('.ans').textContent = sig(raw) + raw;
+    if (b.stage < 2) { b.el.querySelector('.say').innerHTML = sayLine(b); b.lit = 0; }
     b.h = b.el.offsetHeight;
   }
 }

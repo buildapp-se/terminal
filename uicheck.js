@@ -250,6 +250,46 @@ const CHECKS = [
     assert.strictEqual(await p.evaluate(() => localStorage.getItem('term-crash')), null); await p.waitForSelector('.crash', {state: 'detached', timeout: 5000});
     assert.deepStrictEqual(await p.evaluate(() => [mode, document.activeElement.id]), ['menu', 'cmd']);
   }],
+  ['blocket svarar: bokstäverna tänds medan du skriver, bara där hela svaret står, och höjden ändras inte', async (p, {sh}) => {
+    const put = (/** @type {number} */ stage, task = 'Se vilka filer som ändrats sedan senaste commit') => p.evaluate(([stage, task]) => { known.on = true; S.spawnIn = 1e9; S.blocks.slice().forEach(remove); const t = TASKS.find(t => t[2] === task); knownMap()[taskKey(t)] = stage; release({...fill(t, a => a[0], S.ps), then: []}, 0); S.blocks[0].y = 5; }, [stage, task]);
+    const lit = () => p.evaluate(() => { const e = S.blocks[0].el; return [e.querySelector('.lit')?.textContent ?? '', e.querySelector('.next')?.textContent ?? '', S.blocks[0].h === e.offsetHeight]; }), type = (/** @type {string} */ s) => p.keyboard.type(s);
+    await p.evaluate(() => { prefs.pack = 'git'; start(); }); await put(0); assert.deepStrictEqual(await lit(), ['', '', true]);
+    await type('git s'); assert.deepStrictEqual(await lit(), ['git s', 't', true]); await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace'); assert.deepStrictEqual(await lit(), ['git', ' ', true]);
+    await type('x'); assert.deepStrictEqual(await lit(), ['git', ' ', true], 'inget rött, det gröna stannar'); await p.fill('#cmd', 'git status'); assert.deepStrictEqual(await lit(), ['git status', '', true]);
+    await p.fill('#cmd', 'GIT'); assert.strictEqual((await lit())[0], sh === 'ps' ? 'git' : ''); await p.fill('#cmd', 'cd ..; git'); assert.strictEqual((await lit())[0], 'git');
+    await p.keyboard.press('Control+r'); assert.strictEqual((await lit())[0], '', 'sökordet i Ctrl+R är inget svar'); await p.keyboard.press('Control+g'); assert.strictEqual((await lit())[0], 'git'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); assert.strictEqual((await lit())[0], 'git', 'kvar efter paus');
+    await p.fill('#cmd', 'git st'); await put(0); assert.deepStrictEqual(await lit(), ['git st', 'a', true], 'texten stod redan på raden'); await p.fill('#cmd', '');
+    for (const stage of [1, 2]) { await put(stage); const html = () => p.evaluate(() => S.blocks[0].el.innerHTML), was = await html(); await type('git status'); assert.strictEqual(await html(), was, `steg ${stage} avslöjar inget`); await p.fill('#cmd', ''); }
+    await put(0); await p.evaluate(() => enterAgent('claude')); await type('git'); assert.strictEqual((await lit())[0], '', 'text till agenten'); await p.fill('#cmd', '!git'); assert.strictEqual((await lit())[0], 'git'); await p.evaluate(() => leaveAgent());
+  }],
+  ['blocket svarar: varje svar håller höjden för varje bokstav, även med tecken som < och "', async p => {
+    const bad = await p.evaluate(() => { known.on = true; prefs.pack = 'all'; start(); S.spawnIn = 1e9; const bad = [];
+      for (const t of TASKS.filter(t => !S.ps || t[5])) for (const b of chainParts(fill(t, a => a.at(-1), S.ps))) { knownMap()[taskKey(b.task)] = 0; release({...b, then: []}, 0); const x = S.blocks[0], say = x.el.querySelector('.say b'), ans = say.textContent;
+        for (let i = 1; i <= ans.length; i += 3) { cmd.value = ans.slice(0, i); sync(); if (x.h !== x.el.offsetHeight || say.textContent !== ans || say.querySelector('.lit').textContent.length < i) bad.push(cmd.value); }
+        S.blocks.length = 0; x.el.remove(); }
+      return bad; });
+    assert.deepStrictEqual(bad, []);
+  }],
+  ['träffen: poängen syns helt i brunnen, stämmer med räknaren, och inget blir kvar', async (p, {cmd}) => {
+    const put = (/** @type {any} */ o = {}) => p.evaluate(o => { S.spawnIn = 1e9; for (let i = 0; i < (o.n ?? 1); i++) { release({...fill(TASKS.find(t => t[2] === 'Skapa mappen {d}'), () => 'demo' + i + (o.name ?? ''), S.ps), then: []}, 0); const b = S.blocks.at(-1); b.y = o.y ?? 60; b.helped = !!o.helped; if (o.landed) land(b); b.el.style.transform = `translateY(${b.y}px)`; } }, o);
+    const hits = () => p.evaluate(() => { const w = well.getBoundingClientRect(); return [...document.querySelectorAll('.gain')].map(e => { const an = e.getAnimations()[0]; an.pause(); const at = t => { an.currentTime = t; const r = e.getBoundingClientRect(); return r.top >= w.top - .5 && r.bottom <= w.bottom + .5 && r.left >= w.left - .5 && r.right <= w.right + .5; }, r = [at(180), at(500)]; const box = e.getBoundingClientRect(); return {text: e.innerText, fits: r[0] && r[1], box: [box.left, box.top, box.right, box.bottom]}; }); });
+    const score = () => p.evaluate(() => S.score), gone = () => p.waitForFunction(() => !document.querySelector('.gain, .shot'), null, {timeout: 1200}), begin = () => p.evaluate(() => { known.on = false; prefs.pack = 'fs'; start(); });
+    for (const o of [{y: 60}, {y: -40}, {y: 1e4, landed: true}, {y: 60, name: 'x'.repeat(90)}]) {
+      await begin(); await put(o.landed ? {...o, y: await p.evaluate(() => S.H - 100)} : o); const before = await score(), line = `mkdir demo0${o.name ?? ''}`; await cmd(line);
+      assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('.shot')].map(e => { const an = e.getAnimations()[0], t = term.getBoundingClientRect(); an.pause(); an.currentTime = 179; const r = e.getBoundingClientRect(); return r.left >= t.left - 1 && r.right <= t.right + 1; })), [true], 'ett skott, inne i terminalen'); const [h, ...more] = await hits(), got = await score() - before; assert.ok(got > 0); assert.deepStrictEqual([h.text, h.fits, more.length], [`+${got}\n${line}`, true, 0], JSON.stringify(o)); await gone();
+    }
+    await begin(); await put({helped: true}); await cmd('mkdir demo0'); const [zero] = await hits(); assert.match(zero.text, /^0 p\n/); assert.strictEqual(await score(), 0); await gone();
+    await begin(); await put({n: 3, y: -30}); const at = await score(); await cmd(await p.evaluate(() => S.ps) ? 'mkdir demo0; mkdir demo1; mkdir demo2' : 'mkdir demo0 demo1 demo2'); const three = await hits();
+    assert.deepStrictEqual(three.map(h => [h.fits, / ×3\n/.test(h.text)]), Array(3).fill([true, true])); assert.strictEqual(three.reduce((s, h) => s + parseInt(h.text.slice(1)), 0), await score() - at);
+    for (const a of three) for (const b of three) assert.ok(a === b || a.box[3] <= b.box[1] || b.box[3] <= a.box[1] || a.box[2] <= b.box[0] || b.box[2] <= a.box[0], 'träffarna ligger inte på varandra'); await gone();
+    await begin(); await put(); await cmd('mkdir demo0'); await p.keyboard.type('ls'); assert.strictEqual(await p.inputValue('#cmd'), 'ls', 'nästa kommando går att skriva direkt'); await p.keyboard.press('Escape'); assert.ok(!await p.isVisible('.gain'), 'paus döljer träffen'); await p.evaluate(() => { gameOver(); start(); }); assert.strictEqual(await p.evaluate(() => document.querySelectorAll('.gain, .shot').length), 0, 'ny runda');
+    await p.evaluate(() => { gameOver(); prefs.kind = 'duel'; start(); }); await put(); await cmd('mkdir demo0'); assert.match((await hits())[0].text, /^\+1\n/); await gone(); await put(); await p.evaluate(() => { S.by = 'claude'; try { run('mkdir demo0'); } finally { S.by = null; } }); assert.strictEqual(await p.evaluate(() => document.querySelectorAll('.gain, .shot').length), 0, 'Claudes block får inget skott');
+    await p.emulateMedia({reducedMotion: 'reduce'}); await p.evaluate(() => { gameOver(); prefs.kind = 'game'; }); await begin(); await put(); await cmd('mkdir demo0'); assert.deepStrictEqual(await p.evaluate(() => [document.querySelectorAll('.shot').length, document.querySelectorAll('.gain').length, getComputedStyle($('.gain')).opacity]), [0, 1, '1'], 'reducerad rörelse'); await gone();
+  }],
+  ['nya kommandon: när ROLLBACK är för sent byter blocket svar, även på raden skriv', async p => {
+    const says = await p.evaluate(() => { const o = []; for (const stage of [0, 1]) { known.on = true; prefs.pack = 'sql'; start(); S.spawnIn = 1e9; run('sqlite3 butik.db'); run('BEGIN;'); const T = TASKS.find(t => t[0] === 'sql' && [t[3]].flat(2)[0] === 'ROLLBACK;'); knownMap()[taskKey(T)] = stage; release({...fill(T, a => a[0], S.ps), then: []}, 0); const b = S.blocks[0]; o.push(b.el.querySelector('.say').textContent); run('COMMIT;'); o.push(b.el.querySelector('.say').textContent, b.h === b.el.offsetHeight); } return o; });
+    assert.deepStrictEqual(says, ['skriv: ROLLBACK;', 'skriv: .restore natt.db', true, 'ROLLBACK …', '.restore …', true]);
+  }],
 ];
 // Som en ny besökare: tom lagring (init-skriptet nedan sätter annars term-shell)
 async function first(/** @type {any} */ p) {

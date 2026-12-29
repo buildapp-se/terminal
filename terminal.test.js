@@ -7,12 +7,20 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO} =
-  new Function(src + '; return {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO};')();
+const {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO, typedPart} =
+  new Function(src + '; return {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO, typedPart};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
 const ne = (a, b) => assert.ok(!same(key(a), key(b)), `${a}  borde INTE godkännas som  ${b}`);
+
+// Bokstäverna som tänds på blocket: hur långt raden stämmer med svaret
+for (const [answer, line, fold, n] of [
+  ['Get-ChildItem', 'Get-ChildItem', true, 13], ['Get-ChildItem', 'get-ch', true, 6], ['Get-ChildItem', 'Get-Content', true, 5], ['Get-ChildItem', 'ls', true, 0], ['Get-ChildItem', '', true, 0], ['ls', '   ', false, 0],
+  ['git status', 'Git', false, 0], ['git status', 'git status', false, 10], ['git status', 'git status -s', false, 10], ['git status', '  git', false, 3],
+  ['ls', 'cd x; l', false, 1], ['ls', 'cd x &&ls', false, 2], ['ls', 'cd x || ls', false, 2], ['ls', 'ls; cd', false, 2],
+  ['git commit -m "a; b"', 'git commit -m "a; b', false, 19], ['git commit -m "meddelande"', 'git commit -m "fixa', false, 15], ['SELECT * FROM kunder;', 'select * from kunder;', true, 21],
+]) assert.strictEqual(typedPart(answer, line, fold), n, `${answer} mot ${line}`);
 
 // Snäll rättning: flaggordning, ihopslagna flaggor, citattecken, ./ och avslutande /
 eq('grep -nr TODO .', 'grep -rn TODO .');

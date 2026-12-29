@@ -4,7 +4,7 @@ status: active
 currentGoal: Spelet ./terminal som eget projekt på buildapp.se/terminal/
 nextAction: Restlistan i BACKLOG (utkast-PR #1 stängd 2026-12-28, grenen ligger kvar)
 blockers: []
-reviewedAt: 2026-12-29
+reviewedAt: 2026-12-30
 ---
 **2026-11-02:** kontaktadressen är nu `kontakt@buildapp.se` (förut `kontakt@orgutveckling.se`). Integritetstexten version 1.3.
 
@@ -214,3 +214,9 @@ Omfång: första gången du möter ett kommando står det på blocket, andra gå
 reviewedAt: 2026-12-29
 
 Omfång: `67afb8e` och `6b63908` provade av någon annan än byggaren. Hela diffen läst: inget nytt beroende, inget externt anrop, ingen ändrad CI. Fynden och rättningarna står i BACKLOG ("Prov av nya kommandon 2026-12-29"). Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `tools/dcg-check.mjs`, `uicheck.js` (27 kontroller, de sju om nya kommandon även i WebKit), `stallcheck.js` (fs, all). Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska6-prov-terminal\`. Inte provat: riktig telefon, skärmläsare.
+
+## Session: blocken svarar på tangentbordet, 2026-12-30 (gren `forska10/2026-12-29`, worktree `C:\dev\_wt\terminal-1229n`), klar
+
+reviewedAt: 2026-12-30
+
+Omfång: bokstäverna på blocket tänds medan man skriver, kommandot flyger till blocket och poängen visas där. Regler i CONTEXT ("Blocket svarar"), verifiering och kvar i BACKLOG. Ingen ny lagringsnyckel. Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska10-terminal\` (`shots.cjs`, `edge.cjs`, `commit.cjs`). Inte provat: riktig telefon, skärmläsare, WebKit och Firefox.
