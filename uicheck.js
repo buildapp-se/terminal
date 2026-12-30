@@ -351,7 +351,7 @@ const CHECKS = [
   }],
   ['bonus: tredje blocket är märkt, dubblar poängen efter det i 20 s speltid, och inget följer med ut ur rundan', async (p, {cmd, sh}) => {
     await bonusRound(p); const H = await p.evaluate(() => S.H);
-    assert.deepStrictEqual(await p.evaluate(() => { mkBlock('a'); mkBlock('b'); mkBlock('c'); return S.blocks.map(b => [b.el.classList.contains('perk'), b.el.querySelector('.tag').textContent, b.h]); }).then((/** @type {any[]} */ r) => r.map(([on, tag, h]) => [on, tag, h - r[0][2]])), [[false, 'fil', 0], [false, 'fil', 0], [true, 'filbonus: dubbla poäng', 0]], 'märkt, och lika hög');
+    assert.deepStrictEqual(await p.evaluate(() => { mkBlock('a'); mkBlock('b'); mkBlock('c'); return S.blocks.map(b => [b.el.classList.contains('perk'), b.el.querySelector('.tag').textContent, b.h]); }).then((/** @type {any[]} */ r) => r.map(([on, tag, h]) => [on, tag, h - r[0][2]])), [[false, 'fil', 0], [false, 'fil', 0], [true, 'fil bonus: dubbla poäng', 0]], 'märkt, och lika hög');
     assert.ok(await p.evaluate(() => { const b = S.blocks[2].el, [t, h] = ['.tag', '.hlp'].map(s => b.querySelector(s).getBoundingClientRect()); return t.right < h.left - 20; }), 'plats för ⚠ och ?');
     const gain = async (/** @type {string} */ c) => { const was = await p.evaluate(() => { document.querySelectorAll('.gain').forEach(e => e.remove()); return S.score; }); await cmd(c); const [now, label, line] = await p.evaluate(() => [S.score, $('.gain b').textContent, [...$('#log').children].map(e => e.textContent).filter(l => /^# \+/.test(l)).at(-1)]); return [now - was, label, line?.split(' ')[1]]; };
     const chip = () => p.evaluate(() => { const c = $('#boost'); return [c.textContent, c.offsetWidth > 0, getComputedStyle(well).boxShadow !== 'none']; });
@@ -361,6 +361,7 @@ const CHECKS = [
       await p.setViewportSize({width: w, height: 800}); await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => { const [c, t, r, a] = ['#boost', '.ptabs .on', innerWidth > 700 ? '.pright' : '.mob', '.ptabs'].map(s => $(s).getBoundingClientRect()); return [c.left >= t.right, c.right <= r.left + 1, r.right <= a.right + 1, document.documentElement.scrollWidth <= innerWidth]; }), [true, true, true, true], 'får plats i ' + w);
     }
     await p.setViewportSize({width: p.viewportSize().width > 700 ? 1280 : 393, height: p.viewportSize().width > 700 ? 800 : 851}); assert.strictEqual(await p.evaluate(() => { resized(); return S.H; }), H, 'brunnen lika hög');
+    assert.deepStrictEqual(await p.evaluate(() => { const {time, boost} = S, bad = []; for (let t = 0; t < 200; t += .0167) { S.time = t; S.boost = {kind: 'double', until: t + 20}; boostDraw(); if ($('#boost').textContent !== '2x poäng 20 s') bad.push(t); } Object.assign(S, {time, boost}); boostDraw(); return bad.length; }), 0, 'aldrig 21 s när den startar');
     await p.evaluate(() => tenths(55)); assert.strictEqual((await chip())[0], '2x poäng 15 s');
     await p.evaluate(() => { frozen = false; pause(true); }); await p.waitForTimeout(1200); assert.strictEqual((await chip())[0], '2x poäng 15 s', 'paus stoppar klockan'); await p.evaluate(() => { frozen = true; pause(false); });
     await p.evaluate(() => { S.blocks = []; mkBlock('d'); help(S.blocks[0]); pause(false); }); assert.strictEqual((await gain('mkdir d'))[0], 0, 'noll förblir noll');

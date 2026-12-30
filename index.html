@@ -156,7 +156,7 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .blk i{font-style:normal}.blk .lit{color:var(--green)}.blk .next{text-decoration:underline 2px;text-underline-offset:3px} /* bokstäverna du skrivit; bara färg och streck, så att blockets höjd inte ändras */
 /* Bonusblock: gul ram med sken, och bonusen i klartext efter pakettaggen. Skenet är ett eget lager, så att .done och :hover behåller sina skuggor */
 .blk.perk{border-color:var(--yellow)}.blk.perk::before{content:'';position:absolute;inset:-1px;z-index:-1;pointer-events:none;box-shadow:0 0 16px var(--yellow);animation:perk 1.6s ease-in-out infinite alternate}@keyframes perk{from{opacity:.45}}
-.blk .bonus{margin-left:1ch;color:var(--yellow);white-space:nowrap}
+.blk .bonus{color:var(--yellow);white-space:nowrap}
 .blk .foe{color:#D97757;font-size:13px;margin-top:.25em}.blk.landed .foe{display:none}
 .blk.done.taken{border-color:#D97757;box-shadow:0 0 18px #D97757} /* Claude hann före: hans färg, inte din gröna */
 .blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}.ans b{font-weight:inherit}
@@ -3300,7 +3300,7 @@ function giveBonus(/** @type {any} */ b) {
   if (!b.bonus) return;
   if (b.bonus !== 'sweep') S.lastTimed = b.bonus;
   b.el.classList.add('perk');
-  b.el.querySelector('.tag').insertAdjacentHTML('beforeend', `<span class="bonus">bonus: ${BONUS[b.bonus]}</span>`);
+  b.el.querySelector('.tag').insertAdjacentHTML('beforeend', ` <span class="bonus">bonus: ${BONUS[b.bonus]}</span>`);
 }
 // Landat, eller svaret hämtat i hjälpkortet eller sökrutan: bonusen är borta. En ledtråd eller ett svar som redan står på blocket räknas inte som hjälp här.
 function dropBonus(/** @type {any} */ b) {
@@ -3323,7 +3323,7 @@ function takeBonus(/** @type {string} */ kind) {
     : `# bonus: ${kind === 'sweep' ? 'inget kvar att städa, så du får ' : ''}halv fart i ${secs} s. ${S.ps ? 'Start-Sleep' : 'sleep'} ${secs} får ett skript att vänta ${secs} sekunder.`, 'hot');
 }
 function boostDraw() {
-  const o = S?.boost, text = o ? `${o.kind === 'double' ? '2x poäng' : BONUS[o.kind]} ${Math.ceil(o.until - S.time)} s` : '';
+  const o = S?.boost, text = o ? `${o.kind === 'double' ? '2x poäng' : BONUS[o.kind]} ${Math.ceil(o.until - S.time - 1e-6)} s` : '';
   if (chip.textContent === text) return;
   chip.textContent = text;
   chip.hidden = !o;

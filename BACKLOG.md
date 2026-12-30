@@ -365,3 +365,10 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [ ] `[P3]` `needs-triage` Färgteman med förhandsvisning medan man bläddrar, som i VS Code. Ligger bakom en inställning, så en ny besökare märker det inte.
 - [ ] `[P3]` `needs-triage` En tidslinje över rundan på resultatskärmen (poäng, nivåer, bonusar). Ingen lista över missade kommandon, det är ett nej sedan tidigare.
 - Föreslogs igen och står redan under "Trädet visar vad kommandot gör": filer som glider från Changes till Staged Changes i Git-paketet.
+
+### Prov av bonusblocken 2026-12-30 (spelat av någon annan än byggaren)
+
+- [x] `[P3]` Räknaren kunde visa 21 s i ett ögonblick när dubbla poäng startade (avrundning). Nu aldrig mer än 20. Kontroll i `uicheck.js`, röd före.
+- [x] `[P3]` Etiketten på blocket lästes som ett ord, "filbonus". Nu står det ett mellanslag emellan, på samma plats på skärmen. Kontroll i `uicheck.js`, röd mot den publicerade versionen.
+- Höll i Chromium och WebKit: åtta rundor på 70 s med riktiga tangenttryck (393 och 1 280 px, båda skalen, Filer, Git och Allt), etiketterna i alla paket från 320 till 1 600 px, 277 slumpade rundor och dueller med konstig inmatning, bonus löst inifrån en agent, två block på en rad, ledtråd, omladdning mitt i en bonus, sparad topplista och Bit från före ändringen, Bits logg med tangentbord, axe 0 fel, inget anrop utanför sidan.
+- [ ] Patriks smak: en ny bonus ersätter den som går. Den som skriver fort kan därför byta bort sina sista sekunder med dubbla poäng mot halv fart (hände i en av åtta rundor, med under 3 s kvar). Ska de gå samtidigt i stället?

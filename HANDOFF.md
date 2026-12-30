@@ -245,3 +245,9 @@ Omfång: `a716ddf` provad av någon annan än byggaren. Hela diffen läst: inget
 reviewedAt: 2026-12-30
 
 Omfång: det tredje blocket och sedan vart sjunde ger en kort bonus. Regler i CONTEXT ("Bonusblock"), verifiering och kvar i BACKLOG. Ingen ny lagringsnyckel. På köpet: ett block som hinner ikapp ett annat väntar ovanför i stället för att landa i luften, och Bits logg går att rulla med tangentbordet. Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska16-terminal\` (`shots.cjs`, `play.cjs`). Inte provat: riktig telefon, skärmläsare, WebKit och Firefox.
+
+## Session: prov av bonusblocken, 2026-12-30 (gren `forska16-prov/2026-12-30`, worktree `C:\dev\_wt\terminal-1230gr`), klar
+
+reviewedAt: 2026-12-30
+
+Omfång: `9693de7` provad av någon annan än byggaren. Hela diffen läst: inget nytt beroende, inget externt anrop, ingen ändrad CI. Fynden och rättningarna står i BACKLOG ("Prov av bonusblocken 2026-12-30"). Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `uicheck.js` (40 kontroller, de fem om bonusen även i WebKit). Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska16-prov-terminal\`. Inte provat: riktig telefon, skärmläsare, Firefox.
