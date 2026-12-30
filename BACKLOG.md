@@ -346,3 +346,12 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [ ] `[P3]` Förenklat: en utfälld mapp som flyttas fälls ihop på nya platsen, och `mv` av en mapp ovanpå en tom mapp med samma namn visas som borttagen plus ny.
 - [ ] `[P3]` `needs-triage` Git-paketet: ha källkontrollen öppen under rundan och låt filerna glida från Changes till Staged Changes och vidare till en commit. Samma animationskod, men når bara den som väljer Git. Ingen grengraf, den har Patrik sagt nej till.
 - Föreslogs igen och står redan ovan som `needs-triage`: startmenyn i 1 280 x 800, spöklinjen mot egen bästa runda, färgad kommandorad i PowerShell.
+
+### Prov av trädet 2026-12-30 (spelat av någon annan än byggaren)
+
+- [x] `[P2]` Tryckte man Enter på en rad i trädet försvann fokus, så nästa Tab började om från början av sidan. Nu ligger fokus kvar på raden. Felet fanns förut också, men nu är trädet öppet från start.
+- [x] `[P3]` En fil som flyttas till en hopfälld mapp bleknade under hela vägen och var nästan borta när den kom fram. Nu bleknar den först framme.
+- [x] `[P3]` `ls spel; ls musik` tände bara den sista mappen, och `ls -R` och `Get-ChildItem -Recurse` bara det översta lagret. Nu tänds allt som skrevs ut.
+- [x] `[P3]` Kontrollen av smalare fönster i `uicheck.js` kunde falla i WebKit: den startade rundan innan sidan märkt att fönstret var brett igen.
+- Tester: ny kontroll i `uicheck.js` och två rader i `terminal.test.js`, röda före. Höll i Chromium och WebKit, 393 och 1 280 px, båda skalen: hela rundor med riktiga tangenttryck, sparad data från före ändringen, omladdning mitt i ett ord, sparad fil i redigeraren, agentläge, SQL på telefon, dueller, `rm -rf` av mappen man står i, klick mitt i animationen, gränsen 1 199 och 1 200 px, axe 0 fel, inget anrop utanför sidan.
+- [ ] `[P3]` Sett, inte ändrat: `ls | grep log` och andra listningar genom ett rör tänder ingenting i trädet.

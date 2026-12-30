@@ -67,6 +67,7 @@ for (const [answer, line, fold, n] of [
   assert.ok(listed('ls').includes('projekt/spel') && !listed('ls').includes('projekt/.env') && listed('ls -a').includes('projekt/.env'));
   assert.deepStrictEqual(listed('ls spel').sort(), Object.keys(spel).map(k => 'projekt/spel/' + k).sort());
   assert.deepStrictEqual(listed('ls *.log'), ['projekt/app.log']); assert.deepStrictEqual(listed('Get-ChildItem *.log', true), ['projekt/app.log']);
+  assert.ok(listed('ls -R').includes('projekt/spel/spel.py') && !listed('ls -aR').some((/** @type {string} */ p) => /\/\.\.?$/.test(p))); assert.deepStrictEqual(listed('Get-ChildItem *.py -Recurse', true), ['projekt/spel/spel.py']);
   assert.ok(listed('ls ..').includes('recept')); assert.ok(listed('Get-ChildItem', true).includes('projekt/.env'));
 }
 

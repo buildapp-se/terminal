@@ -1907,15 +1907,16 @@ function fake(fs, cwd, key, ps, env = {}) {
         const {node, real} = get(p);
         if (node === undefined) fail('', gone(p));
         if (typeof node === 'string') return ok(has('-name') ? [real.at(-1)] : psTable(real.slice(0, -1), [[real.at(-1), node]]), {listed: [real.join('/')]});
-        const re = filt && globRe(filt, true), hid = has('-hidden'), all = hid || has('-force'), out = [];
+        const re = filt && globRe(filt, true), hid = has('-hidden'), all = hid || has('-force'), out = [], listed = [];
         const pick = ([n, v]) => (all || !PSHIDDEN.has(n)) && (!hid || PSHIDDEN.has(n)) && !(has('-file') && typeof v !== 'string') && !(has('-directory') && typeof v === 'string') && (!re || re.test(n));
         const walk = (n, here) => {
           const items = Object.entries(n).filter(pick).sort(([a, x], [b, y]) => +(typeof x === 'string') - +(typeof y === 'string') || a.localeCompare(b));
           out.push(...(has('-name') ? items.map(([k]) => [...here.slice(real.length), k].join('\\')) : psTable(here, items)));
+          listed.push(...items.map(([k]) => [...here, k].join('/')));
           if (has('-recurse')) for (const [k, v] of Object.entries(n).sort(([a], [b]) => a.localeCompare(b))) if (typeof v === 'object' && (all || !PSHIDDEN.has(k))) walk(v, [...here, k]);
         };
         walk(node, real);
-        return ok(out, {seen: real.join('/'), listed: Object.entries(node).filter(pick).map(([n]) => [...real, n].join('/'))});
+        return ok(out, {seen: real.join('/'), listed});
       }
       // bash: -a, -l, -1, -R, -d och flera sökvägar: filerna först, sedan varje mapp under sitt namn. Bokstäverna ls inte har ger GNU:s fel.
       const odd = flags.find(x => /^-[A-Za-z0-9]$/.test(x) && !'abcdfghiklmnopqrstuvwxABCDFGHILNQRSTUXZ1'.includes(x[1]));
@@ -1938,7 +1939,8 @@ function fake(fs, cwd, key, ps, env = {}) {
         return o;
       };
       for (const [a, g] of dirs) { if (out.length) out.push(''); if (got.length > 1 || has('-R')) out.push(`${a}:`); out.push(...deep(g.node, a)); }
-      const listed = [...files.map(([, g]) => g.real.join('/')), ...dirs.flatMap(([, g]) => items(g.node).map(([n]) => [...g.real, n].join('/')))];
+      const under = (node, at) => items(node).flatMap(([n, v]) => (n === '.' || n === '..' ? [] : [[...at, n].join('/'), ...(has('-R') && typeof v === 'object' ? under(v, [...at, n]) : [])]));
+      const listed = [...files.map(([, g]) => g.real.join('/')), ...dirs.flatMap(([, g]) => under(g.node, g.real))];
       return ok(out, dirs.length === 1 && !files.length ? {seen: dirs[0][1].real.join('/'), listed} : {listed});
     }
     case 'sort': case 'uniq': { // bash: läser filerna och sorterar som i en pipe (uniq läser bara den första, den andra är utfilen)
@@ -4240,7 +4242,7 @@ function run(raw) {
         continue;
       } }
       if (['mv', 'move-item', 'rename-item'].includes(key[0]) || (key[0] === 'git' && key[1] === 'mv')) S.moving = true;
-      if (r?.listed) S.looked = r.listed;
+      if (r?.listed) S.looked = [...(S.looked ?? []), ...r.listed]; // ls a; ls b tänder båda
       if (r) { S.cwd = r.cwd; if (r.seen !== undefined) S.seen.add(r.seen); } // seen kan vara '', hemmappen
       if (r?.out.some(l => l.includes('skatten!')) && key.some(t => /skatt\.txt$/i.test(t))) treasure(); // cat, Get-Content, less
       // git före utskriften, som visar commitens hash. Gits fel (okänd gren, grenen finns redan) är fel, även för ett block.
@@ -5605,7 +5607,7 @@ function treeReact(old, d, looked, went) {
     if (!old.rows.has(from)) mark(from, 't-edit', 'ändrad');
     if (!o || !n || calm) continue;
     if (rows.has(to)) { n.el.classList.add('fly'); flown.add(n.el); slide(n.el, o.top - n.top, 480, parseFloat(o.el.style.paddingLeft) - parseFloat(n.el.style.paddingLeft)); }
-    else if (old.rows.has(from)) ghost(o, 't-new fly').animate([{transform: 'none'}, {transform: `translate(8px,${n.top - o.top}px)`, offset: .75}, {transform: `translate(8px,${n.top - o.top}px)`, opacity: 0}], {duration: 600, easing: 'ease-in-out', fill: 'forwards'});
+    else if (old.rows.has(from)) ghost(o, 't-new fly').animate([{transform: 'none'}, {transform: `translate(8px,${n.top - o.top}px)`, opacity: 1, offset: .75}, {transform: `translate(8px,${n.top - o.top}px)`, opacity: 0}], {duration: 600, easing: 'ease-in-out', fill: 'forwards'});
   }
   for (const [p] of d.removed) {
     if (!old.rows.has(p)) { mark(p, 't-edit', 'ändrad'); continue; }
@@ -5628,7 +5630,7 @@ function treeReact(old, d, looked, went) {
   }
   const lit = [...rows.keys()].filter(p => looked.includes(p)), step = calm ? 0 : Math.min(35, 400 / lit.length); // i trädets ordning
   lit.forEach((p, i) => mark(p, 't-look', '', i * step));
-  if (looked.length && !lit.length) mark(looked[0], 't-look', ''); // ls på en hopfälld mapp: mappens egen rad
+  looked.forEach(p => { if (!near(rows, p)?.el.classList.contains('open')) mark(p, 't-look', ''); }); // det som ligger i en hopfälld mapp: mappens egen rad
   if (!calm) for (const [p, {el, top}] of rows) {
     const o = old.rows.get(p);
     if (flown.has(el)) continue;
@@ -5732,11 +5734,13 @@ side.addEventListener('click', e => {
   if (a === 'commit') return sideCommit();
   if (a === 'run') return DO.start();
   if (!r) return;
-  const pth = r.dataset.path, n = node(pth);
-  if (typeof n === 'object') { openDirs.has(pth) ? openDirs.delete(pth) : openDirs.add(pth); return openSide('explorer'); }
+  const pth = r.dataset.path, n = node(pth), back = () => { if (!e.detail) sideRows().get(pth)?.el.focus(); }; // Enter på raden: trädet ritas om, så fokus läggs tillbaka
+  if (typeof n === 'object') { openDirs.has(pth) ? openDirs.delete(pth) : openDirs.add(pth); openSide('explorer'); return back(); }
   edFile = pth;
-  if (!showEditor('file')) sheet('explorer', `<p class="cmt"># ${esc(pth)}</p>${pre(n)}`);
+  const shown = showEditor('file');
+  if (!shown) sheet('explorer', `<p class="cmt"># ${esc(pth)}</p>${pre(n)}`);
   openSide('explorer');
+  if (shown) back(); // bladet har eget fokus
 });
 side.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.stopPropagation(); closeSide(); }

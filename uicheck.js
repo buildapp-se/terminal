@@ -331,10 +331,20 @@ const CHECKS = [
     await p.click('[data-do=explorer]'); await cmd('exit'); await p.waitForTimeout(900); await p.keyboard.press('Enter'); assert.deepStrictEqual(await p.evaluate(() => [mode, $('#side').hidden]), ['play', true]);
     await cmd('mkdir ny'); assert.match(await log(), /^# projekt\/: \+ ny\/$/m); await p.click('[data-do=explorer]'); await cmd('mkdir ny2'); assert.deepStrictEqual(await row('projekt/ny2'), ['row mark t-new', 'ny']);
   }],
+  ['trädet: två listningar på en rad tänder båda, flytten syns hela vägen, Enter på en rad behåller fokus', async (p, {cmd, wide}) => {
+    if (!wide) return;
+    await cmd('start'); await p.evaluate(() => { S.spawnIn = 1e9; });
+    await cmd('ls spel; ls musik'); assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#sideb .t-look')].map(e => /** @type {HTMLElement} */ (e).dataset.path)), ['projekt/musik', 'projekt/spel']);
+    await cmd('touch zz; ls; rm zz'); assert.doesNotMatch(await p.getAttribute('#sideb [data-path="projekt"]', 'class'), /mark/, 'bara det som skrevs ut');
+    await cmd('mv todo.md musik'); assert.strictEqual(await p.evaluate(() => { const g = $('#sideb .ghost'), a = g.getAnimations()[0]; a.pause(); a.currentTime = 300; return getComputedStyle(g).opacity; }), '1', 'bleknar först när den är framme');
+    const at = () => p.evaluate(() => [document.activeElement?.dataset.path, document.activeElement?.className]);
+    await p.focus('[data-path="projekt/spel"]'); await p.keyboard.press('Enter'); assert.deepStrictEqual(await at(), ['projekt/spel', 'row open']); await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); assert.strictEqual((await at())[0], 'projekt/spel/highscore.txt');
+    await p.keyboard.type('ls'); assert.strictEqual(await p.inputValue('#cmd'), 'ls', 'bokstäver går till prompten');
+  }],
   ['trädet: smalare fönster stänger det, reducerad rörelse står stilla, en ny runda börjar rent', async (p, {cmd, wide}) => {
     if (!wide) return;
     await cmd('start'); await p.setViewportSize({width: 1000, height: 800}); await p.waitForFunction(() => $('#side').hidden); await cmd('mkdir a'); assert.match(await p.innerText('#log'), /^# projekt\/: \+ a\/$/m);
-    await p.setViewportSize({width: 1280, height: 800}); await p.evaluate(() => { gameOver(); start(); }); assert.ok(await p.evaluate(() => !$('#side').hidden), 'fönstret stängde det, inte du');
+    await p.setViewportSize({width: 1280, height: 800}); await p.waitForFunction(() => wideTree.matches); await p.evaluate(() => { gameOver(); start(); }); assert.ok(await p.evaluate(() => !$('#side').hidden), 'fönstret stängde det, inte du');
     await cmd('rm app.log'); await p.evaluate(() => { gameOver(); start(); }); assert.strictEqual(await p.locator('#sideb .ghost, #sideb .mark').count(), 0); assert.ok(await p.locator('[data-path="projekt/app.log"]').count());
     await p.emulateMedia({reducedMotion: 'reduce'}); await cmd('rm app.log'); await cmd('mv todo.md musik'); await cmd('mkdir b'); assert.strictEqual(await p.locator('#sideb .ghost').count(), 0);
     assert.strictEqual(await p.evaluate(() => $('#sideb').getAnimations({subtree: true}).length), 0); assert.strictEqual(await p.innerText('[data-path="projekt/b"] .tag-t'), 'ny'); await p.waitForTimeout(1100); assert.strictEqual(await p.locator('#sideb .mark').count(), 0);
