@@ -15,6 +15,7 @@ Ett gratis webbläsarspel som lär ut bash, PowerShell och git i en låtsas-VS C
 - Sök på `?` och klistra in ett kommando, så förklaras varje del och farliga kommandon får en varning. Inget körs.
 - Ny i terminalen? Första gången du möter ett kommando står det på blocket, andra gången bara namnet, sedan inget. Menyn räknar hur många du kan.
 - Bokstäverna på blocket tänds medan du skriver av dem, och när du trycker Enter flyger kommandot upp och träffar blocket.
+- På en bred skärm ligger mappträdet öppet bredvid blocken: det du listar tänds, nya mappar dyker upp, borttagna filer stryks över och flyttade glider till sin nya mapp.
 - Ledtråd för halva poängen, Ctrl+R i historiken och en rad med Tab, pil upp och svåra tecken på telefon.
 - Kedjor, kombos med `&&`, agentläge (`claude`), quizläge och fri lek i menyn.
 - Inget konto, inget att installera. Bara inställningar och topplista sparas, lokalt i webbläsaren.

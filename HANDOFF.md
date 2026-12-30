@@ -226,3 +226,10 @@ Omfång: bokstäverna på blocket tänds medan man skriver, kommandot flyger til
 reviewedAt: 2026-12-30
 
 Omfång: `7ef8e54` provad av någon annan än byggaren. Hela diffen läst: inget nytt beroende, inget externt anrop, ingen ändrad CI. Fynden och rättningarna står i BACKLOG ("Prov av blocken som svarar 2026-12-30"). Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `uicheck.js` (32 kontroller, de fyra om blocken även i WebKit), `stallcheck.js` (fs, git, sql, all). Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska10-prov-terminal\`. Inte provat: riktig telefon, skärmläsare, Firefox.
+
+
+## Session: trädet reagerar på kommandona, 2026-12-30 (gren `forska13/2026-12-30`, worktree `C:\dev\_wt\terminal-1230d`), klar
+
+reviewedAt: 2026-12-30
+
+Omfång: filträdet öppet bredvid blocken på dator och en animation för vad varje kommando ändrade, en loggrad när trädet inte syns. Regler i CONTEXT ("Trädet reagerar"), verifiering och kvar i BACKLOG. Ingen ny lagringsnyckel. Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska13-terminal\` (`edge.cjs`, `axe.cjs`, `shots.cjs`, `s2.cjs` fryser animationen). Inte provat: riktig telefon, skärmläsare, Firefox.

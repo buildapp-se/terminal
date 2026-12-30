@@ -7,8 +7,8 @@ const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 // Hela sidans skript ska gå att tolka, inte bara den rena delen: ett syntaxfel utanför den stoppar spelet helt
 new Function(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
 const src = html.slice(html.indexOf('/* pure:start'), html.indexOf('/* pure:end */'));
-const {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO, typedPart} =
-  new Function(src + '; return {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO, typedPart};')();
+const {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO, typedPart, worldDiff, worldLine} =
+  new Function(src + '; return {knownClean, knownStep, knownCount, taskKey, TASKS, PACKS, POOLS, tokenize, segments, units, canon, same, fill, parts, fake, WORLD, makeQuiz, clash, NEAR, syntax, maxLvFor, lvOf, complete, PET_STAGES, petStage, binStr, binParts, lampSum, lampMode, kills, udiff, diffStat, diffCls, gitRefs, rev, logOf, pathspec, DANGER, danger, STEPTEXT, chainParts, lineParts, isoDay, merge3, renameName, similar, ignoreRule, explainLine, nameOf, findBack, keyOf, isSQL, OOPS, SQLSEED, sqlRun, sqlKey, sqlSame, sqlSplit, sqlBox, sqlFail, dbHurt, claudePace, fallTime, wrongAnswer, duelBeaten, ALSO, typedPart, worldDiff, worldLine};')();
 
 const key = s => canon(tokenize(s));
 const eq = (a, b) => assert.ok(same(key(a), key(b)), `${a}  borde godkännas som  ${b}`);
@@ -21,6 +21,54 @@ for (const [answer, line, fold, n] of [
   ['ls', 'cd x; l', false, 1], ['ls', 'cd x &&ls', false, 2], ['ls', 'cd x || ls', false, 2], ['ls', 'ls; cd', false, 2],
   ['git commit -m "a; b"', 'git commit -m "a; b', false, 19], ['git commit -m "meddelande"', 'git commit -m "fixa', false, 15], ['SELECT * FROM kunder;', 'select * from kunder;', true, 21],
 ]) assert.strictEqual(typedPart(answer, line, fold), n, `${answer} mot ${line}`);
+
+// Vad ett kommando ändrade i trädet, och raden som säger det när trädet inte syns
+{
+  const {spel} = /** @type {any} */ (WORLD.projekt);
+  /** @type {[string[], any, string][]} */
+  const rows = [ // kommandona, skillnaden, raden i loggen
+    [['mkdir backup'], {added: [['projekt/backup', true]]}, '# projekt/: + backup/'],
+    [['rm app.log'], {removed: [['projekt/app.log', false]]}, '# projekt/: − app.log'],
+    [['rm -r spel'], {removed: [['projekt/spel', true]]}, '# projekt/: − spel/'], // en rad, inte en per fil
+    [['echo x >> notes.txt'], {changed: [['projekt/notes.txt', false]]}, '# projekt/: ändrad notes.txt'],
+    [['mv todo.md musik'], {moved: [['projekt/todo.md', 'projekt/musik/todo.md', false]]}, '# todo.md → projekt/musik/'],
+    [['mv todo.md ..'], {moved: [['projekt/todo.md', 'todo.md', false]]}, '# todo.md → ~/'],
+    [['mv todo.md ny.md'], {moved: [['projekt/todo.md', 'projekt/ny.md', false]]}, '# todo.md → ny.md'],
+    [['mv todo.md musik/ny.md'], {moved: [['projekt/todo.md', 'projekt/musik/ny.md', false]]}, '# todo.md → projekt/musik/ny.md'],
+    [['mv spel lekar'], {moved: [['projekt/spel', 'projekt/lekar', true]]}, '# spel/ → lekar/'],
+    [['mv todo.md notes.txt'], {moved: [['projekt/todo.md', 'projekt/notes.txt', false]]}, '# todo.md → notes.txt'], // målet fanns: ändrat, inte nytt
+    [['cp -r spel kopia'], {added: [['projekt/kopia', true]]}, '# projekt/: + kopia/'],
+    [['touch spel/a.txt'], {added: [['projekt/spel/a.txt', false]]}, '# projekt/spel/: + a.txt'],
+    [['mkdir ../x'], {added: [['x', true]]}, '# ~/: + x/'],
+    [['mkdir a b c d e f g'], {added: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(x => ['projekt/' + x, true])}, '# projekt/: + a/, + b/, + c/ och 4 till'],
+    [['rm app.log', 'mkdir b'], {added: [['projekt/b', true]], removed: [['projekt/app.log', false]]}, '# projekt/: + b/, − app.log'],
+    [['touch a', 'rm a'], {}, ''], [['ls', 'cd spel'], {}, ''],
+    [['rm -rf .hemligt', 'rm -rf .git', 'touch spel/.git'], {}, ''], // trädet visar dem inte, så raden avslöjar dem inte
+  ];
+  for (const [cmds, want, line] of rows) {
+    const world = structuredClone(WORLD);
+    let cwd = ['projekt'];
+    for (const c of cmds) cwd = fake(world, cwd, key(c), false).cwd;
+    const d = worldDiff(WORLD, world, cmds.some(c => c.startsWith('mv ')));
+    assert.deepStrictEqual(d, {added: [], removed: [], changed: [], moved: [], ...want}, cmds.join('; '));
+    assert.strictEqual(worldLine(d), line);
+  }
+  // en flytt bara om raden hade ett mv: rm a; touch b med tomma filer är två saker. Samma namn vinner över samma mapp
+  const d = (/** @type {any} */ a, /** @type {any} */ b, m = true) => worldDiff(a, b, m);
+  assert.deepStrictEqual(d({a: ''}, {b: ''}, false), {added: [['b', false]], removed: [['a', false]], changed: [], moved: []});
+  assert.deepStrictEqual(d({a: '', b: '', m: {}}, {c: '', m: {a: ''}}).moved, [['a', 'm/a', false], ['b', 'c', false]]);
+  assert.deepStrictEqual(d({a: '1'}, {b: '2'}).moved, []);
+  // ett klonat repo syns när det tas bort (changes() hoppar över det), en fil som blir mapp är båda, och namn ur Object är vanliga namn
+  assert.deepStrictEqual(d({klon: {'.git': {}, a: ''}}, {}).removed, [['klon', true]]);
+  assert.deepStrictEqual(d({x: 'a'}, {x: {}}), {added: [['x', true]], removed: [['x', false]], changed: [], moved: []});
+  assert.deepStrictEqual(d({}, JSON.parse('{"__proto__": {"a": ""}, "constructor": ""}')).added, [['__proto__', true], ['constructor', false]]);
+  // ls säger vilka rader den skrev ut: inte de dolda, och bara de som filtret släpper igenom
+  const listed = (/** @type {string} */ c, ps = false) => /** @type {any} */ (fake(structuredClone(WORLD), ['projekt'], canon(tokenize(c, ps), ps), ps)).listed;
+  assert.ok(listed('ls').includes('projekt/spel') && !listed('ls').includes('projekt/.env') && listed('ls -a').includes('projekt/.env'));
+  assert.deepStrictEqual(listed('ls spel').sort(), Object.keys(spel).map(k => 'projekt/spel/' + k).sort());
+  assert.deepStrictEqual(listed('ls *.log'), ['projekt/app.log']); assert.deepStrictEqual(listed('Get-ChildItem *.log', true), ['projekt/app.log']);
+  assert.ok(listed('ls ..').includes('recept')); assert.ok(listed('Get-ChildItem', true).includes('projekt/.env'));
+}
 
 // Snäll rättning: flaggordning, ihopslagna flaggor, citattecken, ./ och avslutande /
 eq('grep -nr TODO .', 'grep -rn TODO .');

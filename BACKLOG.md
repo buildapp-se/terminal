@@ -335,3 +335,14 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [x] `[P3]` Kontrollen av träffen i `uicheck.js` kunde falla: tre block på samma ställe hann landa före Enter (alltid i WebKit).
 - Tester: ny kontroll i `uicheck.js`, röd mot den publicerade versionen. Höll i Chromium och WebKit, 393 och 1 280 px, båda skalen: fyra block i rad med riktiga tangenttryck (etiketten är samma tal som räknaren ökar med), konstig inmatning, omladdning mitt i ett ord, sparad data från före ändringen, inga JS-fel, inget anrop utanför sidan, inget kvar på skärmen efteråt.
 - [ ] Patriks smak: den som spelat före 2026-12-29 har "nya kommandon" avslaget och ser därför bara gröna bokstäver på landade block, tills det slås på i inställningarna. Skottet och poängen syns för alla.
+
+
+## Trädet visar vad kommandot gör 2026-12-30 (idé ur en jämförelse med Oh My Git!, Gitvana, CLI Adventures med flera, ingen kod, text eller bild därifrån)
+
+- [x] `[P2]` `mkdir backup` skrev bara text, och filträdet låg bakom en ikon och ritades om utan att visa ändringen. Nu är det öppet bredvid blocken på dator och reagerar på varje kommando, och på telefon och i smala fönster står ändringen på en rad (regler i CONTEXT, "Trädet reagerar"). Verifierat: `terminal.test.js` (`worldDiff`, `worldLine`, `listed`), `uicheck.js` (två nya kontroller, röda mot den publicerade versionen, 393 och 1 280 px, båda skalen), `stallcheck.js` (fs, git, all och dueller, sql), `edge.cjs` i Chromium och WebKit (kedjor, stash och reset, klon, åäö, taggar och `__proto__` i namn, zen, duell med halvskrivet meddelande, rad utanför bild), axe 0 fel i spel med trädet öppet, skärmbilder i 393 och 1 280 px. Två filer block och COLS 69 vid 1 200 px, 78 vid 1 280 px.
+- [x] `[P3]` På köpet: hemmappens rad säger "du står här" när du är där (förut försvann markeringen vid `cd ..`), "du står här" når 4,5:1 på markerad rad (3,29 förut), och långa namn kortas i stället för att ge sidledsrullning.
+- [ ] Patriks smak: ska trädet vara öppet från start i Filer & mappar och Allt, eller bara när spelaren öppnar det? Villkoret står först i `start()`.
+- [ ] Patriks smak: är 0,7 till 0,9 s roligt eller i vägen på höga nivåer?
+- [ ] `[P3]` Förenklat: en utfälld mapp som flyttas fälls ihop på nya platsen, och `mv` av en mapp ovanpå en tom mapp med samma namn visas som borttagen plus ny.
+- [ ] `[P3]` `needs-triage` Git-paketet: ha källkontrollen öppen under rundan och låt filerna glida från Changes till Staged Changes och vidare till en commit. Samma animationskod, men når bara den som väljer Git. Ingen grengraf, den har Patrik sagt nej till.
+- Föreslogs igen och står redan ovan som `needs-triage`: startmenyn i 1 280 x 800, spöklinjen mot egen bästa runda, färgad kommandorad i PowerShell.

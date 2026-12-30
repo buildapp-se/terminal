@@ -62,13 +62,22 @@ html.alarm::after{content:'';position:fixed;inset:0;z-index:99;pointer-events:no
 .side[hidden]{display:none}
 .side-h{height:35px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 20px;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
 .side-h .x{display:none;font-size:18px;padding:0 4px}
-.side-b{flex:1;overflow:auto;min-height:0}
+.side-b{flex:1;overflow:auto;min-height:0;position:relative;isolation:isolate}
 .sec{display:flex;align-items:center;height:22px;width:100%;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left}
 .row{display:flex;align-items:center;gap:5px;height:22px;width:100%;padding-right:8px;white-space:nowrap;text-align:left;color:var(--fg)}
 .row:hover,.sec:hover{background:#2A2D2E}.row.sel{background:#37373D}.row:focus-visible,.sec:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
 .tw{width:16px;flex:none;color:var(--fg);display:grid;place-items:center}.open>.tw svg{transform:rotate(90deg)}
 .ic{width:16px;flex:none;font:700 9px/1 var(--mono);text-align:center}
 .row .d{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.row .nm{overflow:hidden;text-overflow:ellipsis}.sec.sel{background:#37373D}.sec .d{margin-left:6px;color:var(--faint);font-weight:400;font-size:12px;letter-spacing:0;text-transform:none}
+/* Trädet reagerar på kommandot (treeReact). --t är färgen, --i ordningen i listningen. 0,85 s står också i treeReact */
+.t-new{--t:#73C991}.t-edit{--t:#E2C08D}.t-look{--t:#9CDCFE}.t-gone{--t:#F48771}
+.row.mark{animation:tint .85s ease-out}.row.t-look{animation:tint .5s ease-out calc(var(--i)*1ms)}.row.fly{z-index:1}.row.fly:not(.ghost){position:relative}
+@keyframes tint{from,55%{color:var(--t);background:color-mix(in srgb,var(--t) 20%,var(--bg))}}
+.tag-t{margin-left:auto;padding-left:6px;flex:none;font-size:12px;color:var(--t);animation:tagout .85s}@keyframes tagout{75%{opacity:1}to{opacity:0}}
+.row.mark .ic{color:inherit!important}.row.sel .d,.sec.sel .d{color:#BCC6D0} /* ikonernas och .d:s egna färger når inte 4,5:1 på färgad rad */
+.ghost{position:absolute;left:0;pointer-events:none}.ghost.t-new{color:var(--t);background:color-mix(in srgb,var(--t) 20%,var(--bg))}.ghost.t-gone{color:var(--t);background:color-mix(in srgb,#C74E39 25%,var(--bg))}.ghost.t-gone .nm{text-decoration:line-through}
+.ghost.here{z-index:-1;background:#37373D}.row.arr,.sec.arr{background:none}
 .st{margin-left:auto;font-weight:700;font-size:12px}.gdot{color:var(--accent);font-size:10px;margin-right:6px}.st-U{color:#73C991}.st-M{color:#E2C08D}.st-D{color:#C74E39}
 .side .q{display:block;width:calc(100% - 24px);margin:4px 12px 8px}
 .side textarea.q{resize:none;font:inherit;field-sizing:content} /* växer med texten som i VS Code, så platshållaren inte klipps */
@@ -265,7 +274,7 @@ kbd{font:inherit;color:var(--yellow)}
   .titlebar,.ptabs{height:44px}.status{min-height:45px}.side{inset:44px 0 45px}.ptabs>button{line-height:44px}.mob button{width:44px;height:44px}
   .cmdcenter{height:44px;border:9px solid transparent;border-radius:15px;background-clip:padding-box;box-shadow:inset 0 0 0 1px #3C3C3C}
   .status button{align-self:stretch}.opt,.actions button{min-height:44px}.actions{row-gap:0}.screen .actions{padding:0 0 8px}.opt,#lv,.screen>p,.screen>dl{scroll-margin-bottom:88px}#cmd{inset:-13px 0}}
-@media (prefers-reduced-motion:reduce){.pet,.pet *{animation:none!important}.sl{animation:none;left:16px}.blk,.blk.aim{transition:none}.gain{animation:none}.line.bad,.blk.miss,.msg.new{animation:none}}
+@media (prefers-reduced-motion:reduce){.pet,.pet *{animation:none!important}.sl{animation:none;left:16px}.blk,.blk.aim{transition:none}.gain{animation:none}.line.bad,.blk.miss,.msg.new,.tag-t{animation:none}.row.mark{animation:none;color:var(--t);background:color-mix(in srgb,var(--t) 20%,var(--bg))}}
 @media (forced-colors:active){.sash:focus-visible{outline:2px solid}} /* fokus syns annars bara som bakgrund, och den tas bort i forced colors */
 @media (pointer:coarse){#cmd{font-size:16px}} /* iOS Safari zoomar in vid fokus på fält under 16 px; texten i #cmd är genomskinlig (#mirror visar den), så inget syns ändras */
 </style>
@@ -1698,7 +1707,7 @@ function redirect(fs, cwd, key, r, ps, env, text) {
 }
 // Kör ett kommando, i rättningens kanoniska form, mot låtsasfilsystemet fs, som ändras.
 // Ger {cwd, out, seen, same, note} eller null när kommandot inte rör filsystemet. Fel kastas med skalets egen text.
-// seen: mappen som listades. same: kommandot ändrade ingenting (cd dit du redan står, touch på en fil som finns).
+// seen: mappen som listades. listed: sökvägarna som skrevs ut, så att trädet tänder just dem. same: kommandot ändrade ingenting (cd dit du redan står, touch på en fil som finns).
 // note: visas i stället för tystnad, när tystnaden betyder något annat än att det gick bra (inga träffar).
 // env: miljövariablerna, ändras av export och $env:X. OLDPWD är mappen cd - går tillbaka till.
 function fake(fs, cwd, key, ps, env = {}) {
@@ -1897,7 +1906,7 @@ function fake(fs, cwd, key, ps, env = {}) {
         if (isGlob(p)) { const k = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')); filt = p.slice(k + 1); p = p.slice(0, k + 1) || '.'; }
         const {node, real} = get(p);
         if (node === undefined) fail('', gone(p));
-        if (typeof node === 'string') return ok(has('-name') ? [real.at(-1)] : psTable(real.slice(0, -1), [[real.at(-1), node]]));
+        if (typeof node === 'string') return ok(has('-name') ? [real.at(-1)] : psTable(real.slice(0, -1), [[real.at(-1), node]]), {listed: [real.join('/')]});
         const re = filt && globRe(filt, true), hid = has('-hidden'), all = hid || has('-force'), out = [];
         const pick = ([n, v]) => (all || !PSHIDDEN.has(n)) && (!hid || PSHIDDEN.has(n)) && !(has('-file') && typeof v !== 'string') && !(has('-directory') && typeof v === 'string') && (!re || re.test(n));
         const walk = (n, here) => {
@@ -1906,7 +1915,7 @@ function fake(fs, cwd, key, ps, env = {}) {
           if (has('-recurse')) for (const [k, v] of Object.entries(n).sort(([a], [b]) => a.localeCompare(b))) if (typeof v === 'object' && (all || !PSHIDDEN.has(k))) walk(v, [...here, k]);
         };
         walk(node, real);
-        return ok(out, {seen: real.join('/')});
+        return ok(out, {seen: real.join('/'), listed: Object.entries(node).filter(pick).map(([n]) => [...real, n].join('/'))});
       }
       // bash: -a, -l, -1, -R, -d och flera sökvägar: filerna först, sedan varje mapp under sitt namn. Bokstäverna ls inte har ger GNU:s fel.
       const odd = flags.find(x => /^-[A-Za-z0-9]$/.test(x) && !'abcdfghiklmnopqrstuvwxABCDFGHILNQRSTUXZ1'.includes(x[1]));
@@ -1929,7 +1938,8 @@ function fake(fs, cwd, key, ps, env = {}) {
         return o;
       };
       for (const [a, g] of dirs) { if (out.length) out.push(''); if (got.length > 1 || has('-R')) out.push(`${a}:`); out.push(...deep(g.node, a)); }
-      return ok(out, dirs.length === 1 && !files.length ? {seen: dirs[0][1].real.join('/')} : {});
+      const listed = [...files.map(([, g]) => g.real.join('/')), ...dirs.flatMap(([, g]) => items(g.node).map(([n]) => [...g.real, n].join('/')))];
+      return ok(out, dirs.length === 1 && !files.length ? {seen: dirs[0][1].real.join('/'), listed} : {listed});
     }
     case 'sort': case 'uniq': { // bash: läser filerna och sorterar som i en pipe (uniq läser bara den första, den andra är utfilen)
       if (ps || a0 === undefined) return null;
@@ -2905,6 +2915,51 @@ function typedPart(answer, line, fold) {
     return i;
   }));
 }
+// Vad ett kommando ändrade i filträdet: [sökväg, är det en mapp]. En ny eller borttagen mapp är en rad, inte en per fil.
+// .git och .hemligt är med flit osynliga i trädet, på alla nivåer, så de nämns aldrig här heller.
+// moving: raden hade ett mv. Bara då blir ett par borta + ny med samma innehåll en flytt, annars vore rm a; touch b ett namnbyte.
+const UNSEEN = new Set(['.git', '.hemligt']);
+/** @typedef {[string, boolean]} Hit */
+/** @param {Dir} before @param {Dir} after @param {boolean} [moving] */
+function worldDiff(before, after, moving = false) {
+  const added = /** @type {Hit[]} */ ([]), removed = /** @type {Hit[]} */ ([]), changed = /** @type {Hit[]} */ ([]), moved = /** @type {[string, string, boolean][]} */ ([]);
+  const old = new Map(), now = new Map(), dir = (/** @type {any} */ v) => typeof v === 'object';
+  const walk = (/** @type {Dir} */ a, /** @type {Dir} */ b, /** @type {string} */ path) => {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (UNSEEN.has(k)) continue;
+      const p = path + k, x = Object.hasOwn(a, k) ? a[k] : undefined, y = Object.hasOwn(b, k) ? b[k] : undefined;
+      if (typeof x === 'object' && typeof y === 'object') { walk(x, y, p + '/'); continue; }
+      if (x === y) continue;
+      old.set(p, x); now.set(p, y);
+      if (typeof x === 'string' && typeof y === 'string') { changed.push([p, false]); continue; }
+      if (x !== undefined) removed.push([p, dir(x)]);
+      if (y !== undefined) added.push([p, dir(y)]);
+    }
+  };
+  walk(before, after, '');
+  const cut = (/** @type {string} */ p) => p.lastIndexOf('/') + 1, name = (/** @type {string} */ p) => p.slice(cut(p)), home = (/** @type {string} */ p) => p.slice(0, cut(p));
+  // samma namn i en annan mapp först, sedan samma mapp, sist vad som helst med samma innehåll. mv på en fil som finns: målet är ändrat, inte nytt
+  if (moving) for (const near of [(/** @type {string} */ a, /** @type {string} */ b) => name(a) === name(b), (/** @type {string} */ a, /** @type {string} */ b) => home(a) === home(b), () => true])
+    for (const r of [...removed]) for (const list of [added, changed]) {
+      const i = removed.includes(r) ? list.findIndex(([p]) => near(r[0], p) && JSON.stringify(now.get(p)) === JSON.stringify(old.get(r[0]))) : -1;
+      if (i < 0) continue;
+      moved.push([r[0], list[i][0], r[1]]);
+      list.splice(i, 1); removed.splice(removed.indexOf(r), 1);
+    }
+  return {added, removed, changed, moved};
+}
+// Samma ändring som en rad i loggen, när trädet inte syns. Högst tre namn. '' om inget ändrades.
+/** @param {ReturnType<typeof worldDiff>} d */
+function worldLine(d) {
+  const cut = (/** @type {string} */ p) => p.lastIndexOf('/') + 1, sl = (/** @type {boolean} */ dir) => (dir ? '/' : '');
+  const one = (/** @type {string} */ sign) => (/** @type {Hit} */ [p, dir]) => [p.slice(0, cut(p)) || '~/', sign + p.slice(cut(p)) + sl(dir)];
+  const all = [...d.moved.map(([a, b, dir]) => {
+    const name = a.slice(cut(a)), into = b.slice(0, cut(b));
+    return ['', `${name}${sl(dir)} → ${into === a.slice(0, cut(a)) ? b.slice(cut(b)) + sl(dir) : b.slice(cut(b)) === name ? into || '~/' : b + sl(dir)}`];
+  }), ...d.added.map(one('+ ')), ...d.removed.map(one('− ')), ...d.changed.map(one('ändrad '))];
+  const said = all.slice(0, 3).map(([at, text], i) => (at && at !== all[i - 1]?.[0] ? `${at}: ` : '') + text);
+  return all.length ? `# ${said.join(', ')}${all.length > 3 ? ` och ${all.length - 3} till` : ''}` : '';
+}
 /* pure:end */
 
 // ---------- spelet ----------
@@ -3088,6 +3143,8 @@ function relane() {
 
 function start() {
   fresh();
+  // Trädet bredvid blocken visar vad kommandona gör. Öppnas före första blocket, så att brunnens bredd och COLS stämmer. Smalare än så blir det bara en fil block.
+  if (wideTree.matches && ['fs', 'all'].includes(S.pack) && !sideView && !treeShut && !document.documentElement.classList.contains('zen')) { openSide('explorer'); treeAuto = true; }
   const stop = matchMedia('(max-width:700px)').matches ? 'Pausknappen uppe till höger' : 'Esc';
   if (prefs.kind === 'duel') {
     S.duel = {you: 0, claude: 0, n: 0, b: null, step: 0, bad: false, missed: false, wait: 0, typed: 0, pace: null, text: '', shown: '', wrong: null, took: [], recent: [], line: null};
@@ -3097,6 +3154,7 @@ function start() {
   } else out(`# ${PACKS[S.pack].name}, nivå ${S.level}. Lös vilket block som helst. ${stop} pausar.`, 'cmt');
   const shows = known.on && !S.duel;
   if (shows) out('# Nya kommandon står på blocket första gången. Skriv av det och tryck Enter.', 'cmt');
+  if (treeOn() && ['fs', 'all'].includes(S.pack)) out('# Trädet till vänster visar vad dina kommandon gör.', 'cmt');
   if (S.pack === 'sql') out('# I mappen ligger butik.db: en liten påhittad butik med kunder och ordrar.', 'cmt');
   mode = 'play';
   screen.hidden = true;
@@ -3525,7 +3583,6 @@ function editorCmd(u, notes) {
   if (node === undefined) own(dir, p.at(-1), '');
   edFile = look(S.fs, p, S.ps).real.join('/');
   if (/(^|\/)\.hemligt\/skatt\.txt$/.test(edFile)) treasure();
-  render();
   if (!showEditor('file')) return notes.push('# Redigeraren syns inte på en så här smal skärm. Prova på en dator.'), true;
   code.click(); // börja skriva direkt
   notes.push({nano: '# nano är en redigerare i terminalen. Här öppnas filen ovanför: skriv, Ctrl+S sparar, Esc tillbaka hit. I riktiga nano sparar Ctrl+O och Ctrl+X stänger.',
@@ -4182,6 +4239,8 @@ function run(raw) {
         if (S.ps && psCmd(u[0]) === 'get-childitem' && u.some(t => /^-[alh]+$/i.test(t) && t.toLowerCase() !== '-h')) hint = `${u[0]} är ett alias för Get-ChildItem i PowerShell, så bash-flaggorna fungerar inte (-a blir -Attributes). Dolda filer: ${u[0]} -Force. Storlek och datum visas ändå.`;
         continue;
       } }
+      if (['mv', 'move-item', 'rename-item'].includes(key[0]) || (key[0] === 'git' && key[1] === 'mv')) S.moving = true;
+      if (r?.listed) S.looked = r.listed;
       if (r) { S.cwd = r.cwd; if (r.seen !== undefined) S.seen.add(r.seen); } // seen kan vara '', hemmappen
       if (r?.out.some(l => l.includes('skatten!')) && key.some(t => /skatt\.txt$/i.test(t))) treasure(); // cat, Get-Content, less
       // git före utskriften, som visar commitens hash. Gits fel (okänd gren, grenen finns redan) är fel, även för ett block.
@@ -4223,6 +4282,7 @@ function run(raw) {
   msgs.forEach(m => out(m, m.startsWith('#') ? 'cmt' : 'err'));
   const shown = notes.join('\n').split('\n'), dc = diffCls(shown);
   shown.forEach((l, i) => out(l, dc[i] || (l.startsWith('#') ? 'cmt' : /^(error|fatal): /.test(l) ? 'err' : '')));
+  if (S.news) out(S.news, 'hunk');
   settle(hits, progressed, errs, typed);
 }
 // Efter en rad i skalet eller i sqlite3: poäng, kombo, mat till Bit, ny nivå och fel
@@ -4445,7 +4505,7 @@ function setPack(k) {
   prefs.pack = k;
   const can = screen.querySelector('#known');
   if (can) can.hidden = !(can.textContent = knownLine(k));
-  if (k === 'sql' && S?.sandbox) { addDb(S.fs); refreshSide(); } // butiken går att prova redan i menyn
+  if (k === 'sql' && S?.sandbox) { addDb(S.fs); refreshSide(); snap(); } // butiken går att prova redan i menyn
   screen.querySelectorAll('[data-pack]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pack === k));
   screen.querySelector(`[data-pack="${k}"]`)?.scrollIntoView({block: 'nearest'}); // listan ligger ofta under kanten: pilarna valde något som inte syntes
   stats();
@@ -5446,10 +5506,10 @@ const VIEWS = {
     const rows = (n, path, depth) => Object.keys(n).filter(k => k !== '.git' && k !== '.hemligt')
       .sort((x, y) => +(typeof n[y] === 'object') - +(typeof n[x] === 'object') || x.localeCompare(y, 'sv')).flatMap(k => {
         const pth = [...path, k].join('/'), dir = typeof n[k] === 'object', open = dir && openDirs.has(pth);
-        return [`<button type="button" class="row${open ? ' open' : ''}${pth === here || pth === edFile ? ' sel' : ''}" data-path="${esc(pth)}" style="padding-left:${depth * 8}px"><span class="tw">${dir ? CHEV : ''}</span>${dir ? '' : fileIcon(k)}<span>${esc(k)}</span>${pth === here ? '<span class="d">du står här</span>' : ''}</button>`,
+        return [`<button type="button" class="row${open ? ' open' : ''}${pth === here || pth === edFile ? ' sel' : ''}"${pth === here ? ' data-here' : ''} title="${esc(k)}" data-path="${esc(pth)}" style="padding-left:${depth * 8}px"><span class="tw">${dir ? CHEV : ''}</span>${dir ? '' : fileIcon(k)}<span class="nm">${esc(k)}</span>${pth === here ? '<span class="d">du står här</span>' : ''}</button>`,
           ...(open ? rows(n[k], [...path, k], depth + 1) : [])];
       });
-    return ['Explorer', `<div class="sec open"><span class="tw">${CHEV}</span>hemmapp (~)</div>${rows(S?.fs ?? WORLD, [], 1).join('')}
+    return ['Explorer', `<div class="sec open${here ? '' : ' sel" data-here="'}"><span class="tw">${CHEV}</span>hemmapp (~)${here ? '' : '<span class="d">du står här</span>'}</div>${rows(S?.fs ?? WORLD, [], 1).join('')}
       <p class="note">Två mappar syns inte här. Dolda saker hittar du med ${ps ? 'Get-ChildItem -Force' : 'ls -a'}.</p>`];
   },
   search: () => ['Search', `<input id="q" class="q" placeholder="Sök kommandon" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Sök kommandon">
@@ -5480,6 +5540,7 @@ const VIEWS = {
 };
 function openSide(name, toggle = false) {
   if (toggle && sideView === name) return closeSide();
+  if (name === 'explorer' && sideView !== name) treeShut = treeAuto = false;
   sideView = name;
   const [title, html] = VIEWS[name]();
   $('#sidet').textContent = title;
@@ -5489,18 +5550,111 @@ function openSide(name, toggle = false) {
   resized();
 }
 function closeSide() {
+  if (sideView === 'explorer') treeShut = true; // stängt av dig: nästa runda öppnar det inte igen
   side.hidden = true;
   sideView = null;
   document.querySelectorAll('.activity .on').forEach(b => b.classList.remove('on'));
   resized();
   cmd.focus();
 }
+// Trädet öppnas av sig självt i en runda om fönstret är brett. treeShut: du stängde det. treeAuto: spelet öppnade det, och stänger det om fönstret blir smalt.
+let treeShut = false, treeAuto = false;
+const wideTree = matchMedia('(min-width:1200px)');
+wideTree.addEventListener('change', () => { if (!wideTree.matches && treeAuto && sideView === 'explorer') { const f = document.activeElement; closeSide(); treeShut = false; if (f instanceof HTMLElement && !side.contains(f)) f.focus(); } });
+const sideb = $('#sideb');
+const treeOn = () => sideView === 'explorer' && side.offsetWidth > 0; // zen döljer sidofältet
+const snap = () => { S.shown = {fs: structuredClone(S.fs), cwd: S.cwd.join('/')}; };
+// Raderna i trädet med sin höjd i sidofältet. Texten under trädet glider med dem, som "/"
+const sideRows = () => new Map([.../** @type {NodeListOf<HTMLElement>} */ (sideb.querySelectorAll('[data-path],.note'))].map(el => [el.dataset.path ?? '/', {el, top: el.offsetTop}]));
+const treeHere = () => /** @type {HTMLElement | null} */ (sideb.querySelector('[data-here]'));
+// Trädet är omritat efter ett kommando. Visa skillnaden en gång: raderna glider från där de låg (old), och det som ändrades märks med färg och ord.
+// Bara bild: nästa omritning suddar allt, så snabbt skrivande köar aldrig animationer.
+/** @param {{rows: ReturnType<typeof sideRows>, here?: number}} old @param {ReturnType<typeof worldDiff>} d @param {string[]} looked @param {boolean} went */
+function treeReact(old, d, looked, went) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, rows = sideRows(), here = treeHere(), wait = d.removed.length && !d.added.length && !d.moved.length ? 360 : 0, tops = /** @type {number[]} */ ([]), undo = /** @type {(() => void)[]} */ ([]), flown = new Set();
+  const near = (/** @type {typeof rows} */ m, /** @type {string} */ p) => { while (p && !m.has(p)) p = p.slice(0, Math.max(0, p.lastIndexOf('/'))); return m.get(p); }; // raden, eller den närmaste synliga mappen ovanför
+  const slide = (/** @type {HTMLElement} */ el, /** @type {number} */ dy, ms = 260, dx = 0, delay = 0) => { if (!calm && (dy || dx)) el.animate([{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], {duration: ms, delay, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)'}); };
+  const mark = (/** @type {string} */ p, /** @type {string} */ kind, /** @type {string} */ label, i = 0) => {
+    const row = near(rows, p);
+    if (!row) return;
+    const {el, top} = row;
+    if (el.classList.contains('mark')) return;
+    if (!rows.has(p) && kind !== 't-look') [kind, label] = ['t-edit', 'ändrad']; // hände inuti en hopfälld mapp
+    tops.push(top);
+    el.classList.add('mark', kind);
+    el.style.setProperty('--i', String(i));
+    undo.push(() => el.classList.remove('mark', kind, 'fly'));
+    if (!label) return;
+    const t = document.createElement('span');
+    t.className = 'tag-t'; t.textContent = label;
+    el.append(t);
+    undo.push(() => t.remove());
+  };
+  const ghost = (/** @type {{el: HTMLElement, top: number}} */ o, /** @type {string} */ cls) => {
+    const g = document.createElement('div');
+    g.className = `row ghost ${cls}`; g.setAttribute('aria-hidden', 'true');
+    g.innerHTML = o.el.innerHTML; g.querySelector('.tag-t')?.remove(); g.style.paddingLeft = o.el.style.paddingLeft; g.style.top = o.top + 'px';
+    sideb.append(g);
+    undo.push(() => g.remove());
+    return g;
+  };
+  for (const [p] of d.added) mark(p, 't-new', 'ny');
+  for (const [from, to] of d.moved) {
+    const o = near(old.rows, from), n = near(rows, to), parent = (/** @type {string} */ p) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
+    mark(to, 't-new', parent(from) === parent(to) ? 'nytt namn' : 'flyttad');
+    if (!old.rows.has(from)) mark(from, 't-edit', 'ändrad');
+    if (!o || !n || calm) continue;
+    if (rows.has(to)) { n.el.classList.add('fly'); flown.add(n.el); slide(n.el, o.top - n.top, 480, parseFloat(o.el.style.paddingLeft) - parseFloat(n.el.style.paddingLeft)); }
+    else if (old.rows.has(from)) ghost(o, 't-new fly').animate([{transform: 'none'}, {transform: `translate(8px,${n.top - o.top}px)`, offset: .75}, {transform: `translate(8px,${n.top - o.top}px)`, opacity: 0}], {duration: 600, easing: 'ease-in-out', fill: 'forwards'});
+  }
+  for (const [p] of d.removed) {
+    if (!old.rows.has(p)) { mark(p, 't-edit', 'ändrad'); continue; }
+    for (const [q, o] of old.rows) if (q === p || q.startsWith(p + '/')) { // en utfälld mapp tar med sina rader
+      tops.push(o.top);
+      if (!calm) ghost(o, 't-gone').animate([{opacity: 1}, {opacity: 1, offset: .45}, {opacity: 0}], {duration: 800, fill: 'forwards'});
+    }
+  }
+  for (const [p] of d.changed) mark(p, 't-edit', 'ändrad');
+  if (went && here) {
+    tops.push(here.offsetTop);
+    if (old.here !== undefined && !calm) {
+      const g = document.createElement('div'), y = old.here - here.offsetTop;
+      g.className = 'row ghost here'; g.setAttribute('aria-hidden', 'true'); g.style.top = here.offsetTop + 'px';
+      sideb.append(g); slide(g, y, 380);
+      here.classList.add('arr');
+      here.querySelector('.d')?.animate([{opacity: 0}, {opacity: 0, offset: .6}, {opacity: 1}], {duration: 420});
+      setTimeout(() => { g.remove(); here.classList.remove('arr'); }, 380);
+    }
+  }
+  const lit = [...rows.keys()].filter(p => looked.includes(p)), step = calm ? 0 : Math.min(35, 400 / lit.length); // i trädets ordning
+  lit.forEach((p, i) => mark(p, 't-look', '', i * step));
+  if (looked.length && !lit.length) mark(looked[0], 't-look', ''); // ls på en hopfälld mapp: mappens egen rad
+  if (!calm) for (const [p, {el, top}] of rows) {
+    const o = old.rows.get(p);
+    if (flown.has(el)) continue;
+    if (o) slide(el, o.top - top, 260, 0, wait); // raderna under en borttagen väntar tills den börjar blekna
+     else el.animate([{opacity: 0}, {opacity: 1}], 260);
+  }
+  const inView = (/** @type {number} */ t) => t >= sideb.scrollTop && t + 22 <= sideb.scrollTop + sideb.clientHeight;
+  if (tops.length && !tops.some(inView)) sideb.scrollTop = tops[0] - sideb.clientHeight / 2;
+  if (undo.length) setTimeout(() => undo.forEach(f => f()), calm ? 1000 : 900);
+}
 const refreshSide = () => { if (sideView && sideView !== 'search') openSide(sideView); };
 // Allt som visar världen ritas om härifrån efter varje kommando: prompten, statusraden, sidofältet och öppen fil
 function render() {
   applyShell(); // prompt, skal och stats
   S?.cwd.forEach((_, i) => openDirs.add(S.cwd.slice(0, i + 1).join('/'))); // utforskaren visar var du står
-  if (!(S?.by && (side.contains(document.activeElement) || $('#sideb textarea')?.value))) refreshSide(); // Claudes rad får inte sudda ett halvskrivet commit-meddelande
+  const held = S?.by && (side.contains(document.activeElement) || $('#sideb textarea')?.value), was = S?.shown, old = was && treeOn() && !held ? {rows: sideRows(), here: treeHere()?.offsetTop} : null;
+  if (!held) refreshSide(); // Claudes rad får inte sudda ett halvskrivet commit-meddelande
+  // Vad kommandot gjorde: i trädet om det syns, annars en rad som run() skriver i loggen. Första gången i en ny värld finns inget att jämföra med.
+  if (S && !(held && treeOn())) { // Claudes rad medan du är i trädet: det ritas om, och jämförs, vid nästa kommando
+    const looked = (S.looked ?? []).filter((/** @type {string} */ p) => !p.split('/').some(k => UNSEEN.has(k))), d = was && worldDiff(was.fs, S.fs, S.moving);
+    S.news = '';
+    if (old) treeReact(old, d, looked, was.cwd !== S.cwd.join('/'));
+    else if (d) S.news = worldLine(S.sql ? {...d, changed: []} : d); // sqlite3 säger redan hur många rader som ändrades
+    S.moving = false; S.looked = null;
+    snap();
+  } else if (S) S.news = '';
   if (edTab === 'file' && !editing) { const y = $('#code').scrollTop; showEditor('file'); $('#code').scrollTop = y; }
   $('#branch').textContent = S?.branch ?? 'main';
 }
@@ -5729,6 +5883,7 @@ function sqlSay(/** @type {string} */ raw) {
   }
   sqlMend();
   render();
+  if (S.news) out(S.news, 'hunk');
   settle(hits, typed > 0, errs, typed);
 }
 // Vägen ut ska alltid finnas: står spelaren i en annan mapp, eller har skrivit över natt.db, läggs kopian dit igen
@@ -5736,6 +5891,7 @@ function nightCopy() {
   const at = resolve(S.cwd, 'natt.db'), n = look(S.fs, at, S.ps).node;
   try { if (typeof n === 'object' || (n && !dbHurt(dbRead(n)))) return; } catch {} // ingen databas längre
   place(S.fs, at, dbText(SQLSEED));
+  snap(); // spelets fil, inte något du gjorde
   out('# natt.db saknades här eller var trasig, så spelet lade dit nattens kopia igen.', 'cmt');
 }
 // COMMIT och .quit stänger transaktionen, så ett block som väntar på ROLLBACK går inte längre att lösa så. Då är det kopian som gäller, som på riktigt.

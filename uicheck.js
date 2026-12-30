@@ -304,6 +304,41 @@ const CHECKS = [
     const says = await p.evaluate(() => { const o = []; for (const stage of [0, 1]) { known.on = true; prefs.pack = 'sql'; start(); S.spawnIn = 1e9; run('sqlite3 butik.db'); run('BEGIN;'); const T = TASKS.find(t => t[0] === 'sql' && [t[3]].flat(2)[0] === 'ROLLBACK;'); knownMap()[taskKey(T)] = stage; release({...fill(T, a => a[0], S.ps), then: []}, 0); const b = S.blocks[0]; o.push(b.el.querySelector('.say').textContent); run('COMMIT;'); o.push(b.el.querySelector('.say').textContent, b.h === b.el.offsetHeight); } return o; });
     assert.deepStrictEqual(says, ['skriv: ROLLBACK;', 'skriv: .restore natt.db', true, 'ROLLBACK …', '.restore …', true]);
   }],
+  ['trädet öppnas bredvid blocken och visar vad varje kommando gjorde, på telefon står det på en rad', async (p, {cmd, sh, wide}) => {
+    await first(p); await p.keyboard.press(sh === 'ps' ? '1' : '2'); await p.keyboard.press('Enter');
+    const row = (/** @type {string} */ f) => p.evaluate(f => { const e = document.querySelector(`#sideb [data-path="${f}"]`); return e && [e.className, e.querySelector('.tag-t')?.textContent ?? '']; }, f), log = () => p.innerText('#log'), ps = sh === 'ps';
+    assert.deepStrictEqual(await p.evaluate(() => [mode, document.activeElement?.id, $('#side').hidden]), ['play', 'cmd', !wide]);
+    if (!wide) {
+      for (const [c, line] of [['mkdir ny', '# projekt/: + ny/'], ['rm app.log', '# projekt/: − app.log'], ['mv todo.md musik', '# todo.md → projekt/musik/'], ['echo hej >> notes.txt', '# projekt/: ändrad notes.txt'], ['mkdir a; mkdir b; mkdir c; mkdir d', '# projekt/: + a/, + b/, + c/ och 1 till']]) {
+        await cmd('clear'); await p.waitForTimeout(50); await cmd(c); assert.strictEqual((await log()).split('\n').filter((/** @type {string} */ l) => /^# (projekt\/:|todo)/.test(l)).join('|'), line);
+      }
+      await cmd('clear'); await p.waitForTimeout(50); await cmd('ls'); await cmd('cd musik'); await cmd('git status'); assert.doesNotMatch(await log(), /^# .*: (\+|−|ändrad)/m, 'ls, cd och git status ändrar inget');
+      return assert.ok(await p.evaluate(() => $('#side').hidden && document.documentElement.scrollWidth <= innerWidth));
+    }
+    assert.match(await log(), /# Trädet till vänster visar/); assert.ok(await p.evaluate(() => S.lanes === 2 && COLS >= 64), 'två filer och plats för LastWriteTime');
+    await cmd('ls'); assert.match((await row('projekt/notes.txt'))[0], /t-look/); assert.strictEqual(/t-look/.test((await row('projekt/.env'))[0]), ps, 'bash ls skriver inte ut .env'); assert.doesNotMatch((await row('recept'))[0], /mark/);
+    await cmd('mkdir ny'); assert.deepStrictEqual(await row('projekt/ny'), ['row mark t-new', 'ny']);
+    await cmd('rm app.log'); assert.strictEqual(await row('projekt/app.log'), null); assert.match(await p.innerText('#sideb .ghost.t-gone'), /app\.log/); assert.strictEqual(await p.getAttribute('#sideb .ghost', 'aria-hidden'), 'true');
+    await p.waitForTimeout(1000); assert.strictEqual(await p.locator('#sideb .ghost, #sideb .mark, #sideb .tag-t').count(), 0, 'inget kvar efteråt');
+    await cmd('mv notes.txt n2.txt'); assert.deepStrictEqual(await row('projekt/n2.txt'), ['row mark t-new fly', 'nytt namn']); assert.ok(await p.evaluate(() => $('#sideb .fly').getAnimations().length > 0));
+    await cmd('mv todo.md musik'); assert.deepStrictEqual(await row('projekt/musik'), ['row mark t-edit', 'ändrad']); assert.ok(await p.evaluate(() => { const g = $('#sideb .ghost'); return /todo/.test(g.textContent) && getComputedStyle(g).position === 'absolute'; }), 'raden glider till den hopfällda mappen');
+    await cmd('echo hej >> README.md'); assert.deepStrictEqual(await row('projekt/README.md'), ['row mark t-edit', 'ändrad']);
+    await cmd('cd musik'); assert.match((await row('projekt/musik'))[0], /sel/); assert.doesNotMatch((await row('projekt'))[0], /sel/); assert.ok(await row('projekt/musik/todo.md'), 'mappen fälls ut');
+    await cmd('cd ../..'); assert.match(await p.innerText('#sideb .sec.sel'), /du står här/i);
+    await cmd('mkdir "<b>å ö</b>"'); assert.strictEqual(await p.locator('#sideb .nm b').count(), 0);
+    assert.doesNotMatch(await log(), /^# .*: (\+|−|ändrad)/m, 'trädet syns, så ingen rad'); assert.strictEqual(await p.evaluate(() => document.activeElement?.id), 'cmd');
+    // stängt är stängt: nästa runda öppnar det inte, och då kommer raden i loggen
+    await p.click('[data-do=explorer]'); await cmd('exit'); await p.waitForTimeout(900); await p.keyboard.press('Enter'); assert.deepStrictEqual(await p.evaluate(() => [mode, $('#side').hidden]), ['play', true]);
+    await cmd('mkdir ny'); assert.match(await log(), /^# projekt\/: \+ ny\/$/m); await p.click('[data-do=explorer]'); await cmd('mkdir ny2'); assert.deepStrictEqual(await row('projekt/ny2'), ['row mark t-new', 'ny']);
+  }],
+  ['trädet: smalare fönster stänger det, reducerad rörelse står stilla, en ny runda börjar rent', async (p, {cmd, wide}) => {
+    if (!wide) return;
+    await cmd('start'); await p.setViewportSize({width: 1000, height: 800}); await p.waitForFunction(() => $('#side').hidden); await cmd('mkdir a'); assert.match(await p.innerText('#log'), /^# projekt\/: \+ a\/$/m);
+    await p.setViewportSize({width: 1280, height: 800}); await p.evaluate(() => { gameOver(); start(); }); assert.ok(await p.evaluate(() => !$('#side').hidden), 'fönstret stängde det, inte du');
+    await cmd('rm app.log'); await p.evaluate(() => { gameOver(); start(); }); assert.strictEqual(await p.locator('#sideb .ghost, #sideb .mark').count(), 0); assert.ok(await p.locator('[data-path="projekt/app.log"]').count());
+    await p.emulateMedia({reducedMotion: 'reduce'}); await cmd('rm app.log'); await cmd('mv todo.md musik'); await cmd('mkdir b'); assert.strictEqual(await p.locator('#sideb .ghost').count(), 0);
+    assert.strictEqual(await p.evaluate(() => $('#sideb').getAnimations({subtree: true}).length), 0); assert.strictEqual(await p.innerText('[data-path="projekt/b"] .tag-t'), 'ny'); await p.waitForTimeout(1100); assert.strictEqual(await p.locator('#sideb .mark').count(), 0);
+  }],
 ];
 // Som en ny besökare: tom lagring (init-skriptet nedan sätter annars term-shell)
 async function first(/** @type {any} */ p) {
