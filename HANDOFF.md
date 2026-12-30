@@ -239,3 +239,9 @@ Omfång: filträdet öppet bredvid blocken på dator och en animation för vad v
 reviewedAt: 2026-12-30
 
 Omfång: `a716ddf` provad av någon annan än byggaren. Hela diffen läst: inget nytt beroende, inget externt anrop, ingen ändrad CI. Fynden och rättningarna står i BACKLOG ("Prov av trädet 2026-12-30"). Verifierat lokalt: `terminal.test.js`, `tools/typecheck.mjs`, `tools/shell-check.mjs`, `uicheck.js` (35 kontroller, de tre om trädet även i WebKit), `stallcheck.js` (fs, git, sql, all). Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska13-prov-terminal\`. Inte provat: riktig telefon, skärmläsare, Firefox.
+
+## Session: bonusblock, 2026-12-30 (gren `forska16/2026-12-30`, worktree `C:\dev\_wt\terminal-1230g`), klar
+
+reviewedAt: 2026-12-30
+
+Omfång: det tredje blocket och sedan vart sjunde ger en kort bonus. Regler i CONTEXT ("Bonusblock"), verifiering och kvar i BACKLOG. Ingen ny lagringsnyckel. På köpet: ett block som hinner ikapp ett annat väntar ovanför i stället för att landa i luften, och Bits logg går att rulla med tangentbordet. Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\forska16-terminal\` (`shots.cjs`, `play.cjs`). Inte provat: riktig telefon, skärmläsare, WebKit och Firefox.

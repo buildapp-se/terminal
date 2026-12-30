@@ -116,6 +116,10 @@ html.alarm::after{content:'';position:fixed;inset:0;z-index:99;pointer-events:no
 body:not(.play) .mob .pz{display:none} /* smal skärm saknar Esc och aktivitetsfältet: paus och kugghjul i panelens flikrad */
 .pright{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--dim);letter-spacing:0;font-size:12px}
 
+/* Bonusen som går: tiden i panelens flikrad och ett sken i brunnen, i samma färg. [data-boost] sätts av boostDraw() */
+.boost{margin-left:auto;padding:0 6px;color:var(--bo);font:12px/20px var(--mono);letter-spacing:0;white-space:nowrap;min-width:0;overflow:hidden;border:1px solid;border-radius:4px}.boost[hidden]{display:none}.boost:not([hidden])~*{margin-left:0}.boost:not([hidden])~.pright{margin-left:8px}
+[data-boost=double]{--bo:var(--yellow)}[data-boost=slow]{--bo:#29B8DB}[data-boost] .well{box-shadow:inset 0 0 26px -8px color-mix(in srgb,var(--bo) 55%,transparent)}
+
 .term{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 20px 6px;font:14px/1.4 var(--mono);cursor:text}
 .well{position:relative;flex:1;min-height:120px;overflow:hidden}
 .log{flex:none;height:9.8em;display:flex;flex-direction:column;overflow:hidden auto;scrollbar-width:thin;scrollbar-gutter:stable;white-space:pre-wrap;word-break:break-word}
@@ -150,6 +154,9 @@ html.crt body{text-shadow:0 0 3px currentColor}.err{color:var(--red)}.add{color:
 .blk .tip{color:var(--yellow);font-size:13px;margin-top:.25em}.blk.landed .tip{display:none}
 .blk .say{color:#E7E7E7;margin-top:.25em}.blk .say b{color:var(--yellow);font-weight:700}.blk.landed .say{display:none} /* nytt kommando: svaret står på blocket */
 .blk i{font-style:normal}.blk .lit{color:var(--green)}.blk .next{text-decoration:underline 2px;text-underline-offset:3px} /* bokstäverna du skrivit; bara färg och streck, så att blockets höjd inte ändras */
+/* Bonusblock: gul ram med sken, och bonusen i klartext efter pakettaggen. Skenet är ett eget lager, så att .done och :hover behåller sina skuggor */
+.blk.perk{border-color:var(--yellow)}.blk.perk::before{content:'';position:absolute;inset:-1px;z-index:-1;pointer-events:none;box-shadow:0 0 16px var(--yellow);animation:perk 1.6s ease-in-out infinite alternate}@keyframes perk{from{opacity:.45}}
+.blk .bonus{margin-left:1ch;color:var(--yellow);white-space:nowrap}
 .blk .foe{color:#D97757;font-size:13px;margin-top:.25em}.blk.landed .foe{display:none}
 .blk.done.taken{border-color:#D97757;box-shadow:0 0 18px #D97757} /* Claude hann före: hans färg, inte din gröna */
 .blk .ans{display:none;color:var(--dim);font-size:13px;margin-top:.25em}.ans b{font-weight:inherit}
@@ -274,7 +281,7 @@ kbd{font:inherit;color:var(--yellow)}
   .titlebar,.ptabs{height:44px}.status{min-height:45px}.side{inset:44px 0 45px}.ptabs>button{line-height:44px}.mob button{width:44px;height:44px}
   .cmdcenter{height:44px;border:9px solid transparent;border-radius:15px;background-clip:padding-box;box-shadow:inset 0 0 0 1px #3C3C3C}
   .status button{align-self:stretch}.opt,.actions button{min-height:44px}.actions{row-gap:0}.screen .actions{padding:0 0 8px}.opt,#lv,.screen>p,.screen>dl{scroll-margin-bottom:88px}#cmd{inset:-13px 0}}
-@media (prefers-reduced-motion:reduce){.pet,.pet *{animation:none!important}.sl{animation:none;left:16px}.blk,.blk.aim{transition:none}.gain{animation:none}.line.bad,.blk.miss,.msg.new,.tag-t{animation:none}.row.mark{animation:none;color:var(--t);background:color-mix(in srgb,var(--t) 20%,var(--bg))}}
+@media (prefers-reduced-motion:reduce){.pet,.pet *{animation:none!important}.sl{animation:none;left:16px}.blk,.blk.aim{transition:none}.gain,.blk.perk::before{animation:none}.line.bad,.blk.miss,.msg.new,.tag-t{animation:none}.row.mark{animation:none;color:var(--t);background:color-mix(in srgb,var(--t) 20%,var(--bg))}}
 @media (forced-colors:active){.sash:focus-visible{outline:2px solid}} /* fokus syns annars bara som bakgrund, och den tas bort i forced colors */
 @media (pointer:coarse){#cmd{font-size:16px}} /* iOS Safari zoomar in vid fokus på fält under 16 px; texten i #cmd är genomskinlig (#mirror visar den), så inget syns ändras */
 </style>
@@ -316,6 +323,7 @@ kbd{font:inherit;color:var(--yellow)}
       <div class="panel">
         <div class="ptabs">
           <button type="button" data-do="problems">PROBLEMS<span class="badge" id="problems" data-n="0">0</span></button><button type="button" data-do="output">OUTPUT</button><button type="button" data-do="debug">DEBUG CONSOLE</button><button type="button" class="on" data-do="terminal">TERMINAL</button><button type="button" data-do="ports">PORTS</button>
+          <span class="boost" id="boost" aria-hidden="true" hidden></span>
           <div class="mob"><button type="button" class="pz" data-do="pause" title="Pausa eller fortsätt (Esc)" aria-label="Pausa eller fortsätt"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" data-do="settings" title="Inställningar (Ctrl+,)" aria-label="Inställningar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path stroke-linejoin="round" d="M19.3 10.6L21.9 10.8L21.9 13.2L19.3 13.4L18.2 16.1L19.9 18.2L18.2 19.9L16.1 18.2L13.4 19.3L13.2 21.9L10.8 21.9L10.6 19.3L7.9 18.2L5.8 19.9L4.1 18.2L5.8 16.1L4.7 13.4L2.1 13.2L2.1 10.8L4.7 10.6L5.8 7.9L4.1 5.8L5.8 4.1L7.9 5.8L10.6 4.7L10.8 2.1L13.2 2.1L13.4 4.7L16.1 5.8L18.2 4.1L19.9 5.8L18.2 7.9Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
           <div class="pright" aria-hidden="true"><span id="shname">bash</span><span>+</span><span>&#8943;</span></div>
         </div>
@@ -334,7 +342,7 @@ kbd{font:inherit;color:var(--yellow)}
       <div class="chat-pet" id="chatpet"></div>
       <div class="reg" id="reg"></div>
       <div class="reg play" id="play"><div class="nm">Lek med bitarna</div><div class="lamps"><button type="button" class="lamp" aria-pressed="false" aria-label="biten 8" data-v="8"><b></b><small>8</small></button><button type="button" class="lamp" aria-pressed="false" aria-label="biten 4" data-v="4"><b></b><small>4</small></button><button type="button" class="lamp" aria-pressed="false" aria-label="biten 2" data-v="2"><b></b><small>2</small></button><button type="button" class="lamp" aria-pressed="false" aria-label="biten 1" data-v="1"><b></b><small>1</small></button></div><div class="sum" id="playsum"></div><div class="left" id="playmode"></div></div>
-      <div class="chat-log" id="chatlog" aria-live="polite"><p class="empty">Bit lyssnar på terminalen. Tips, varningar, kul fakta och det som händer i rundan hamnar här.</p></div>
+      <div class="chat-log" id="chatlog" role="log" aria-live="polite" aria-label="Bits logg" tabindex="0"><p class="empty">Bit lyssnar på terminalen. Tips, varningar, kul fakta och det som händer i rundan hamnar här.</p></div>
     </aside>
   </div>
 
@@ -2797,6 +2805,8 @@ function knownClean(/** @type {any} */ raw) {
 // Löst utan hjälp: ett steg i taget medan blocket visar något (hela svaret, sedan bara namnet), annars kan du det direkt
 const knownStep = (/** @type {number} */ value, /** @type {boolean} */ shown) => (shown ? Math.min(3, value + 1) : 3);
 const taskKey = (/** @type {any[]} */ t) => `${t[0]}|${t[2]}`;
+// Vilken bonus rundans n:te block bär (3, 10, 17 ...), eller null. landed: block på botten just nu, last: förra bonusen med tid
+const bonusKind = (/** @type {number} */ n, /** @type {number} */ landed, /** @type {string | null} */ last) => (n % 7 !== 3 ? null : landed > 1 ? 'sweep' : last === 'double' ? 'slow' : 'double');
 // Hur många av paketets uppgifter du kan, av dem som finns i skalet
 function knownCount(/** @type {Record<string, number>} */ map, /** @type {string} */ pack, /** @type {boolean} */ ps) {
   const all = TASKS.filter(t => inPack(t, pack) && (!ps || t[5]));
@@ -3174,11 +3184,13 @@ function fresh() {
   term.querySelectorAll('.blk,.gain,.shot').forEach(e => e.remove());
   duelRow.hidden = true;
   S = {pack: prefs.pack, ps: isPS(), fs: structuredClone(WORLD), cwd: ['projekt'], seen: new Set(), ran: new Set(), went: new Set(), start: prefs.level, level: prefs.level, score: 0, cleared: 0, streak: 0, charges: 0, errors: 0,
-    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), learned: new Set(), stuck: 0, lanes: laneCount(), H: well.clientHeight};
+    typed: 0, time: 0, env: {}, branch: 'main', branches: new Set(['main']), gone: new Set(), base: structuredClone(WORLD), index: structuredClone(WORLD), stash: [], unmerged: new Set(), tags: new Map(), merge: null, pulled: false, prev: '', commits: /** @type {any[]} */ ([]), refs: new Map(), origin: github(), blocks: [], spawnIn: .4, recent: [], seq: 0, asked: new Set(), learned: new Set(), stuck: 0, lanes: laneCount(), H: well.clientHeight,
+    dealt: 0, lastTimed: /** @type {string | null} */ (null), boost: /** @type {{kind: string, until: number} | null} */ (null)};
   S.commits = [...(S.origin.get('main') ?? [])]; S.refs.set('main', S.commits);
   if (prefs.pack === 'sql') addDb(S.fs);
   log.replaceChildren();
   applyShell();
+  boostDraw();
 }
 
 // ---------- block ----------
@@ -3279,6 +3291,45 @@ function lightUp() {
     b.el.querySelector(b.landed ? '.ans b' : '.say b').innerHTML = n ? `<i class="lit">${esc(ans.slice(0, n))}</i><i class="next">${esc(ans.slice(n, n + 1))}</i>${esc(ans.slice(n + 1))}` : esc(ans);
   }
 }
+// ---------- bonusblock ----------
+// Vart sjunde block bär en bonus som startar av sig själv när du löser det före botten. Tiden är S.time, så paus, hjälpkort, bossfråga och fönsterbyte stoppar den.
+const BONUS = {double: 'dubbla poäng', slow: 'halv fart', sweep: 'städa brunnen'}, BOOSTSECS = {double: 20, slow: 15}, chip = $('#boost');
+function giveBonus(/** @type {any} */ b) {
+  if (S.duel || OOPS[b.task[2]] || b.steps.some((/** @type {any} */ s) => /^(ROLLBACK|\.restore)/.test(s[0].raw))) return; // berättelsen i SQL och vägen ut ur ett misstag: nästa block får bonusen
+  b.bonus = bonusKind(++S.dealt, S.blocks.filter((/** @type {any} */ x) => x.landed).length, S.lastTimed);
+  if (!b.bonus) return;
+  if (b.bonus !== 'sweep') S.lastTimed = b.bonus;
+  b.el.classList.add('perk');
+  b.el.querySelector('.tag').insertAdjacentHTML('beforeend', `<span class="bonus">bonus: ${BONUS[b.bonus]}</span>`);
+}
+// Landat, eller svaret hämtat i hjälpkortet eller sökrutan: bonusen är borta. En ledtråd eller ett svar som redan står på blocket räknas inte som hjälp här.
+function dropBonus(/** @type {any} */ b) {
+  if (!b.bonus) return;
+  b.bonus = null;
+  b.el.classList.remove('perk');
+  b.el.querySelector('.bonus').remove();
+}
+function takeBonus(/** @type {string} */ kind) {
+  const landed = S.blocks.filter((/** @type {any} */ b) => b.landed);
+  if (kind === 'sweep' && landed.length) {
+    landed.forEach(remove);
+    sfx('bomb');
+    return out(`# bonus: missade block städade. Som ${S.ps ? 'Remove-Item' : 'rm'} *.tmp: * betyder vad som helst, så alla filer som slutar på .tmp försvinner.`, 'hot');
+  }
+  const timed = kind === 'double' ? 'double' : 'slow', secs = BOOSTSECS[timed];
+  S.boost = {kind: timed, until: S.time + secs};
+  sfx('combo', 2);
+  out(timed === 'double' ? `# bonus: dubbla poäng i ${secs} s. Som ${S.ps ? 'Tee-Object' : 'tee'}, som skickar samma rader till två ställen: skärmen och en fil.`
+    : `# bonus: ${kind === 'sweep' ? 'inget kvar att städa, så du får ' : ''}halv fart i ${secs} s. ${S.ps ? 'Start-Sleep' : 'sleep'} ${secs} får ett skript att vänta ${secs} sekunder.`, 'hot');
+}
+function boostDraw() {
+  const o = S?.boost, text = o ? `${o.kind === 'double' ? '2x poäng' : BONUS[o.kind]} ${Math.ceil(o.until - S.time)} s` : '';
+  if (chip.textContent === text) return;
+  chip.textContent = text;
+  chip.hidden = !o;
+  if (o) $('.panel').dataset.boost = o.kind; else delete $('.panel').dataset.boost;
+}
+
 function release(b, lane) {
   const el = document.createElement('div');
   el.className = 'blk';
@@ -3293,11 +3344,13 @@ function release(b, lane) {
   well.append(el);
   Object.assign(b, {el, lane, step: 0, landed: false, lit: 0, h: el.offsetHeight});
   b.y = -b.h;
+  giveBonus(b);
   S.blocks.push(b);
   lightUp(); // texten kan redan stå på raden
 }
 
 function land(b) {
+  dropBonus(b);
   b.landed = true;
   b.order = ++S.seq;
   b.el.classList.add('landed');
@@ -3312,8 +3365,10 @@ function land(b) {
 function tick(dt) {
   S.time += dt;
   const speed = S.H / fallTime(S.level); // sekunder från topp till botten
-  if (!S.blocks.some(b => !b.landed)) S.spawnIn = Math.min(S.spawnIn, .5);
-  if ((S.spawnIn -= dt) <= 0) S.spawnIn = spawn() ? Math.max(1.8, 7 - .55 * (S.level - 1)) : .3;
+  if (S.boost && S.time >= S.boost.until) { S.boost = null; out('# bonusen är slut', 'cmt'); }
+  const k = S.boost?.kind === 'slow' ? .5 : 1, idle = !S.blocks.some(b => !b.landed);
+  if (idle) S.spawnIn = Math.min(S.spawnIn, .5);
+  if ((S.spawnIn -= idle ? dt : dt * k) <= 0) S.spawnIn = spawn() ? Math.max(1.8, 7 - .55 * (S.level - 1)) : .3;
 
   for (let lane = 0; lane < S.lanes; lane++) {
     let floor = S.H, air = false;
@@ -3323,14 +3378,14 @@ function tick(dt) {
       floor = b.y;
     }
     for (const b of inLane.filter(b => !b.landed).sort((a, c) => c.y - a.y)) {
-      b.y += speed * dt / b.steps.length; // samlat kedjeblock: samma tid per steg som ett vanligt block
+      b.y += speed * dt * (b.y < 0 ? 1 : k) / b.steps.length; // samlat kedjeblock: samma tid per steg som ett vanligt block. Halv fart först när hela blocket syns, annars dröjer det för länge innan det går att läsa
       if (b.y + b.h >= floor) {
         b.y = floor - b.h;
-        if (air) { floor = b.y; continue; } // Claudes rad gjorde blocket under högre: vänta ovanför, landa inte i luften
+        if (air) { floor = b.y; continue; } // hann ikapp ett långsammare block, eller så blev det under högre: vänta ovanför, landa inte i luften
         land(b);
         if (b.y < 0) return gameOver();
       }
-      if (S.duel && !b.landed) air = true;
+      if (!b.landed) air = true;
       floor = Math.min(floor, b.y);
     }
   }
@@ -4298,7 +4353,7 @@ function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /*
 
   const n = hits.length;
   for (const b of hits) {
-    const p = S.duel ? duelPoints(b) : points(b, n, S.level);
+    const p = S.duel ? duelPoints(b) : points(b, n, S.level) * (S.boost?.kind === 'double' ? 2 : 1);
     if (!S.duel) S.score += p;
     if (!S.duel && b.last && !b.aided && !b.helped && !b.hinted && !b.landed) learn(b);
     S.cleared++;
@@ -4308,6 +4363,7 @@ function settle(/** @type {any[]} */ hits, /** @type {boolean} */ progressed, /*
     remove(b);
   }
   if (n > 1) { out(`# kombo x${n}`, 'hot'); sfx('combo', n); if (n > 2) petSay(`Kombo x${n}! Flera block med samma Enter: ; kör kommandona efter varandra.`, 'nytt'); } else if (n || progressed) sfx('clear');
+  for (const b of hits) if (b.bonus) takeBonus(b.bonus); // efter poängen: bonusblocket självt och resten av raden betalar som vanligt
   if (progressed) S.stuck = 0;
   // Block med ledtråd ger halv mat: två sådana steg blir en bit, den udda halvan väntar till nästa
   S.half = (S.half || 0) + hits.reduce((s, b) => s + (b.hinted && !b.helped ? b.steps.length : 0), 0);
@@ -4347,6 +4403,7 @@ let lastStats = '';
 const statRows = () => [['shell', (S?.ps ?? isPS()) ? 'PowerShell' : 'bash'], ['pack', PACKS[S?.pack ?? prefs.pack].name], ['score', S?.score ?? 0], ['level', S?.level ?? prefs.level],
   ['cpm', cpm()], ...(S?.duel ? [['you', S.duel.you], ['claude', S.duel.claude]] : [['streak', S?.streak ?? 0], ['clear', S?.charges ?? 0]]), ['best', best()]];
 function stats() {
+  boostDraw();
   const landed = S ? S.blocks.filter(b => b.landed).length : 0, rows = statRows();
   const key = rows.join() + landed + (S?.errors ?? 0);
   if (key === lastStats) return;
@@ -4395,7 +4452,7 @@ function menu() {
     <h2># så funkar det</h2>
     ${quizKind ? '<p>Tio frågor om paketets kommandon: välj kommandot till en uppgift, välj vad ett kommando gör, och para ihop fyra åt gången. Ingen tid, ingen brunn. Efteråt ser du hur många rätt du fick och vilka du ska öva på.</p>' : ''}
     ${duelKind ? '<p>Du och Claude delar terminal. Lös ett block före Claude och du får poängen. Först till 10 vinner. Du ser vad Claude skriver, men lita inte på det: ibland svarar Claude fel, och då är blocket värt 2 för dig.</p>' : ''}
-    <p${quizKind || duelKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block, eller skriv <span class="hot">hint</span>, för en ledtråd (halva poängen), och en gång till för hela svaret. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen. ${known.on ? 'Ett nytt kommando står på blocket första gången, andra gången bara namnet, för halva poängen. Kugghjulet stänger av det.' : 'Vill du se svaret första gången du möter ett kommando? Slå på det under kugghjulet.'}</p>
+    <p${quizKind || duelKind ? ' hidden' : ''}>Lös vilket block som helst. ${isPS() ? '<span class="hot">;</span> mellan kommandon' : '<span class="hot">&&</span> eller flera argument (<span class="hot">mkdir a b</span>)'} rensar flera på en gång och ger kombo. Klicka på ett block, eller skriv <span class="hot">hint</span>, för en ledtråd (halva poängen), och en gång till för hela svaret. 10 rätt i rad ger en <span class="hot">clear</span> som tömmer brunnen. Missade block visar svaret och kan fortfarande rensas för halva poängen. Lysande block ger en bonus om du hinner före botten. ${known.on ? 'Ett nytt kommando står på blocket första gången, andra gången bara namnet, för halva poängen. Kugghjulet stänger av det.' : 'Vill du se svaret första gången du möter ett kommando? Slå på det under kugghjulet.'}</p>
     ${matchMedia('(pointer:coarse)').matches ? '<p class="hot">Spelas bäst med tangentbord.</p>' : ''}
     <h2># topplista</h2>
     ${scores.length ? `<table class="scores">${scores.map((s, i) => `<tr><td>${i + 1}.</td><td>${fmt(s.s)} p</td><td>nivå ${esc(s.l)}</td><td>${esc(s.c)} CPM</td><td class="dim">${esc(PACKS[s.p]?.name ?? '')}</td><td class="dim">${shName(s.sh)}</td><td class="dim">${new Date(s.d + 'T12:00').toLocaleDateString('sv-SE', {day: 'numeric', month: 'short'})}</td></tr>`).join('')}</table>` : '<p class="dim">Inga resultat än.</p>'}
@@ -4520,6 +4577,7 @@ function gameOver() {
   overAt = performance.now();
   document.body.className = '';
   if (S.duel) return duelOver();
+  S.boost = null;
   const entry = {s: S.score, l: S.level, c: cpm(), p: S.pack, sh: S.ps ? 'ps' : 'bash', d: isoDay()};
   const scores = scoresLoad();
   if (S.score > 0) { scores.push(entry); scores.sort((a, b) => b.s - a.s); save(HS, scores.slice(0, 10)); }
@@ -4558,6 +4616,7 @@ function tip(b) {
 function help(b) {
   if (mode !== 'play') return;
   b.helped = true;
+  dropBonus(b);
   if (b.foe === 'fel') foeWrong(b);
   pause(true);
   bubble.hidden = true; // hjälpkortet ligger där bubblan är
@@ -6323,7 +6382,7 @@ const DO = {
   search: icon => {
     if (['boss', 'quiz', 'quizover'].includes(mode)) return;
     if (sideView === 'search' && !icon) return $('#q')?.focus();
-    if (S && (mode === 'play' || mode === 'pause')) { S.blocks.forEach(b => { b.helped = true; if (b.foe === 'fel') foeWrong(b); }); pause(true); }
+    if (S && (mode === 'play' || mode === 'pause')) { S.blocks.forEach(b => { b.helped = true; dropBonus(b); if (b.foe === 'fel') foeWrong(b); }); pause(true); }
     openSide('search', icon);
     const q = $('#q');
     if (!q) return;

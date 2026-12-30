@@ -288,7 +288,7 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [ ] `[P3]` `needs-triage` Tävla mot din egen bästa runda: en spöklinje visar om du ligger före eller efter rekordet. Billigt, men den som spelar första gången ser det aldrig.
 - [ ] `[P3]` `needs-triage` Två spelare vid samma tangentbord som turas om i samma brunn. Kräver ingen server, men två personer vid en dator, och passar dåligt på telefon.
 - [ ] `[P3]` `needs-triage` Startmenyn får inte plats i 1 280 x 800: läge, paket och nivå ligger under kanten vid första besöket. Mot Claude nås därför även från den fasta knappraden.
-- [ ] `[P3]` Sett, inte ändrat i vanligt spel: ett block som når ett långsammare block i luften (samlad kedja, eller en ledtråd som gör det undre högre) räknas som landat. I läget mot Claude väntar det ovanför (`air` i `tick`).
+- [x] `[P3]` Sett, inte ändrat i vanligt spel: ett block som når ett långsammare block i luften (samlad kedja, eller en ledtråd som gör det undre högre) räknas som landat. I läget mot Claude väntar det ovanför (`air` i `tick`). Fixat 2026-12-30 för alla lägen: det väntar ovanför även i vanligt spel. Kontroll i `uicheck.js` (halv fart), röd mot den publicerade versionen.
 
 ### Prov av läget mot Claude 2026-12-29 (spelat av någon annan än byggaren)
 
@@ -324,7 +324,7 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [x] `[P3]` På köpet: ett nytt kommando med `ROLLBACK;` på blocket hade kvar den texten när transaktionen stängts och `.restore natt.db` var rätt svar (`sqlMend`). Kontroll i `uicheck.js`, röd mot den publicerade versionen.
 - [ ] Patriks smak: är skottet roligt eller i vägen på höga nivåer? Flygtid och etikettens tid är två tal i `shoot` och CSS.
 - [ ] Patriks smak: block med bara namnet, eller inget, reagerar med flit inte medan man skriver. Ska de göra det ändå?
-- [ ] `[P3]` Bits logg (`#chatlog`) går inte att rulla med tangentbordet när den blivit längre än panelen (axe: scrollable-region-focusable, även i versionen före). `tabindex="0"` räcker troligen.
+- [x] `[P3]` Bits logg (`#chatlog`) går inte att rulla med tangentbordet när den blivit längre än panelen (axe: scrollable-region-focusable, även i versionen före). `tabindex="0"` räcker troligen. Fixat 2026-12-30: `tabindex="0"`, `role="log"` och ett namn, som terminalens logg.
 - [ ] `[P3]` `needs-triage` Färglägg kommandoraden medan man skriver i PowerShell, som PSReadLine gör på riktigt. Färgerna i 5.1 måste först läsas av i en riktig konsol.
 - Föreslogs igen och står redan ovan: startmenyn i 1 280 x 800, bossfrågan ur rundans paket, spöklinjen mot egen bästa runda (alla `needs-triage`).
 
@@ -355,3 +355,13 @@ Skript i `C:\Users\patri\AppData\Local\Temp\aifabriken-lanes\kvot6-terminal\`: `
 - [x] `[P3]` Kontrollen av smalare fönster i `uicheck.js` kunde falla i WebKit: den startade rundan innan sidan märkt att fönstret var brett igen.
 - Tester: ny kontroll i `uicheck.js` och två rader i `terminal.test.js`, röda före. Höll i Chromium och WebKit, 393 och 1 280 px, båda skalen: hela rundor med riktiga tangenttryck, sparad data från före ändringen, omladdning mitt i ett ord, sparad fil i redigeraren, agentläge, SQL på telefon, dueller, `rm -rf` av mappen man står i, klick mitt i animationen, gränsen 1 199 och 1 200 px, axe 0 fel, inget anrop utanför sidan.
 - [ ] `[P3]` Sett, inte ändrat: `ls | grep log` och andra listningar genom ett rör tänder ingenting i trädet.
+
+## Bonusblock 2026-12-30 (idé ur en jämförelse med TypeFall, Letter Rush, Typing Ninja med flera, ingen kod, text eller bild därifrån)
+
+- [x] `[P2]` Varje block såg likadant ut och gav samma sak, och det enda som ändrade en runda var `clear` efter tio rätt i rad. Nu lyser det tredje blocket och sedan vart sjunde, och löser du det före botten får du dubbla poäng, halv fart eller en brunn utan missade block (regler i CONTEXT, "Bonusblock"). Verifierat: `terminal.test.js` (`bonusKind`), `uicheck.js` (fem nya kontroller, röda mot den publicerade versionen, 393 och 1 280 px, båda skalen), `stallcheck.js` (alla paket och dueller, båda skalen), skärmbilder i 393 och 1 280 px (även crt, zen och reducerad rörelse) och `play.cjs`: en ny besökare som skriver av blocken i cirka 5 tecken per sekund mötte bonusen efter 11 till 23 sekunder och hann lösa ett till fyra block med dubbla poäng, i båda skalen och bredderna. axe 0 fel med bonusen igång, utom Bits logg som är rättad ovan.
+- [ ] Patriks smak: är 20 s, 15 s och vart sjunde block lagom? `BOOSTSECS` och `bonusKind`.
+- [ ] Patriks smak: dubbla poäng räknas på topplistan, så nya rekord kan bli högre än gamla. Ska de räknas där?
+- [ ] `[P3]` `needs-triage` Startmenyn i 1 280 x 800 (redan noterad under Mot Claude): pröva att låta terminalpanelen ta hela höjden medan menyn är öppen.
+- [ ] `[P3]` `needs-triage` Färgteman med förhandsvisning medan man bläddrar, som i VS Code. Ligger bakom en inställning, så en ny besökare märker det inte.
+- [ ] `[P3]` `needs-triage` En tidslinje över rundan på resultatskärmen (poäng, nivåer, bonusar). Ingen lista över missade kommandon, det är ett nej sedan tidigare.
+- Föreslogs igen och står redan under "Trädet visar vad kommandot gör": filer som glider från Changes till Staged Changes i Git-paketet.

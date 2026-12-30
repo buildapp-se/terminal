@@ -349,7 +349,71 @@ const CHECKS = [
     await p.emulateMedia({reducedMotion: 'reduce'}); await cmd('rm app.log'); await cmd('mv todo.md musik'); await cmd('mkdir b'); assert.strictEqual(await p.locator('#sideb .ghost').count(), 0);
     assert.strictEqual(await p.evaluate(() => $('#sideb').getAnimations({subtree: true}).length), 0); assert.strictEqual(await p.innerText('[data-path="projekt/b"] .tag-t'), 'ny'); await p.waitForTimeout(1100); assert.strictEqual(await p.locator('#sideb .mark').count(), 0);
   }],
+  ['bonus: tredje blocket är märkt, dubblar poängen efter det i 20 s speltid, och inget följer med ut ur rundan', async (p, {cmd, sh}) => {
+    await bonusRound(p); const H = await p.evaluate(() => S.H);
+    assert.deepStrictEqual(await p.evaluate(() => { mkBlock('a'); mkBlock('b'); mkBlock('c'); return S.blocks.map(b => [b.el.classList.contains('perk'), b.el.querySelector('.tag').textContent, b.h]); }).then((/** @type {any[]} */ r) => r.map(([on, tag, h]) => [on, tag, h - r[0][2]])), [[false, 'fil', 0], [false, 'fil', 0], [true, 'filbonus: dubbla poäng', 0]], 'märkt, och lika hög');
+    assert.ok(await p.evaluate(() => { const b = S.blocks[2].el, [t, h] = ['.tag', '.hlp'].map(s => b.querySelector(s).getBoundingClientRect()); return t.right < h.left - 20; }), 'plats för ⚠ och ?');
+    const gain = async (/** @type {string} */ c) => { const was = await p.evaluate(() => { document.querySelectorAll('.gain').forEach(e => e.remove()); return S.score; }); await cmd(c); const [now, label, line] = await p.evaluate(() => [S.score, $('.gain b').textContent, [...$('#log').children].map(e => e.textContent).filter(l => /^# \+/.test(l)).at(-1)]); return [now - was, label, line?.split(' ')[1]]; };
+    const chip = () => p.evaluate(() => { const c = $('#boost'); return [c.textContent, c.offsetWidth > 0, getComputedStyle(well).boxShadow !== 'none']; });
+    assert.deepStrictEqual(await gain('mkdir c'), [20, '+20', '+20'], 'bonusblocket betalar som vanligt'); assert.match(await p.innerText('#log'), sh === 'ps' ? /dubbla poäng i 20 s\. Som Tee-Object,/ : /dubbla poäng i 20 s\. Som tee,/);
+    assert.deepStrictEqual(await gain('mkdir a'), [40, '+40', '+40']); assert.deepStrictEqual(await chip(), ['2x poäng 20 s', true, true]);
+    for (const w of p.viewportSize().width > 700 ? [1280, 1200, 1000, 720] : [393, 360, 320]) { // även med trädet öppet bredvid
+      await p.setViewportSize({width: w, height: 800}); await p.waitForTimeout(150); assert.deepStrictEqual(await p.evaluate(() => { const [c, t, r, a] = ['#boost', '.ptabs .on', innerWidth > 700 ? '.pright' : '.mob', '.ptabs'].map(s => $(s).getBoundingClientRect()); return [c.left >= t.right, c.right <= r.left + 1, r.right <= a.right + 1, document.documentElement.scrollWidth <= innerWidth]; }), [true, true, true, true], 'får plats i ' + w);
+    }
+    await p.setViewportSize({width: p.viewportSize().width > 700 ? 1280 : 393, height: p.viewportSize().width > 700 ? 800 : 851}); assert.strictEqual(await p.evaluate(() => { resized(); return S.H; }), H, 'brunnen lika hög');
+    await p.evaluate(() => tenths(55)); assert.strictEqual((await chip())[0], '2x poäng 15 s');
+    await p.evaluate(() => { frozen = false; pause(true); }); await p.waitForTimeout(1200); assert.strictEqual((await chip())[0], '2x poäng 15 s', 'paus stoppar klockan'); await p.evaluate(() => { frozen = true; pause(false); });
+    await p.evaluate(() => { S.blocks = []; mkBlock('d'); help(S.blocks[0]); pause(false); }); assert.strictEqual((await gain('mkdir d'))[0], 0, 'noll förblir noll');
+    await p.evaluate(() => tenths(151)); assert.deepStrictEqual(await chip(), ['', false, false]); assert.match(await p.innerText('#log'), /# bonusen är slut/); await p.evaluate(() => { S.blocks = []; mkBlock('e'); }); assert.strictEqual((await gain('mkdir e'))[0], 20);
+    for (const end of ['gameOver()', 'pause(true); start()', 'gameOver(); menu()', 'quiz()']) { await p.evaluate(e => { start(); takeBonus('slow'); stats(); if ($('#boost').hidden) throw new Error('ingen bonus att städa'); (0, eval)(e); }, end); assert.deepStrictEqual(await chip(), ['', false, false], end); }
+  }],
+  ['bonus: halv fart bromsar bara block som syns helt, och inget block landar på ett annat i luften', async p => {
+    await bonusRound(p);
+    const r = await p.evaluate(() => {
+      const none = () => { S.blocks.forEach(b => b.el.remove()); S.blocks = []; }, fall = (/** @type {number} */ y) => { none(); mkBlock('a'); S.blocks[0].y = y; tenths(1); return S.blocks[0].y - y; };
+      const full = [fall(50), fall(-40)]; S.boost = {kind: 'slow', until: 1e9}; const slow = [fall(50), fall(-40)];
+      S.spawnIn = 5; tenths(1); const busy = 5 - S.spawnIn; none(); S.spawnIn = .45; tenths(1); const idle = .45 - S.spawnIn; none(); S.spawnIn = 1e9;
+      mkBlock('a'); S.blocks[0].y = 5; mkBlock('b'); let met = false, air = false; for (let i = 0; i < 600 && !S.blocks[0].landed; i++) { tenths(1); const [a, b] = S.blocks; met ||= Math.abs(b.y + b.h - a.y) < .01; air ||= b.landed && !a.landed; }
+      return [slow[0] / full[0], slow[1] / full[1], busy, idle].map(x => +x.toFixed(4)).concat([met, air, mode]);
+    });
+    assert.deepStrictEqual(r, [.5, 1, .05, .1, true, false, 'play']);
+  }],
+  ['bonus: städningen tar bara landade block utan poäng, och finns inget att städa blir det halv fart', async (p, {cmd, sh}) => {
+    await bonusRound(p); await p.evaluate(() => { for (const n of ['a', 'b']) { mkBlock(n); S.blocks.at(-1).y = S.H; tenths(1); } mkBlock('c'); mkBlock('d'); S.blocks[2].y = 0; });
+    assert.strictEqual(await p.innerText('.perk .bonus'), 'bonus: städa brunnen'); await cmd('mkdir c');
+    assert.deepStrictEqual(await p.evaluate(() => [S.score, S.boost, S.blocks.map(b => b.text)]), [20, null, ['Skapa mappen d']]); assert.match(await p.innerText('#log'), sh === 'ps' ? /städade\. Som Remove-Item \*\.tmp:/ : /städade\. Som rm \*\.tmp:/);
+    await p.evaluate(() => { S.blocks[0].bonus = 'sweep'; }); await cmd('mkdir d'); assert.strictEqual(await p.evaluate(() => S.boost.kind), 'slow'); assert.match(await p.innerText('#log'), sh === 'ps' ? /inget kvar att städa, så du får halv fart i 15 s\. Start-Sleep 15 / : /inget kvar att städa, så du får halv fart i 15 s\. sleep 15 /);
+  }],
+  ['bonus: förloras vid landning och hjälp, inte av ledtråd eller svaret på blocket, och finns inte mot Claude', async (p, {cmd}) => {
+    await bonusRound(p);
+    for (const [what, f, stage, kept] of [['landat', 'b => { b.y = S.H; tenths(1); }', 3, false], ['hjälpkortet', 'b => { help(b); pause(false); }', 3, false], ['sökrutan', 'b => { DO.search(); closeSide(); pause(false); }', 3, false], ['ledtråd', 'b => tip(b)', 3, true], ['svaret på blocket', 'b => b', 0, true]]) {
+      const got = await p.evaluate(([f, stage]) => { gameOver(); start(); S.spawnIn = 1e9; S.dealt = 2; known.on = true; knownMap()[taskKey(MKDIR)] = stage; mkBlock('c'); const b = S.blocks[0]; b.y = 10; (0, eval)(f)(b); return [b.el.classList.contains('perk'), !!b.el.querySelector('.bonus'), /skriv: /.test(b.el.textContent)]; }, [f, stage]);
+      assert.deepStrictEqual(got, [kept, kept, stage === 0], what); await cmd('mkdir c'); assert.deepStrictEqual(await p.evaluate(() => [S.blocks.length, S.boost?.kind ?? null]), [0, kept ? 'double' : null], what);
+    }
+    await p.evaluate(() => { S.boost = null; S.dealt = 2; S.charges = 1; mkBlock('c'); }); await cmd('clear'); assert.deepStrictEqual(await p.evaluate(() => [S.blocks.length, S.boost]), [0, null], 'clear ger ingen bonus');
+    // SQL: berättelsens block och vägen ut räknas inte, nästa block får bonusen
+    assert.deepStrictEqual(await p.evaluate(() => { gameOver(); prefs.pack = 'sql'; start(); S.spawnIn = 1e9; S.dealt = 2; for (const re of [/^ROLLBACK/, /^\.restore/, /^\.tables/]) release({...fill(TASKS.find(t => t[0] === 'sql' && re.test([t[3]].flat(2)[0])), a => a[0], S.ps), then: []}, 0); return S.blocks.map(b => b.bonus ?? null); }), [null, null, 'double']);
+    await p.evaluate(() => { gameOver(); prefs.pack = 'fs'; prefs.kind = 'duel'; start(); S.spawnIn = 1e9; for (const n of 'abcdefghij') mkBlock(n); }); assert.strictEqual(await p.locator('.perk').count(), 0, 'mot Claude');
+  }],
+  ['bonus: en vanlig runda ger den på block 3 och 10, och reducerad rörelse står stilla', async p => {
+    await bonusRound(p);
+    for (const pack of ['fs', 'git', 'all']) {
+      const got = await p.evaluate(pack => { gameOver(); prefs.pack = pack; start(); const seen = /** @type {any[]} */ ([]), all = new Set(); for (let t = 0; t < 3000 && all.size < 10 && mode === 'play'; t++) { tenths(1); for (const b of S.blocks) if (!all.has(b)) { all.add(b); seen.push(b.bonus ?? null); } const b = S.blocks.find(x => !x.landed && x.y > 0); if (b) run(b.steps[b.step][0].raw.replace('{any}', 'x')); } return seen.slice(0, 10); }, pack);
+      assert.deepStrictEqual(got, [null, null, 'double', null, null, null, null, null, null, 'slow'], pack);
+    }
+    const anim = () => p.evaluate(() => getComputedStyle(S.blocks.at(-1).el, '::before').animationName); await p.evaluate(() => { gameOver(); start(); S.spawnIn = 1e9; S.dealt = 2; mkBlock('c'); });
+    assert.strictEqual(await anim(), 'perk'); await p.emulateMedia({reducedMotion: 'reduce'}); assert.strictEqual(await anim(), 'none');
+  }],
 ];
+// En runda där tiden bara går med tenths(tiondelar) och mkBlock(namn) släpper blocket "Skapa mappen namn"
+async function bonusRound(/** @type {any} */ p) {
+  await p.evaluate(() => {
+    const g = /** @type {any} */ (globalThis), real = tick;
+    g.frozen = true; tick = dt => { if (!g.frozen) real(dt); }; g.tenths = (/** @type {number} */ n) => { for (let i = 0; i < n && mode === 'play'; i++) real(.1); };
+    g.MKDIR = TASKS.find(t => t[2] === 'Skapa mappen {d}'); g.mkBlock = (/** @type {string} */ n) => { release({...fill(g.MKDIR, () => n, S.ps), then: []}, 0); S.blocks.at(-1).y = 0; };
+    known.on = false; prefs.pack = 'fs'; prefs.level = 1; start(); S.spawnIn = 1e9;
+  });
+}
 // Som en ny besökare: tom lagring (init-skriptet nedan sätter annars term-shell)
 async function first(/** @type {any} */ p) {
   await p.addInitScript(() => { if (!sessionStorage.getItem('ny')) { sessionStorage.setItem('ny', '1'); localStorage.clear(); localStorage.setItem('term-sound', 'false'); } });
